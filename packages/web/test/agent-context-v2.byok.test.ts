@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Move, PlayerId } from '@conquarrow/contracts';
 import { endTurn } from '@conquarrow/contracts';
 import { makeMatch } from '@conquarrow/geometry-tiling';
-import { clearByokPlans, recentFromMoves, type OfferAbout } from '@conquarrow/byok-offer';
+import { clearByokPlans, offerText, recentFromMoves, type OfferAbout } from '@conquarrow/byok-offer';
 import { playLlmBotTurn } from '../src/byokBot';
 import { byokSeatAbout, byokTurnAbout, localOfferSeats } from '../src/byokAbout';
 import { clearTargetLocks } from '../src/targets';
@@ -38,6 +38,40 @@ describe('SCENARIOS.md 4 — the local seat table', () => {
       { player: 'C', kind: 'heuristic', name: 'AI' },
       { player: 'D', kind: 'agent', name: 'Agent' },
     ]);
+  });
+});
+
+describe('SCENARIOS.md 4 — a local game has no owner (one screen; Gilad, 2026-11-29)', () => {
+  it('Player, BYOK, AI, BYOK, offered to the second BYOK seat: humans are Player X, only that seat is you, the other BYOK seat is a plain Agent', () => {
+    const opening = makeMatch({ ...THREE_MATCH, playerCount: 6 });
+    const kinds = ['human', 'byok', 'heuristic', 'byok', 'human', 'heuristic'] as const;
+    const seats = opening.players.map((player, i) => ({ player, kind: kinds[i] ?? 'heuristic' }));
+    const [a, b, c, d, e, f] = opening.players.map(String);
+    const me = opening.players[3] as PlayerId;
+    const offer = offerText(opening, me, byokTurnAbout({ config: { ...THREE_MATCH, playerCount: 6 }, moves: [], seats }, me));
+    expect(offer).toContain(
+      ['Seats in turn order:', `${a} human Player ${a}`, `${b} agent Agent`, `${c} heuristic AI`, `${d} agent Agent (you)`, `${e} human Player ${e}`, `${f} heuristic AI`].join('\n'),
+    );
+    expect(offer).not.toContain('(your owner)');
+    expect(offer).not.toContain('(also you)');
+  });
+
+  it('every mix of local seat kinds: the only relation is you, on the offered seat', () => {
+    const all = ['human', 'byok', 'heuristic', 'agent'] as const;
+    let checked = 0;
+    for (const x of all) {
+      for (const y of all) {
+        for (const z of all) {
+          const seats = [x, y, z].map((kind, i) => ({ player: p('ABC'.charAt(i)), kind }));
+          for (const me of seats) {
+            const rows = localOfferSeats(seats, me.player);
+            expect(rows.map((row) => row.relation)).toEqual(seats.map((seat) => (seat === me ? 'you' : undefined)));
+            checked += 1;
+          }
+        }
+      }
+    }
+    expect(checked).toBe(4 * 4 * 4 * 3);
   });
 });
 

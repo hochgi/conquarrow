@@ -46,11 +46,11 @@ fixes. The next slice (P109) is the geometry hints:
 - stuck-tip reason lines;
 - trimming or dropping `STATE_JSON` once those hints replace what it carries.
 
-## Open questions (for Gilad)
+## Gilad's answers (2026-11-29, follow-up after the merge)
 
-1. **A local BYOK seat's owner.** Locally nobody is `your owner`. Should the human seat(s) of a local game read `your owner`?
-2. **Window length.** It runs from the agent's last completed turn. Should it also keep the turn before that, so a slow plan can see two rounds?
-3. **Batch protocol.** Should `{from, exit, count}` steps be accepted so one reply can walk a stack twice? Today the rule is stated instead.
+1. **Local seats.** A local game is one screen, so no seat reads `your owner`: humans read `Player <letter>`, the offered BYOK seat reads `Agent (you)`, and any other model seat reads `Agent`. This was already the behaviour; the follow-up pins it in the spec and with a test over every local seat kind.
+2. **Window length.** Stays one turn.
+3. **Walking one stack twice in one reply.** Wanted (a loop out into enemy ground and back to close a trail ends on the tile it started from). That is P109. The follow-up rewords the batch rule as what the engine does today instead of "move each stack at most once per reply".
 
 ## Cost
 

@@ -31,3 +31,10 @@ Feature: Agent context v2 — edge cases (P108)
   Scenario: An agent on two chairs sees its other chair as also you
     Given Gilad's agent holds seats B and D
     Then on B's turn the offer reads D as "also you"
+
+  Scenario: A local game has no owner and no "also you"
+    Given a local game with seats Player, BYOK LLM, AI and BYOK LLM
+    When the second seat's BYOK model is offered its turn
+    Then the humans read "Player <letter>" with no relation
+    And only the offered seat reads "(you)"; the other BYOK seat reads "Agent" with no relation
+    And the offer never contains "(your owner)" or "(also you)"

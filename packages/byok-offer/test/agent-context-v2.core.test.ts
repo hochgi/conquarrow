@@ -199,7 +199,7 @@ describe('D6 — the batch rule is stated before the reply instruction', () => {
     const { state, b } = seatBTurn();
     const lines = offerText(state, b).split('\n');
     expect(BATCH_RULE).toBe(
-      'Batch rule: every index refers to this offer, so move each stack at most once per reply. A stack\'s rows here describe it before it moves; walk it further from the next offer. A step that is no longer legal when it is reached spoils the reply.',
+      'Batch rule: every index refers to this offer, whose rows start where stacks stand now; earlier steps in the same reply do not update them. To walk a stack on from where it lands, use the next offer. A step that is no longer legal when it is reached spoils the reply.',
     );
     expect(lines.at(-2)).toBe(BATCH_RULE);
     expect(lines.at(-1)).toMatch(/^Reply with only JSON/);

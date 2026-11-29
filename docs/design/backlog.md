@@ -198,6 +198,9 @@ detailed form of an item; this file is the short list and the order.
   reason line for a stuck tip ("lone head can't attack", "self-convert
   refused"), and dropping or trimming `STATE_JSON` (its `dominationN` and
   streaks are now also in the starvation line).
+  Also (Gilad, 2026-11-29): one reply may walk the same stack more than once,
+  e.g. `{from, exit, count}` steps resolved when applied, so a loop out and
+  back to close a trail fits in one reply.
 - **OAuth hardening** for the remote MCP. P92/P93 issue review 2026-11-16.
 - **The advance still runs inside the request.** Since
   [P95](packets/P95-online-reliability.md) it is bounded by
