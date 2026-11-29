@@ -46,7 +46,7 @@ describe('SCENARIOS.md 4 — a local game has no owner (one screen; Gilad, 2026-
     const opening = makeMatch({ ...THREE_MATCH, playerCount: 6 });
     const kinds = ['human', 'byok', 'heuristic', 'byok', 'human', 'heuristic'] as const;
     const seats = opening.players.map((player, i) => ({ player, kind: kinds[i] ?? 'heuristic' }));
-    const [a, b, c, d, e, f] = opening.players.map(String);
+    const [a, b, c, d, e, f] = opening.players.map((player) => String(player)) as [string, string, string, string, string, string];
     const me = opening.players[3] as PlayerId;
     const offer = offerText(opening, me, byokTurnAbout({ config: { ...THREE_MATCH, playerCount: 6 }, moves: [], seats }, me));
     expect(offer).toContain(
