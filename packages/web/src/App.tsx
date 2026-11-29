@@ -101,6 +101,9 @@ import {
 import type { ResumeOffer } from './resume';
 import { useResumeLeaveGuard } from './resumeLeave';
 import { clearByokPlans, playLlmBotTurn } from './byokBot';
+import type { OfferAbout } from '@conquarrow/byok-offer';
+import { byokSeatAbout } from './byokAbout';
+import { trackedSetter } from './trackedState';
 import { isByokReady } from './byokConfig';
 import { clearTargetLocks } from './targets';
 import {
@@ -283,7 +286,7 @@ type LocalAiPlan = {
   readonly byok: { readonly delta: ByokRunStats; readonly seat: PlayerId } | undefined;
 };
 
-const planLocalAiTurn = async (seat: SeatConfig, start: GameState): Promise<LocalAiPlan> => {
+const planLocalAiTurn = async (seat: SeatConfig, start: GameState, about: OfferAbout | undefined): Promise<LocalAiPlan> => {
   if (seat.kind === 'byok') {
     const turn = await playLlmBotTurn(
       geometry,
@@ -291,6 +294,8 @@ const planLocalAiTurn = async (seat: SeatConfig, start: GameState): Promise<Loca
       start,
       start.activePlayer,
       byokConfigForSeat(seat),
+      fetch,
+      about,
     );
     return {
       moves: turn.moves,
@@ -460,7 +465,10 @@ export const App = (): ReactElement => {
     setTutorialGen((n) => n + 1);
   };
   const [state, setState] = useState<GameState | undefined>(undefined);
-  const [log, setLog] = useState<MatchLog | undefined>(undefined);
+  const [log, setLogState] = useState<MatchLog | undefined>(undefined);
+  /** P108: the match log a BYOK seat's offer reads its seat table and history from; written by setLog itself. */
+  const logRef = useRef<MatchLog | undefined>(undefined);
+  const setLog = useRef(trackedSetter(setLogState, logRef)).current;
   // Stryker disable all -- no DOM harness; lostSeatIds / observeLosses / eliminationToasts hold the decision and are tested.
   const [toasts, setToasts] = useState<readonly EliminationToast[]>([]);
   // Stryker restore all
@@ -1286,7 +1294,11 @@ export const App = (): ReactElement => {
       try {
         await adapterSleep(30);
         if (cancelled()) return;
-        const plan = await planLocalAiTurn(seatConfig, start);
+        const plan = await planLocalAiTurn(
+          seatConfig,
+          start,
+          byokSeatAbout(seatConfig.kind, logRef.current, start.activePlayer),
+        );
         if (cancelled()) return;
         if (plan.moves.length === 0) return;
         if (plan.byok !== undefined) {
