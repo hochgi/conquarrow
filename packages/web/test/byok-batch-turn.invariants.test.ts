@@ -128,19 +128,19 @@ describe('byok-batch-turn invariants', () => {
 
   it('parseMoveBatch accepts only the batch JSON object', () => {
     expect(parseMoveBatch('{"moves":[3,0],"endTurn":false}')).toEqual({
-      indices: [3, 0],
+      entries: [3, 0],
       endTurn: false,
     });
     expect(parseMoveBatch('{"moves":[],"endTurn":true,"why":"pass"}')).toEqual({
-      indices: [],
+      entries: [],
       endTurn: true,
     });
     expect(parseMoveBatch('{"moves":[-1,99],"endTurn":false,"extra":true}')).toEqual({
-      indices: [-1, 99],
+      entries: [-1, 99],
       endTurn: false,
     });
     expect(parseMoveBatch('```json\n{"moves":[0],"endTurn":true}\n```')).toEqual({
-      indices: [0],
+      entries: [0],
       endTurn: true,
     });
     expect(parseMoveBatch('{"move":0,"endTurn":true}')).toBeUndefined();

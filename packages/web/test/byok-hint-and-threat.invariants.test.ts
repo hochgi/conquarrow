@@ -190,9 +190,9 @@ describe('byok-hint-and-threat invariants', () => {
       plan: 'close the open trail',
       mission: 'nope',
     };
-    expect(asUsableBatch(extra)).toEqual({ indices: [0], endTurn: true });
+    expect(asUsableBatch(extra)).toEqual({ entries: [0], endTurn: true });
     expect(asUsableBatch(extra)).not.toHaveProperty('plan');
-    expect(parseMoveBatch(JSON.stringify(extra))).toEqual({ indices: [0], endTurn: true });
+    expect(parseMoveBatch(JSON.stringify(extra))).toEqual({ entries: [0], endTurn: true });
     const { state, me } = t1Opening();
     const fallback = await playLlmBotTurn(
       geometry,
@@ -279,7 +279,7 @@ describe('byok-hint-and-threat invariants', () => {
     rememberByokPlan(me, { moves: [0], endTurn: true, plan: 'close the open trail' });
     clearByokPlans();
     expect(planLine(promptOf())).toBeUndefined();
-    expect(asUsableBatch({ moves: [2], endTurn: true, plan: 'close the open trail' })?.indices).toEqual(
+    expect(asUsableBatch({ moves: [2], endTurn: true, plan: 'close the open trail' })?.entries).toEqual(
       [2],
     );
   });
@@ -531,7 +531,7 @@ describe('byok-hint-and-threat invariants', () => {
       plan: 'close the open trail',
       mission: 'nope',
     };
-    expect(asUsableBatch(extra)).toEqual({ indices: [0], endTurn: true });
+    expect(asUsableBatch(extra)).toEqual({ entries: [0], endTurn: true });
     expect(asUsableBatch(extra)).not.toHaveProperty('plan');
     expect(pagesHeuristicSource()).toMatch(/import \{[^}]*chooseMove/);
     expect(pagesHeuristicSource()).not.toContain('chooseTurnBeam');

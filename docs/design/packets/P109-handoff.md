@@ -18,15 +18,17 @@ Branch `p109-agent-context-rest` from upstream/main `06d5ea9`. Push after every 
 - D1b. Door stays all-or-nothing; BYOK keeps the legal prefix and falls back (unchanged).
 - D1c. The log's `agentReply.moves` stores the raw entries (integers and objects); `resolved` already stores the applied steps.
 - D1d. `move.inputSchema.moves.items` = `oneOf: [integer ≥ 0, object {from, exit, count}]`.
-- D1e. Agents learn landing-arrow exits from the closing-path hint (scope 2) — rows/hints print exit ids.
+- D1e. Agents learn landing-arrow exits from the closing-path hint (scope 2) — rows/hints print exit ids. Until scope 2 ships, an agent can still chain toward arrows it sees in rows / `board`.
+- Note: the pre-push hook runs `pnpm verify`, so a red-test commit cannot be pushed alone; it goes up with the next green commit.
 - Never hardcode balance values; read config/rules.
 
 ## Current step
 - [x] Branch + this handoff (commit 1).
-- [ ] Spec: amend `docs/spec/agent-context-v2/agent-context-v2.md` (D8 multi-walk), SCENARIOS, features.
-- [ ] Red tests: byok-offer parser; door scenarios; web BYOK mapping.
-- [ ] Code: `packages/byok-offer/src/parse.ts` (entries), BATCH_RULE text + reply instruction, `packages/online-api/src/mcp-door.ts` (`integerList` → entries, `applyPrefix`, schema), `packages/web/src/byokBot.ts` (`applyMappedPrefix`), contracts export type for `agentReply.moves` if needed.
-- [ ] Gates, mutation, self-review, docs, notes.
+- [x] Spec D8/E7 + SCENARIOS 6 (commit c3c6382).
+- [x] Red tests: `packages/byok-offer/test/agent-context-v2.multi-walk.test.ts`.
+- [x] Code (core): byok-offer `parse.ts` (`ReplyEntry`, `replyEntries`, `resolveEntry`; `ParsedMoveBatch.indices` → `entries`), new BATCH_RULE; door `applyPrefix` + schema `oneOf`; web `applyMappedPrefix`; contracts `AgentReplyEntry`; export keeps step objects. Tests: door SCENARIOS 6 (scenarios test), export, BYOK SCENARIOS 6.
+- [ ] NEXT: full gates (`pnpm verify`, mutation changed + online-api), hand mutants, self-review; docs (remote-agent-mcp amendment, packet `P109-agent-context-rest.md`, 02-work-packets row, backlog).
+- [ ] Then scope 2 (closing-path hint), 3 (stuck reason), 4 (STATE_JSON).
 
 ## Gate commands
 ```

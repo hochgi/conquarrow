@@ -147,7 +147,7 @@ describe('byok-teaching-prompt invariants', () => {
 
   it('The P61 batch parse / illegal-tail / empty-prefix loop shall stay the live turn protocol.', async () => {
     expect(parseMoveBatch('{"moves":[3,0],"endTurn":false}')).toEqual({
-      indices: [3, 0],
+      entries: [3, 0],
       endTurn: false,
     });
     expect(parseMoveBatch('{"move":0,"endTurn":true}')).toBeUndefined();

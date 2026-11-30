@@ -153,6 +153,8 @@ offer and the `move` description now say it:
 
 > Batch rule: every index refers to this offer, whose rows start where stacks stand now; earlier steps in the same reply do not update them. To walk a stack on from where it lands, use the next offer. A step that is no longer legal when it is reached spoils the reply.
 
+*(Superseded by D8 in P109: the rule now also says how to walk a stack on in the same reply.)*
+
 It describes what the engine does today, without advice: a P108 draft said "move each stack at most once per reply", which was stricter than the engine (two splits off one stack are fine) and wrong about the goal. Walking one stack twice in a turn is sometimes needed — a stack that loops out into enemy ground and back to close a trail ends where it started, which no single step can do. Doing it in one reply is P109 (Gilad, 2026-11-29); today it takes two replies.
 
 "Spoils" is deliberately one word for both paths: the door refuses the whole reply and writes nothing (all or nothing, [remote-agent-mcp: Door](../remote-agent-mcp/remote-agent-mcp.md#door)); a BYOK seat keeps the legal prefix and falls back to the heuristic for the rest. The text is the same for both.

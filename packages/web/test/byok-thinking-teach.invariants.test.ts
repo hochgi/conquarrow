@@ -171,14 +171,14 @@ describe('byok-thinking-teach invariants', () => {
 
   it('WHEN fence-stripped text is an essay plus more than one JSON object, parseMoveBatch shall return the last usable batch.', () => {
     expect(parseMoveBatch(ESSAY_THEN_TWO_BATCHES)).toEqual({
-      indices: [0],
+      entries: [0],
       endTurn: true,
     });
   });
 
   it('WHEN whole-string JSON.parse yields a usable batch, salvageParses shall stay 0 for that completion.', async () => {
     expect(parseMoveBatch(WHOLE_STRING_NESTED)).toEqual({
-      indices: [1],
+      entries: [1],
       endTurn: true,
     });
     const { state, me } = openingThree();
@@ -206,7 +206,7 @@ describe('byok-thinking-teach invariants', () => {
     const { state, me } = openingThree();
     const spy = mockChat([ESSAY_THEN_ONE_BATCH]);
     const result = await playLlmBotTurn(geometry, rules, state, me, readyConfig(), spy);
-    expect(parseMoveBatch(ESSAY_THEN_ONE_BATCH)).toEqual({ indices: [0], endTurn: true });
+    expect(parseMoveBatch(ESSAY_THEN_ONE_BATCH)).toEqual({ entries: [0], endTurn: true });
     expect(result.salvageParses).toBe(1);
     expect(spy).toHaveBeenCalledTimes(1);
   });

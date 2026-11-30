@@ -153,3 +153,34 @@ describe('SCENARIOS.md 4 — each completion carries the about', () => {
     expect(user).not.toContain('Since your last turn');
   });
 });
+
+describe('SCENARIOS.md 6 — a BYOK reply walks a stack twice (P109 D8)', () => {
+  const chainOf = (state: ReturnType<typeof makeMatch>) => {
+    for (const [index, first] of rules.legalMoves(state).entries()) {
+      if (first.kind !== 'step') continue;
+      const after = rules.apply(state, first);
+      if (after.activePlayer !== state.activePlayer) continue;
+      const second = rules.legalMoves(after).find((m) => m.kind === 'step' && m.from === first.exit);
+      if (second?.kind === 'step') return { index, first, second };
+    }
+    throw new Error('setup: no stack can step twice');
+  };
+  const asObject = (m: { from: unknown; exit: unknown; count: number }) => ({ from: String(m.from), exit: String(m.exit), count: m.count });
+
+  it('legal now: a row, then a step object from where it landed — both are played', async () => {
+    const state = makeMatch(THREE_MATCH);
+    const { index, first, second } = chainOf(state);
+    const spy = mockChat([JSON.stringify({ moves: [index, asObject(second)], endTurn: true })]);
+    const turn = await playLlmBotTurn(geometry, rules, state, state.activePlayer, readyConfig(), spy);
+    expect(turn.moves.slice(0, 2)).toEqual([first, second]);
+    expect(turn.lastError).toBeUndefined();
+  });
+
+  it('alt not legal now: the second step first stops the batch there; the error names the entry', async () => {
+    const state = makeMatch(THREE_MATCH);
+    const { index, second } = chainOf(state);
+    const spy = mockChat([JSON.stringify({ moves: [asObject(second), index], endTurn: true })]);
+    const turn = await playLlmBotTurn(geometry, rules, state, state.activePlayer, readyConfig(), spy);
+    expect(turn.lastError).toBe(`illegal tail indices: ${JSON.stringify(asObject(second))}, ${String(index)}`);
+  });
+});

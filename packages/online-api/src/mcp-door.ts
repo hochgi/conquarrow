@@ -8,7 +8,17 @@
 import { createHash } from 'node:crypto';
 import type { GameState, InviteSeat, Move } from '@conquarrow/contracts';
 import { endTurn as endTurnMove, movesEqual } from '@conquarrow/contracts';
-import { BATCH_RULE, BOARD_OPTIONS, MAP_LEGEND, agentContext, offerText, type BoardOption } from '@conquarrow/byok-offer';
+import {
+  BATCH_RULE,
+  BOARD_OPTIONS,
+  MAP_LEGEND,
+  agentContext,
+  offerText,
+  replyEntries,
+  resolveEntry,
+  type BoardOption,
+  type ReplyEntry,
+} from '@conquarrow/byok-offer';
 import { readOfferAbout } from './agent-about';
 import { isPreconditionFailed, type OnlineApiDeps } from './api-types';
 import { advance, applyLogged, geometry, hasStep, rules } from './game-advance';
@@ -312,7 +322,7 @@ const clip = (value: string | undefined): string | undefined => {
 };
 
 /**
- * P96 D2 / P107 D4: the reply line — the indices the agent sent, the moves they
+ * P96 D2 / P107 D4: the reply line — the entries the agent sent (P109: rows or step objects), the moves they
  * became, the version its offer was built from, and the seat (on the line, so
  * the export can withhold a rival's plan). An absent `why` / `plan` is
  * `undefined`, which `JSON.stringify` drops.
@@ -322,7 +332,7 @@ const replyLine = (
   at: string,
   seat: string,
   reply: {
-    readonly moves: readonly number[];
+    readonly moves: readonly ReplyEntry[];
     readonly resolved: readonly Move[];
     readonly offerVersion: number;
     readonly endTurn: boolean;
@@ -787,12 +797,28 @@ const toolsList = (id: unknown): McpHttpResult =>
         },
         {
           name: 'move',
-          description: `Apply a BYOK reply: moves are offer row indices, endTurn ends the turn, why and plan are short reasons kept in the game's record. ${BATCH_RULE} When steps remain the result also has applied and version in the JSON block, and the new offer as plain text in its own block. ${RESULT_CLAUSE} On a correctable error, correct once, then stop. ${STOP_CLAUSE} ${BOARD_CLAUSE} On move the board is of the position after the move, sent only when the result has an offer.`,
+          description: `Apply a BYOK reply: moves are offer row indices or step objects {from, exit, count}, endTurn ends the turn, why and plan are short reasons kept in the game's record. ${BATCH_RULE} When steps remain the result also has applied and version in the JSON block, and the new offer as plain text in its own block. ${RESULT_CLAUSE} On a correctable error, correct once, then stop. ${STOP_CLAUSE} ${BOARD_CLAUSE} On move the board is of the position after the move, sent only when the result has an offer.`,
           inputSchema: {
             type: 'object',
             properties: {
               handle: { type: 'string' },
-              moves: { type: 'array', items: { type: 'integer', minimum: 0 } },
+              moves: {
+                type: 'array',
+                items: {
+                  oneOf: [
+                    { type: 'integer', minimum: 0 },
+                    {
+                      type: 'object',
+                      properties: {
+                        from: { type: 'string' },
+                        exit: { type: 'string' },
+                        count: { type: 'integer', minimum: 1 },
+                      },
+                      required: ['from', 'exit', 'count'],
+                    },
+                  ],
+                },
+              },
               endTurn: { type: 'boolean' },
               why: { type: 'string' },
               plan: { type: 'string' },
@@ -989,7 +1015,7 @@ const move = async (
   const seat = turn.game.players[turn.seatIndex];
   // Stryker disable next-line ConditionalExpression -- unreachable: seatIndexOf just matched this index in players.
   if (seat === undefined) return stop(id, 'not-your-turn');
-  const indices = integerList(args['moves']);
+  const indices = replyEntries(args['moves']);
   if (indices === undefined || typeof args['endTurn'] !== 'boolean') {
     return toolResult(id, { error: 'reply is not usable', stop: false }, true);
   }
@@ -1059,28 +1085,18 @@ const move = async (
 
 const stringOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-const integerList = (value: unknown): number[] | undefined => {
-  if (!Array.isArray(value)) return undefined;
-  const indices: number[] = [];
-  for (const entry of value) {
-    if (typeof entry !== 'number' || !Number.isInteger(entry)) return undefined;
-    indices.push(entry);
-  }
-  return indices;
-};
-
 const applyPrefix = (
   state: GameState,
-  indices: readonly number[],
+  indices: readonly ReplyEntry[],
   clock: () => number,
 ): { readonly game: GameState; readonly logged: readonly LoggedMove[] } | undefined => {
   const offer = rules.legalMoves(state);
   const logged: LoggedMove[] = [];
   let at = state;
   for (const index of indices) {
-    const mapped = index >= 0 ? offer[index] : undefined;
-    // The offer numbers steps only. endTurn is a flag, not a row.
-    if (mapped === undefined || mapped.kind !== 'step' || !legalNow(at, mapped)) return undefined;
+    // P109 D8: an offer row (steps only; endTurn is a flag) or a step object, legal at this moment.
+    const mapped = resolveEntry(offer, index);
+    if (mapped === undefined || !legalNow(at, mapped)) return undefined;
     const applied = applyLogged(at, mapped, clock);
     at = applied.game;
     logged.push(applied.entry);

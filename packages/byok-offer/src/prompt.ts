@@ -25,13 +25,14 @@ import { makeTiling } from '@conquarrow/geometry-tiling';
 import { compareArrows, compareVertices, makeRules } from '@conquarrow/rules-core';
 import { chooseMove, closeUrgency, distanceToTerritory } from '../../web/src/opponent';
 import { edgeDistance } from '../../web/src/botEvaluate';
+import type { ReplyEntry } from './parse';
 import { aboutHeadLines, aboutHistoryLines, type OfferAbout } from './about';
 
 const MAX_LISTED_ARROWS = 24;
 
 /** P108 D6: every index of one reply refers to the same offer. */
 export const BATCH_RULE =
-  'Batch rule: every index refers to this offer, whose rows start where stacks stand now; earlier steps in the same reply do not update them. To walk a stack on from where it lands, use the next offer. A step that is no longer legal when it is reached spoils the reply.';
+  'Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached; one that is not legal then spoils the reply.';
 /**
  * Keep the board summary small — huge spawner dumps make models restate state until max_tokens.
  * Caps tier-1 rows only: a vertex incident to the seat's stacks or offer is always listed (P75).
@@ -661,7 +662,7 @@ export type ThreatLineInput = {
 
 /** Usable batch plus optional `plan` key, read beside `asUsableBatch`. */
 export type ByokPlanBatch = {
-  readonly moves: readonly number[];
+  readonly moves: readonly ReplyEntry[];
   readonly endTurn: boolean;
   readonly plan?: unknown;
 };
@@ -729,7 +730,7 @@ export const baselineIndexFromTags = (rows: readonly OfferTagRow[]): number | un
 };
 
 export const isFullStackClose = (
-  batch: { readonly moves: readonly number[]; readonly endTurn?: boolean },
+  batch: { readonly moves: readonly ReplyEntry[]; readonly endTurn?: boolean },
   rows: readonly OfferTagRow[] = [],
 ): boolean => {
   const first = batch.moves[0];
@@ -753,7 +754,7 @@ const hasSharePlusN = (tags: readonly string[]): boolean =>
 
 /** P66 BYOK dirt-close: first index is a `closes` row with no `share+N`. Not P57. */
 export const isDirtClose = (
-  batch: { readonly moves: readonly number[]; readonly endTurn?: boolean },
+  batch: { readonly moves: readonly ReplyEntry[]; readonly endTurn?: boolean },
   rows: readonly OfferTagRow[] = [],
 ): boolean => {
   const first = batch.moves[0];

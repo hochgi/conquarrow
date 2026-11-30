@@ -4,16 +4,28 @@
  * @see docs/spec/remote-agent-mcp/remote-agent-mcp.md
  */
 
-/** A parsed reply. Indices are offer rows, not moves the parser applied. */
+import type { ArrowId, Move, StepMove } from '@conquarrow/contracts';
+
+/** P109 D8: a step given by its arrows, to walk a stack on from where it landed. */
+export interface StepEntry {
+  readonly from: string;
+  readonly exit: string;
+  readonly count: number;
+}
+
+/** P109 D8: a reply entry — a row of the answered offer, or a step object. */
+export type ReplyEntry = number | StepEntry;
+
+/** A parsed reply. Entries are offer rows or step objects, not moves the parser applied. */
 export interface ParsedReply {
-  readonly moves: readonly number[];
+  readonly moves: readonly ReplyEntry[];
   readonly endTurn: boolean;
   readonly why?: string;
   readonly plan?: string;
 }
 
 export interface ParsedMoveBatch {
-  readonly indices: readonly number[];
+  readonly entries: readonly ReplyEntry[];
   readonly endTurn: boolean;
 }
 
@@ -27,23 +39,56 @@ const stripMarkdownFence = (text: string): string => {
   return lines.slice(1, -1).join('\n').trim();
 };
 
-const integerIndices = (moves: unknown): number[] | undefined => {
+const recordOf = (value: unknown): Record<string, unknown> | undefined => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  return value as Record<string, unknown>;
+};
+
+const stepEntryOf = (value: unknown): StepEntry | undefined => {
+  const rec = recordOf(value);
+  const from = rec?.['from'];
+  const exit = rec?.['exit'];
+  const count = rec?.['count'];
+  if (typeof from !== 'string' || typeof exit !== 'string') return undefined;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) return undefined;
+  return { from, exit, count };
+};
+
+const entryOf = (value: unknown): ReplyEntry | undefined =>
+  typeof value === 'number' ? (Number.isInteger(value) ? value : undefined) : stepEntryOf(value);
+
+/** Every entry usable, or the whole list is not. */
+export const replyEntries = (moves: unknown): ReplyEntry[] | undefined => {
   if (!Array.isArray(moves)) return undefined;
-  const indices: number[] = [];
-  for (const entry of moves) {
-    if (typeof entry !== 'number' || !Number.isInteger(entry)) return undefined;
-    indices.push(entry);
+  const entries: ReplyEntry[] = [];
+  for (const value of moves) {
+    const entry = entryOf(value);
+    if (entry === undefined) return undefined;
+    entries.push(entry);
   }
-  return indices;
+  return entries;
+};
+
+/**
+ * P109 D8 / E7: the step an entry stands for — an integer is that row of the
+ * answered offer (step rows only), a step object is itself. Legality is the
+ * caller's check against the position when the entry is reached.
+ */
+export const resolveEntry = (offer: readonly Move[], entry: ReplyEntry): StepMove | undefined => {
+  if (typeof entry !== 'number') {
+    return { kind: 'step', from: entry.from as ArrowId, exit: entry.exit as ArrowId, count: entry.count };
+  }
+  const row = offer[entry];
+  return row?.kind === 'step' ? row : undefined;
 };
 
 export const asUsableBatch = (value: unknown): ParsedMoveBatch | undefined => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const rec = value as Record<string, unknown>;
   if (typeof rec['endTurn'] !== 'boolean') return undefined;
-  const indices = integerIndices(rec['moves']);
-  if (indices === undefined) return undefined;
-  return { indices, endTurn: rec['endTurn'] };
+  const entries = replyEntries(rec['moves']);
+  if (entries === undefined) return undefined;
+  return { entries, endTurn: rec['endTurn'] };
 };
 
 const tryJsonParse = (text: string): unknown => {
@@ -98,11 +143,6 @@ export interface ParsedBatchResult {
   readonly why?: string;
 }
 
-const recordOf = (value: unknown): Record<string, unknown> | undefined => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  return value as Record<string, unknown>;
-};
-
 const planKeyOf = (value: unknown): unknown => recordOf(value)?.['plan'];
 
 const whyOf = (value: unknown): string | undefined => {
@@ -154,7 +194,7 @@ export const parseReply = (text: string): ParsedReply | undefined => {
   if (parsed === undefined) return undefined;
   const plan = typeof parsed.plan === 'string' ? parsed.plan : undefined;
   return {
-    moves: parsed.batch.indices,
+    moves: parsed.batch.entries,
     endTurn: parsed.batch.endTurn,
     ...(parsed.why === undefined ? {} : { why: parsed.why }),
     ...(plan === undefined ? {} : { plan }),

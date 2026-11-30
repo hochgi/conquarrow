@@ -172,7 +172,7 @@ describe('BYOK thinking follows the lobby, teaching shows split and share counts
 
   it('Two batch objects after an essay use the last usable one', async () => {
     expect(parseMoveBatch(ESSAY_THEN_TWO_BATCHES)).toEqual({
-      indices: [0],
+      entries: [0],
       endTurn: true,
     });
     const { state, me } = openingThree();
@@ -186,7 +186,7 @@ describe('BYOK thinking follows the lobby, teaching shows split and share counts
   it('Whole-string JSON still parses and does not increment salvage', async () => {
     const { state, me } = openingThree();
     const content = batchJson([0], true);
-    expect(parseMoveBatch(content)).toEqual({ indices: [0], endTurn: true });
+    expect(parseMoveBatch(content)).toEqual({ entries: [0], endTurn: true });
     const spy = mockChat([content]);
     const result = await playLlmBotTurn(geometry, rules, state, me, readyConfig(), spy);
     expect(result.salvageParses ?? 0).toBe(0);

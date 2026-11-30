@@ -397,6 +397,19 @@ describe('SCENARIOS.md 4 — the export serves v2', () => {
     });
   });
 
+  it('P109: a reply with step objects exports them as sent; a malformed step drops the reply', async () => {
+    await withRig(async (rig) => {
+      const step = { from: 'a', exit: 'b', count: 2 };
+      const lines = [
+        JSON.stringify({ v: 2, seat: OWN, agentReply: { moves: [0, step], endTurn: false } }),
+        JSON.stringify({ v: 3, seat: OWN, agentReply: { moves: [{ from: 'a', exit: 'b', count: 0 }], endTurn: false } }),
+      ].join('\n');
+      seedThree(rig, opening(3), 3, aliceAgentSeats(), `${lines}\n`);
+      const exported = await exportOf(rig);
+      expect(exported.log).toStrictEqual([{ v: 2, seat: OWN, agentReply: { moves: [0, step], endTurn: false } }]);
+    });
+  });
+
   it('a by other than "server" is left out; by "server" is kept', async () => {
     await withRig(async (rig) => {
       const lines = [

@@ -102,11 +102,11 @@ describe('BYOK thinking-teach — token totals, salvage, sync, unchanged seams',
 
   it('Salvage increments only when whole-string parse failed and a nested batch succeeded', async () => {
     expect(parseMoveBatch('{"moves":[1],"endTurn":true}')).toEqual({
-      indices: [1],
+      entries: [1],
       endTurn: true,
     });
     expect(parseMoveBatch(ESSAY_THEN_ONE_BATCH)).toEqual({
-      indices: [0],
+      entries: [0],
       endTurn: true,
     });
     const { state, me } = openingThree();
@@ -161,16 +161,16 @@ describe('BYOK thinking-teach — token totals, salvage, sync, unchanged seams',
 
   it('A CoT example object that is not a batch is skipped if a later usable batch exists', () => {
     expect(parseMoveBatch(THOUGHT_THEN_BATCH)).toEqual({
-      indices: [2],
+      entries: [2],
       endTurn: true,
     });
     expect(parseMoveBatch(FRACTION_THEN_BATCH)).toEqual({
-      indices: [2],
+      entries: [2],
       endTurn: true,
     });
     expect(parseMoveBatch(UNUSABLE_PROSE)).toBeUndefined();
     expect(parseMoveBatch(WHOLE_STRING_NESTED)).toEqual({
-      indices: [1],
+      entries: [1],
       endTurn: true,
     });
   });
@@ -217,7 +217,7 @@ describe('BYOK thinking-teach — token totals, salvage, sync, unchanged seams',
     const log = withByokStats(oldByokMatchLog(), {
       llmHits: 1,
       llmFallbacks: 0,
-      lastError: 'illegal tail indices: 99',
+      lastError: 'illegal tail entries: 99',
     });
     expect(JSON.stringify(log.byokStats)).not.toContain('sk-test');
     expect(log.byokStats).not.toHaveProperty('content');
