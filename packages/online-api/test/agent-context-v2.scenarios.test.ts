@@ -1,7 +1,7 @@
 /**
- * docs/spec/agent-context-v2/SCENARIOS.md 1–3 — the door's offer says who is
- * who and what happened since the agent's last turn; the move tool declares
- * its arguments (P108).
+ * docs/spec/agent-context-v2/SCENARIOS.md 1–3 and 6a — the door's offer, the
+ * move tool, and an all-or-nothing reply (P108, P109). The leaf is the object
+ * store.
  *
  * @see docs/spec/agent-context-v2/agent-context-v2.md
  */
@@ -12,7 +12,8 @@ import { chairUserHash, endTurn } from '@conquarrow/contracts';
 import { BATCH_RULE, offerText, type RecentLine } from '@conquarrow/byok-offer';
 import { applyLogged, hasStep } from '../src/game-advance';
 import { stampLogLine } from '../src/game-log';
-import { gameLogKey } from '../src/s3-keys';
+import { parsePersistedEnvelope } from '../src/game-snapshot';
+import { gameLogKey, gameStateKey } from '../src/s3-keys';
 import { carolHash, aliceHash, groupHashOfUserHashes } from './support';
 import {
   CAROL,
@@ -201,7 +202,7 @@ describe('SCENARIOS.md 2 — a move\'s next offer includes the moves it applied'
 });
 
 describe('SCENARIOS.md 3 — the move tool says what it takes', () => {
-  it('moves items are integers (minimum 0), why and plan are strings, and the description states the batch rule', async () => {
+  it('moves items are oneOf an integer or a step object, why and plan are strings, and the description states the batch rule', async () => {
     await withRig(async (rig) => {
       const res = await postDoor(rig, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, accessToken(rig, CAROL.sub));
       const tools = ((jsonOf(res) as { result: { tools: { name: string; description: string; inputSchema: { properties: Record<string, unknown>; required: string[] } }[] } }).result.tools);
@@ -242,19 +243,26 @@ const chainOf = (state: GameState): { readonly index: number; readonly first: St
 
 const stepObject = (m: StepMove) => ({ from: String(m.from), exit: String(m.exit), count: m.count });
 
-describe('SCENARIOS.md 6 — one reply walks a stack twice', () => {
+describe('SCENARIOS.md 6a — the door is all or nothing', () => {
+  const group = (): string => groupHashOfUserHashes([C()]);
   const ready = (rig: RemoteRig) => {
     const state = atSeat(opening(3), 1);
     seed(rig, [human(C()), agent(C()), heuristicSeat()], state);
     return { state, seat: state.activePlayer, ...chainOf(state) };
   };
   const replyOf = (rig: RemoteRig): Record<string, unknown> => {
-    const raw = rig.data.get(gameLogKey(groupHashOfUserHashes([C()]), GAME)) ?? '';
+    const raw = rig.data.get(gameLogKey(group(), GAME)) ?? '';
     const line = raw.split('\n').find((l) => l.includes('"agentReply"')) ?? '{}';
     return (JSON.parse(line) as { agentReply: Record<string, unknown> }).agentReply;
   };
+  /** Diagram: write nothing. Seed does not go through the probe, so a put is this call. */
+  const wroteNothing = (rig: RemoteRig): void => {
+    rig.storeMock.probe.on('put').expect.neverCalled();
+    rig.storeMock.probe.on('delete').expect.neverCalled();
+    expect(rig.data.has(gameLogKey(group(), GAME))).toBe(false);
+  };
 
-  it('legal now: a row, then a step object from where it landed — both applied, logged as sent and as resolved', async () => {
+  it('6a else every entry is legal now: both steps applied, logged as sent and as resolved, new offer', async () => {
     await withRig(async (rig) => {
       const { state, seat, index, first, second } = ready(rig);
       const sent = [index, stepObject(second)];
@@ -263,25 +271,55 @@ describe('SCENARIOS.md 6 — one reply walks a stack twice', () => {
       expect(hasStep(after), 'setup: a step remains after the two').toBe(true);
       expect(toolJson(result)).toMatchObject({ applied: true, version: 2, stop: false });
       expect(offerBlock(result)).toBe(doorOfferText(rig, after, seat));
+
+      const puts = rig.storeMock.probe.on('put').calls.map((call) => ({
+        method: call.method,
+        path: call.args[0],
+        body: call.args[1],
+      }));
+      const stateAt = puts.findIndex((put) => put.path === gameStateKey(group(), GAME));
+      const logAt = puts.findIndex((put) => put.path === gameLogKey(group(), GAME));
+      expect(stateAt).toBeGreaterThanOrEqual(0);
+      expect(logAt).toBeGreaterThan(stateAt);
+      expect(puts[stateAt]?.method).toBe('put');
+      expect(puts[logAt]?.method).toBe('put');
+      const stored = parsePersistedEnvelope(puts[stateAt]?.body ?? '');
+      expect(stored?.version).toBe(2);
+      expect(stored?.game.activePlayer).toBe(after.activePlayer);
+      if (stored !== undefined) expect(rules.legalMoves(stored.game)).toEqual(rules.legalMoves(after));
+      expect(puts[logAt]?.body ?? '').toContain('"agentReply"');
       expect(replyOf(rig)).toMatchObject({ moves: sent, resolved: [first, second] });
     });
   });
 
-  it('alt no step: an object with a zero count is not a usable reply; nothing is written', async () => {
+  it('6a alt the reply is not usable: a zero count writes nothing', async () => {
     await withRig(async (rig) => {
       const { index, second } = ready(rig);
       const result = await move(rig, { moves: [index, { ...stepObject(second), count: 0 }], endTurn: false });
       expect(toolJson(result)).toMatchObject({ error: 'reply is not usable', stop: false });
-      expect(rig.data.has(gameLogKey(groupHashOfUserHashes([C()]), GAME))).toBe(false);
+      wroteNothing(rig);
     });
   });
 
-  it('alt not legal now: the second step before the first (its from is still empty) refuses the whole reply', async () => {
+  it('6a alt an entry resolves to nothing: an unknown row writes nothing', async () => {
     await withRig(async (rig) => {
-      const { index, second } = ready(rig);
-      const result = await move(rig, { moves: [stepObject(second), index], endTurn: false });
+      ready(rig);
+      const result = await move(rig, { moves: [1000], endTurn: false });
       expect(toolJson(result)).toMatchObject({ error: 'an index is unknown or illegal now', stop: false });
-      expect(rig.data.has(gameLogKey(groupHashOfUserHashes([C()]), GAME))).toBe(false);
+      wroteNothing(rig);
+    });
+  });
+
+  it('6a alt an entry is not legal now: an earlier legal entry still writes nothing', async () => {
+    await withRig(async (rig) => {
+      const { index, first } = ready(rig);
+      // The row is legal now. The following step is over the allowance, so the reply is spoiled.
+      const result = await move(rig, {
+        moves: [index, { ...stepObject(first), count: first.count + 99 }],
+        endTurn: true,
+      });
+      expect(toolJson(result)).toMatchObject({ error: 'an index is unknown or illegal now', stop: false });
+      wroteNothing(rig);
     });
   });
 });
