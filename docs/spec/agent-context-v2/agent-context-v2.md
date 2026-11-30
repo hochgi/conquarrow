@@ -163,6 +163,23 @@ It describes what the engine does today, without advice: a P108 draft said "move
 - For the same state, seat and `about`, with no BYOK plan echo and no locks, the door's offer block equals the BYOK user prompt.
 - The door always passes `about`. The BYOK seat passes it on every completion.
 
+### D8 — one reply may walk a stack more than once (P109)
+
+Gilad (2026-11-29): a 4-stack on its own tile at the enemy edge, with three
+steps, cannot loop out through enemy ground and back to close in one offer
+row (a full circle ends on the tile it started from). It must step out and
+then step back, and both should fit in one reply.
+
+- A `moves` entry is either an **integer** (a row of the offer the reply answers) or a **step** `{"from": "<arrow id>", "exit": "<arrow id>", "count": n}`.
+- `resolveEntry(offer, entry)` (byok-offer) turns an entry into a step: an integer is the offer row (a step row only), a step object is itself. Anything else resolves to nothing.
+- Every entry is resolved and checked **when it is reached**, against the position at that moment: it must be one of `rules.legalMoves(now)`. So the stack's allowance minus its `spent` is the budget, exactly as for a human; nothing new is counted.
+- The door is still all or nothing; a BYOK seat still keeps the legal prefix and falls back. Both use `resolveEntry` and the same legality check.
+- `move.inputSchema.moves.items` is `oneOf` an integer ≥ 0 or that object (`from`, `exit` strings, `count` integer ≥ 1, all required).
+- The log's `agentReply.moves` keeps the entries as sent; `resolved` keeps the applied steps (P107).
+- The batch rule says it:
+
+> Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached; one that is not legal then spoils the reply.
+
 ## EARS
 
 - **E1** When an offer is rendered with a seat table, it shall list every seat in turn order with its kind, its name, and the relation to the offered seat.
@@ -170,6 +187,7 @@ It describes what the engine does today, without advice: a P108 draft said "move
 - **E3** When an offer is rendered with history, it shall list, per run, the log events of every line from the start of the offered seat's last completed run.
 - **E4** Every offered row shall print `left ≥ 1` and `then ≥ 0`, with `spd` the allowance of the group on `from`.
 - **E5** The `move` tool shall declare integer `moves` items and `why` / `plan` strings.
+- **E7** When a reply entry is reached, it shall be resolved by `resolveEntry` and applied only if it is a legal move of the position at that moment; an integer refers to the offer the reply answers, a step object to itself.
 - **E6** For the same state, seat and `about`, the door's offer block and the BYOK prompt (no plan, no locks) shall be equal.
 
 ## Out of scope (next slice, P109)

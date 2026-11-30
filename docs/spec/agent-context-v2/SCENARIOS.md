@@ -124,3 +124,23 @@ sequenceDiagram
   Builder->>Builder: rows: spd = allowance of the group on from, left = spd − spent, then = what the stack on exit has left after apply (0 when none of the mover's stands there)
   Builder->>Builder: batch rule line, then the reply instruction
 ```
+
+## 6. One reply walks a stack twice (P109 D8)
+
+```mermaid
+sequenceDiagram
+  participant Agent
+  participant Applier as Door or BYOK seat
+  Agent->>Applier: moves [i, {from: landed, exit, count}, …]
+  loop each entry, in order
+    Applier->>Applier: step = resolveEntry(offer, entry)
+    alt no step (unknown row, endTurn row, malformed object)
+      Applier-->>Agent: door: refuse the whole reply, write nothing / BYOK: stop, keep the prefix, fall back
+    else step not legal now (wrong from, over the allowance, gone)
+      Applier-->>Agent: door: refuse the whole reply / BYOK: stop, keep the prefix, fall back
+    else legal now
+      Applier->>Applier: apply it (the stack's spent grows; the next entry sees the new position)
+    end
+  end
+  Applier-->>Agent: as before: new offer, or stop when the turn ended
+```
