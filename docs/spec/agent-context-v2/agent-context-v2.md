@@ -67,7 +67,7 @@ C heuristic AI
   - `Player` → `human` with the name `Player <letter>`.
   - `AI` → `heuristic` with the name `AI`.
   - `BYOK LLM` → `agent` with the name `Agent`.
-  - `relation` is `you` for the offered seat only. A local BYOK seat has no owner seat (see open questions).
+  - `relation` is `you` for the offered seat only: no `your owner` and no `also you` locally. A local game is one screen, so no seat belongs to the agent's owner and a second BYOK seat is just another `Agent` (Gilad, 2026-11-29).
 - A name is printed on one line. Line breaks become spaces, and it is cut to 40 characters, so a name cannot add lines to the offer.
 
 ### D2 — starvation, read from the state
@@ -151,7 +151,9 @@ have is refused, and `why` / `plan` are clipped and redacted.
 The protocol is unchanged: indices only, no `{from, exit, count}` steps. The
 offer and the `move` description now say it:
 
-> Batch rule: every index refers to this offer, so move each stack at most once per reply. A stack's rows here describe it before it moves; walk it further from the next offer. A step that is no longer legal when it is reached spoils the reply.
+> Batch rule: every index refers to this offer, whose rows start where stacks stand now; earlier steps in the same reply do not update them. To walk a stack on from where it lands, use the next offer. A step that is no longer legal when it is reached spoils the reply.
+
+It describes what the engine does today, without advice: a P108 draft said "move each stack at most once per reply", which was stricter than the engine (two splits off one stack are fine) and wrong about the goal. Walking one stack twice in a turn is sometimes needed — a stack that loops out into enemy ground and back to close a trail ends where it started, which no single step can do. Doing it in one reply is P109 (Gilad, 2026-11-29); today it takes two replies.
 
 "Spoils" is deliberately one word for both paths: the door refuses the whole reply and writes nothing (all or nothing, [remote-agent-mcp: Door](../remote-agent-mcp/remote-agent-mcp.md#door)); a BYOK seat keeps the legal prefix and falls back to the heuristic for the rest. The text is the same for both.
 

@@ -77,6 +77,7 @@ sequenceDiagram
   alt not a BYOK seat, or no match log yet (byokSeatAbout)
     Seat->>Builder: buildUserPrompt(…) with no about: no seat table, no history
   else BYOK seat with a match log
+  Seat->>Seat: seats = localOfferSeats: Player X / Agent / AI; relation you on the offered seat only (no owner, no also you locally)
   Seat->>Builder: recentFromMoves(geometry, opening, log moves, me)
   alt the log does not replay
     Builder-->>Seat: throws; about = {seats} only, the history block is left out
