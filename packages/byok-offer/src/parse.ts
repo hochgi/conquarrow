@@ -40,7 +40,8 @@ const stripMarkdownFence = (text: string): string => {
 };
 
 const recordOf = (value: unknown): Record<string, unknown> | undefined => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  // Every caller reads `rec?.`. A returned null and a rejected null are the same result.
+  if (typeof value !== 'object' || Array.isArray(value)) return undefined;
   return value as Record<string, unknown>;
 };
 
@@ -50,7 +51,8 @@ const stepEntryOf = (value: unknown): StepEntry | undefined => {
   const exit = rec?.['exit'];
   const count = rec?.['count'];
   if (typeof from !== 'string' || typeof exit !== 'string') return undefined;
-  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) return undefined;
+  // Number.isInteger is false for every non-number, so a typeof guard cannot change this.
+  if (!Number.isInteger(count) || count < 1) return undefined;
   return { from, exit, count };
 };
 

@@ -44,6 +44,9 @@ describe('D8 — the reply parser takes rows and step objects', () => {
     ['null', null],
     ['an array', ['a', 'b', 1]],
     ['a fractional index', 1.5],
+    // D8: a step is an object {from, exit, count}, not an array and not a non-object, even when those carry the three fields.
+    ['an array carrying from, exit, and count', Object.assign([], { from: 'a', exit: 'b', count: 1 })],
+    ['a function carrying from, exit, and count', Object.assign(() => undefined, { from: 'a', exit: 'b', count: 1 })],
   ])('alt %s makes the whole reply unusable', (_name, bad) => {
     expect(asUsableBatch({ moves: [0, bad], endTurn: false })).toBeUndefined();
   });
