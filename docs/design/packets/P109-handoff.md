@@ -28,8 +28,9 @@ Branch `p109-agent-context-rest` from upstream/main `06d5ea9`. Push after every 
 - [x] Red tests: `packages/byok-offer/test/agent-context-v2.multi-walk.test.ts`.
 - [x] Code (core): byok-offer `parse.ts` (`ReplyEntry`, `replyEntries`, `resolveEntry`; `ParsedMoveBatch.indices` → `entries`), new BATCH_RULE; door `applyPrefix` + schema `oneOf`; web `applyMappedPrefix`; contracts `AgentReplyEntry`; export keeps step objects.
 - [x] Verify passed after parser survivor kickback: `stryker-changed: score 100.00% (56/56 detected; ignored 38)` at `4e8d728`. No new suppressions.
-- [ ] NEXT: test-author covers every SCENARIOS 6a/6b alt, including BYOK `fetchImpl` (not a scripted mockChat). Then verify, then review. Do not change BYOK recovery to match the old diagram.
-- [ ] Then scope 2 (closing-path hint), 3 (stuck reason), 4 (STATE_JSON). Docs still owed: packet `P109-agent-context-rest.md`, 02-work-packets row, backlog.
+- [x] Test-author covered every SCENARIOS 6a/6b alt (`1a374ad`). BYOK probes `fetchImpl`.
+- [x] Gates, re-run after that commit: `pnpm verify` exit 0 (337 files, 9348 passed, 1 skipped). `stryker-changed: score 100.00% (56/56 detected; ignored 38)`. No new suppressions. Reviewer subagent could not run (credits); orchestrator checked the diagram tests against §6.
+- [ ] Ship: PR, CI, squash-merge. Then scope 2 (closing-path hint), 3 (stuck reason), 4 (STATE_JSON).
 
 ## Gate commands
 ```
