@@ -45,14 +45,18 @@ const recordOf = (value: unknown): Record<string, unknown> | undefined => {
   return value as Record<string, unknown>;
 };
 
+// Number.isInteger already rejects every non-number. The assertion only narrows;
+// a runtime typeof here is an equivalent mutant.
+const positiveInteger = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 1;
+
 const stepEntryOf = (value: unknown): StepEntry | undefined => {
   const rec = recordOf(value);
   const from = rec?.['from'];
   const exit = rec?.['exit'];
   const count = rec?.['count'];
   if (typeof from !== 'string' || typeof exit !== 'string') return undefined;
-  // Number.isInteger is false for every non-number, so a typeof guard cannot change this.
-  if (!Number.isInteger(count) || count < 1) return undefined;
+  if (!positiveInteger(count)) return undefined;
   return { from, exit, count };
 };
 
