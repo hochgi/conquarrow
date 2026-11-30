@@ -24,11 +24,12 @@ Branch `p109-agent-context-rest` from upstream/main `06d5ea9`. Push after every 
 
 ## Current step
 - [x] Branch + this handoff (commit 1).
-- [x] Spec D8/E7 + SCENARIOS 6 (commit c3c6382).
+- [x] Spec D8/E7 + SCENARIOS 6 (commit c3c6382), then a review kickback rewrote section 6 into 6a (door, all or nothing) and 6b (BYOK: empty prefix greedy-falls-back; nonempty prefix is kept and re-prompts). Integer-only sentences amended to D8's oneOf.
 - [x] Red tests: `packages/byok-offer/test/agent-context-v2.multi-walk.test.ts`.
-- [x] Code (core): byok-offer `parse.ts` (`ReplyEntry`, `replyEntries`, `resolveEntry`; `ParsedMoveBatch.indices` → `entries`), new BATCH_RULE; door `applyPrefix` + schema `oneOf`; web `applyMappedPrefix`; contracts `AgentReplyEntry`; export keeps step objects. Tests: door SCENARIOS 6 (scenarios test), export, BYOK SCENARIOS 6.
-- [ ] NEXT: full gates (`pnpm verify`, mutation changed + online-api), hand mutants, self-review; docs (remote-agent-mcp amendment, packet `P109-agent-context-rest.md`, 02-work-packets row, backlog).
-- [ ] Then scope 2 (closing-path hint), 3 (stuck reason), 4 (STATE_JSON).
+- [x] Code (core): byok-offer `parse.ts` (`ReplyEntry`, `replyEntries`, `resolveEntry`; `ParsedMoveBatch.indices` → `entries`), new BATCH_RULE; door `applyPrefix` + schema `oneOf`; web `applyMappedPrefix`; contracts `AgentReplyEntry`; export keeps step objects.
+- [x] Verify passed after parser survivor kickback: `stryker-changed: score 100.00% (56/56 detected; ignored 38)` at `4e8d728`. No new suppressions.
+- [ ] NEXT: test-author covers every SCENARIOS 6a/6b alt, including BYOK `fetchImpl` (not a scripted mockChat). Then verify, then review. Do not change BYOK recovery to match the old diagram.
+- [ ] Then scope 2 (closing-path hint), 3 (stuck reason), 4 (STATE_JSON). Docs still owed: packet `P109-agent-context-rest.md`, 02-work-packets row, backlog.
 
 ## Gate commands
 ```

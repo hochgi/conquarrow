@@ -274,7 +274,7 @@ and are not mill-only stay green.
 Module-level per-seat map keyed by `PlayerId`. No `localStorage`. No
 match-log field.
 
-After a **usable** batch (P61/P63: integer `moves` array + boolean
+After a **usable** batch (P61/P63, entries per [agent-context-v2 D8](../agent-context-v2/agent-context-v2.md), plus boolean
 `endTurn`), read `plan` **beside** `asUsableBatch`, never instead of it,
 never as an offer index:
 

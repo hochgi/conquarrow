@@ -66,11 +66,12 @@ re-litigate them. No SPEC §11 item.
    (` ``` ` / ` ```json ` as the first and last lines). `JSON.parse`. Usable
    iff the value is a non-null object, `moves` is an array, and `endTurn` is a
    boolean. `why` is optional and ignored for control flow. Extra keys are
-   ignored. Each `moves` entry must be an integer (JSON number, `Number.isInteger`).
-   A non-integer entry makes the whole reply **unusable** (malformed), not an
-   illegal item. Negative and out-of-range integers stay in the array and
-   become illegal items at apply time. No digit harvest from prose. No
-   last-match-wins.
+   ignored. Each `moves` entry is an integer or a step object, per
+   [agent-context-v2 D8](../agent-context-v2/agent-context-v2.md). Anything else
+   makes the whole reply **unusable** (malformed), not an illegal item.
+   Negative and out-of-range integers, and a step object that is not legal
+   when it is reached, stay in the array and become illegal items at apply
+   time. No digit harvest from prose. No last-match-wins.
 
 4. **Offer.** `movesForLlm(legalMoves(state))` is the engine list **filtered to
    `kind === 'step'`**, unfiltered by count, in **engine `legalMoves` order**.

@@ -23,7 +23,7 @@ model, and it does not poll while a human is away.
 | **browser door** | the existing HTTP API. Google ID tokens only. It does not accept an MCP access token |
 | **access token** | a JWT this door issues. `iss` is `https://mcp.games.hochgi.com`. `aud` is exactly `https://mcp.games.hochgi.com/conquarrow`. Lifetime 15 minutes from the injected clock |
 | **offer text** | the user prompt from `@conquarrow/byok-offer` for that state and seat: numbered rows and the reply instruction. Not a second copy |
-| **reply** | `moves` (integer indices), `endTurn` (boolean), optional `why` and `plan` |
+| **reply** | `moves` (an integer row or a step object — [agent-context-v2 D8](../agent-context-v2/agent-context-v2.md)), `endTurn` (boolean), optional `why` and `plan` |
 | **playtest record** | one log line the replay skips. Not a move |
 | **stop** | the model ends the chat turn. We cannot. `stop: true` means do not call another tool |
 
@@ -218,7 +218,7 @@ socket is not an error. The payload is the existing one.
 
 ## Offer
 
-> **Amended by P108** ([agent-context-v2](../agent-context-v2/agent-context-v2.md)): the door calls `offerText(state, seat, about)`. `about` is read after the call's own write: the seat table from the invite's chairs and the profile names, and the P107 lines of `log.jsonl` for "since your last turn". The offer also carries the starvation line, `then=` on every row and the batch rule. The `move` tool declares `moves` (integer items), `why` and `plan`, and its description states the batch rule. For the same `about`, the BYOK user prompt is still the same string.
+> **Amended by P108** ([agent-context-v2](../agent-context-v2/agent-context-v2.md)): the door calls `offerText(state, seat, about)`. `about` is read after the call's own write: the seat table from the invite's chairs and the profile names, and the P107 lines of `log.jsonl` for "since your last turn". The offer also carries the starvation line, `then=` on every row and the batch rule. The `move` tool declares `moves` items as `oneOf` an integer ≥ 0 or a step object `{from, exit, count}` (P109 D8), `why` and `plan`, and its description states the batch rule. For the same `about`, the BYOK user prompt is still the same string.
 
 `offerText(state, seat)` in `@conquarrow/byok-offer` is a pure function of
 state and seat: fresh target locks, no plan echo. `observe`'s offer block is that

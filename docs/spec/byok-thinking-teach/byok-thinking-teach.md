@@ -130,12 +130,13 @@ second completion to “find the JSON”.
 **Usable batch** is the P61 contract, not “any `{`”:
 
 - non-null object, not an array;
-- `moves` is an array of JSON integers (`typeof number` &&
-  `Number.isInteger`);
+- `moves` is an array of entries per [agent-context-v2 D8](../agent-context-v2/agent-context-v2.md)
+  (an integer, or a step object);
 - `endTurn` is a boolean;
 - extra keys ignored; `why` ignored for control flow;
-- a non-integer `moves` entry makes **that object** unusable (skip it,
-  continue last-to-first) — same as P61 malformed, now per candidate;
+- an entry that is neither an integer nor a step object makes **that object**
+  unusable (skip it, continue last-to-first) — same as P61 malformed, now per
+  candidate;
 - empty `moves: []` with boolean `endTurn` **is** usable;
 - negative / out-of-range integers stay and become illegal items at apply
   (P61).
