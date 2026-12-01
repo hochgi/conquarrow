@@ -34,9 +34,10 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
       enemy terms + 5th arg `rivalry`, `findings.ts` cut/attack × weight + attack must land. botRivalry added to
       byok-offer + online-api tsconfig includes (they compile the bot files). P85 invariant 8 now pins evaluate under the
       legacy rivalry `{0,0,false}`.
-- [ ] NEXT: sim A/B results (`/workspace/conquarrow-notes/analysis/p110-sim.ts`, outputs `analysis/p110/{old,new}-{1,2,3}.json`;
-      run: `ARM=old|new SEED=n TURNS=240 node <vite-node> analysis/p110-sim.ts`), pnpm verify, mutation:changed,
-      hand mutants, self-review, docs (packet P110-ai-anti-snowball.md, 02-work-packets row, backlog), pr-p110.md, STATUS.md.
+- [x] Sim A/B done: `docs/design/packets/data/P110-sim-summary.md` (leader-directed damage 36.7% → 51.7%; r40 lead mean 3.27 → 2.72, 2 of 3 seeds better).
+- [x] Docs: packet `P110-ai-anti-snowball.md`, 02-work-packets row, backlog (lump exposure, tune BOT_RIVALRY, rules levers).
+- [x] `pnpm verify` green (pre-push hook on commit 8fca9c7).
+- [ ] NEXT: `pnpm test:mutation:changed` (running; log /tmp/p110-stryker.log), online-api run, hand mutants, self-review, pr-p110.md, STATUS.md.
 
 ## Gate commands
 ```

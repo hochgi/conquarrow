@@ -73,6 +73,14 @@ detailed form of an item; this file is the short list and the order.
   Source: [11-04](../research/playtest-2026-11-04/FINDINGS.md),
   [11-08](../research/playtest-2026-11-08/FINDINGS.md). Do after P86, then
   playtest.
+- **A lump is left where an enemy close converts it** (P110 out of scope). 2026-11-25 match: A's
+  26-head stack sat on ground D could enclose and lost 24 heads in one step. Add a
+  conversion-exposure term (reuse `botClose`/`botFinish` carve detection from the enemy's chair).
+- **Tune P110's `BOT_RIVALRY`.** `leaderPull 2` is a first guess; the 3-seed A/B (packet
+  P110 *Result*) moved leader-directed damage 37% → 52% but the r40 lead only on two seeds of
+  three. Re-measure after Gilad's next 6-seat game; consider a weight read from the search root.
+- **Snowball rules levers (Gilad's call).** Conversion yield, catch-up income, `SPAWNER_BANDS`
+  in `MatchConfig` (2026-11-25 match analysis, proposals 5–7).
 - **The heuristic seat does not flank.** P92/P93 issue review 2026-11-16.
 - **Cut-legal misses.** A P81-dominant seat sometimes ignores a cut that is
   legal this turn (5 races in mirror s2, seat B with 34–143 heads). Source:
