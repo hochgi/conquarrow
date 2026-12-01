@@ -2,16 +2,22 @@
 
 old = BOT_RIVALRY {0,0,false} (pre-P110), new = default. Damage = material (120·heads+25·terr+100·force-weighted shares) an enemy lost during the actor's turn. Leader = the actor's strongest enemy at turn start. Lead ratio = top seat material / mean of the other live seats, end of round.
 
-| run | turns | damage to actor's strongest enemy | hits on leader / others | lead ratio r10 | r20 | r30 | r40 |
-|---|---|---|---|---|---|---|---|
-| old s1 | 240 | 33.7% | 21 / 36 | 1.33 | 1.4 | 1.64 | 1.55 |
-| old s2 | 240 | 41.3% | 17 / 28 | 1.28 | 2.11 | 3.4 | 4.18 |
-| old s3 | 240 | 33.6% | 3 / 10 | 1.66 | 2.46 | 3.55 | 4.08 |
-| **old pooled** | | **36.7%** (total damage 22866) | | | | | mean 3.27 |
-| new s1 | 240 | 51.5% | 24 / 20 | 1.43 | 1.88 | 2.79 | 2.1 |
-| new s2 | 240 | 27.8% | 15 / 26 | 1.24 | 1.79 | 3.16 | 3.87 |
-| new s3 | 240 | 69.2% | 36 / 19 | 1.31 | 2.21 | 1.72 | 2.2 |
-| **new pooled** | | **51.7%** (total damage 40839) | | | | | mean 2.72 |
+| run | leader-directed damage | hits leader/others | lead r10 | r20 | r30 | r40 |
+|---|---|---|---|---|---|---|
+| old s1 | 33.7% | 21/36 | 1.33 | 1.4 | 1.64 | 1.55 |
+| old s2 | 41.3% | 17/28 | 1.28 | 2.11 | 3.4 | 4.18 |
+| old s3 | 33.6% | 3/10 | 1.66 | 2.46 | 3.55 | 4.08 |
+| **old pooled** | **36.7%** (total 22866) | | | | | mean 3.27 |
+| newland s1 | 51.5% | 24/20 | 1.43 | 1.88 | 2.79 | 2.1 |
+| newland s2 | 27.8% | 15/26 | 1.24 | 1.79 | 3.16 | 3.87 |
+| newland s3 | 69.2% | 36/19 | 1.31 | 2.21 | 1.72 | 2.2 |
+| **newland pooled** | **51.7%** (total 40839) | | | | | mean 2.72 |
+| new s1 | 51.5% | 24/20 | 1.43 | 1.88 | 2.79 | 2.1 |
+| new s2 | 27.8% | 15/26 | 1.24 | 1.79 | 3.16 | 3.87 |
+| new s3 | 71.7% | 35/20 | 1.31 | 2.21 | 1.72 | 2.29 |
+| **new pooled** | **53.3%** (total 42569) | | | | | mean 2.75 |
+
+newland = first P110 cut (attack only when it lands, `8fca9c7`); new = `aac2d70` (lands or exchange). Old/new damage yardstick is the same (force-weighted material).
 
 ## Script
 

@@ -332,8 +332,9 @@ export const evaluate = (
   if (state.winner === me) return 1_000_000;
   if (state.winner !== undefined) return -1_000_000;
 
-  // P110: every enemy term is weighted by that enemy's lead (one live enemy
-  // weighs 1), and a share is worth its spawner's force over the board mean.
+  // P110: enemy heads, territory, trail and shares are weighted by that enemy's
+  // lead (one live enemy weighs 1; starvation clocks are not), and a share is
+  // worth its spawner's force over the board mean.
   const shareValue = shareValues(geometry, state, rivalry);
   const weight = leaderWeights(state, me, materialOf(state, shareValue), rivalry);
   const enemy = enemyTotals(state, me, shareValue, weight);

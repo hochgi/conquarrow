@@ -23,7 +23,7 @@ export type BotRivalry = {
   readonly leaderPull: number;
   /** 0 = a share is one share; 1 = a share is its spawner's force over the board's mean force. */
   readonly shareForce: number;
-  /** An `attack` finding only when the (deterministic) fight lands or takes more heads than it costs. */
+  /** An `attack` finding only when the (deterministic) fight costs the defender's seat more heads than ours. */
   readonly attackOdds: boolean;
 };
 

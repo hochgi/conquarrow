@@ -47,7 +47,8 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
 - [x] Scoped mutation: `pnpm test:mutation:changed --tests heuristic-anti-snowball,findings.test,intercept-findings`
       → 100.00% (126/126), 2 ignored (ObjectLiteral, config-excluded) → 98.4% counting ignored. No suppressions.
 - [x] Sim new arm re-run (`analysis/p110/new-*.json`; the earlier land-only arm kept as `newland-*`).
-- [ ] NEXT: online-api mutation, hand mutants, round-2 self-review, re-run gates, pr-p110.md, STATUS.md.
+- [x] Hand mutants (5, all killed), round-2 self-review (comment fixes), packet Result updated (new arm 53.3%), pr-p110.md, STATUS.md.
+- [ ] NEXT: online-api mutation result → fill ONLINE_API_RESULT in pr-p110.md; final push (pre-push verify). Then report to Gilad.
 
 ## Gate commands
 ```

@@ -37,16 +37,20 @@ So online heuristic seats change too. byok-offer and online-api compile the bot 
 ## Result (advisory, 2026-12-01)
 
 6-seat self-play A/B, seeds 1–3 (the `pnpm bots` openings), 240 turns (40 rounds) each, legacy
-rivalry vs default (table and script: [`data/P110-sim-summary.md`](./data/P110-sim-summary.md)):
+rivalry `{0, 0, false}` vs the default (table and script: [`data/P110-sim-summary.md`](./data/P110-sim-summary.md)).
+"Damage" is the material (D2) an enemy lost during the actor's turn; "leader" is the actor's strongest enemy at turn start.
 
 | | damage that went to the actor's strongest enemy | total damage dealt | leader's material ÷ mean of the rest at r40 |
 |---|---|---|---|
 | pre-P110 | 36.7% (s1 33.7, s2 41.3, s3 33.6) | 22 866 | 1.55 / 4.18 / 4.08 (mean 3.27) |
-| P110 | 51.7% (s1 51.5, s2 27.8, s3 69.2) | 40 839 | 2.10 / 3.87 / 2.20 (mean 2.72) |
+| P110 | 53.3% (s1 51.5, s2 27.8, s3 71.7) | 42 569 | 2.10 / 3.87 / 2.29 (mean 2.75) |
 
-Bots aim more at the leader (pooled 37% → 52%; uniform targeting of 5 enemies would be 20%) and
-fight more. The lead at r40 is smaller on two seeds of three and larger on one. Three seeds is a
-small sample; this is a direction, not a guarantee. The real test is Gilad's next 6-seat game.
+Bots aim more at the leader (pooled 37% → 53%; spreading evenly over 5 enemies would be 20%)
+and fight almost twice as much. The r40 lead is smaller on two seeds out of three and larger on
+one (seed 1). Seed 2 got *less* leader-directed. Three seeds is a small sample, so this shows a
+direction, not a guarantee. The real test is Gilad's next 6-seat game. The P110 row was run on
+`aac2d70`, where an attack also paid if it "landed". The final rule (exchange only) emits the
+same findings for every fight tried up to 12 v 12, so the numbers carry over, but it was not re-run.
 
 ## Out of scope
 
