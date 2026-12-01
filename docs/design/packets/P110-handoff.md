@@ -28,7 +28,8 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
 
 ## Current step
 - [x] Branch + this handoff (commit 1).
-- [ ] NEXT: spec (md + core/edge features), then red tests, code, sim measurement, gates, self-review, docs.
+- [x] Spec `docs/spec/heuristic-anti-snowball/` (md + core/edge features).
+- [ ] NEXT: tests (botRivalry + findings + evaluate), code is prototyped in the working tree (botRivalry.ts, botEvaluate.ts, findings.ts), sim A/B running (analysis/p110-sim.ts → analysis/p110/*.json), gates, self-review, docs.
 
 ## Gate commands
 ```
