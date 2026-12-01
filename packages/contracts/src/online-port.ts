@@ -216,8 +216,11 @@ export interface ExportSeat {
 }
 
 /** P96 D2 / P107 D4: an agent's reply record as the export carries it. */
+/** P109: a reply entry as stored — an offer row, or a step given by its arrows. */
+export type AgentReplyEntry = number | { readonly from: string; readonly exit: string; readonly count: number };
+
 export interface ExportAgentReply {
-  readonly moves: readonly number[];
+  readonly moves: readonly AgentReplyEntry[];
   /** The moves `moves` became. Absent on records written before P107. */
   readonly resolved?: readonly Move[];
   /** The version of the position the offer was built from. Absent before P107. */

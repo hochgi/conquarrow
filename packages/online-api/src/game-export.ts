@@ -5,6 +5,7 @@
  * @see docs/spec/game-management/game-management.md
  */
 
+import { replyEntries } from '@conquarrow/byok-offer';
 import type {
   ExportLogEntry,
   ExportReplyEntry,
@@ -44,16 +45,6 @@ const exportSeatOf = async (
   return { seat: index, player, kind: 'human', name: name ?? playerLetterLabel(index) };
 };
 
-const numberList = (value: unknown): readonly number[] | undefined => {
-  if (!Array.isArray(value)) return undefined;
-  const list: number[] = [];
-  for (const item of value) {
-    if (typeof item !== 'number') return undefined;
-    list.push(item);
-  }
-  return list;
-};
-
 /**
  * A stored reply line, or `undefined` when it is not one. P107 D4/D6: the seat
  * is the line's, else (pre-P107) the one nested in `agentReply`; `at`,
@@ -71,7 +62,8 @@ const replyOf = (raw: string): ExportReplyEntry | undefined => {
   const reply = asRecord(rec['agentReply']);
   const v = rec['v'];
   if (reply === undefined || typeof v !== 'number') return undefined;
-  const moves = numberList(reply['moves']);
+  // P109: rows and step objects, the parser's own check.
+  const moves = replyEntries(reply['moves']);
   const endTurn = reply['endTurn'];
   if (moves === undefined || typeof endTurn !== 'boolean') return undefined;
   const { at, seat: lineSeat } = rec;

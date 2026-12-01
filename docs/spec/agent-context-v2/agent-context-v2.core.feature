@@ -23,7 +23,7 @@ Feature: Agent context v2 — who is who, what happened, honest step counts (P10
 
   Scenario: The move tool declares its arguments
     When the agent lists the tools
-    Then move's moves items are integers and why and plan are strings
+    Then move's moves items are oneOf an integer of at least 0 or a step object with from, exit and count, and why and plan are strings
     And its description states the batch rule
 
   Scenario: The door and a BYOK seat give the same offer

@@ -65,7 +65,7 @@ sequenceDiagram
   participant Agent
   participant Door
   Agent->>Door: tools/list
-  Door-->>Agent: move.inputSchema: moves.items integer (minimum 0), why string, plan string; description states the batch rule
+  Door-->>Agent: move.inputSchema moves.items is oneOf an integer (minimum 0) or {from, exit, count}#59; why and plan are strings#59; description states the batch rule
 ```
 
 ## 4. A BYOK seat gives its model the same offer
@@ -123,4 +123,61 @@ sequenceDiagram
   end
   Builder->>Builder: rows: spd = allowance of the group on from, left = spd − spent, then = what the stack on exit has left after apply (0 when none of the mover's stands there)
   Builder->>Builder: batch rule line, then the reply instruction
+```
+
+## 6. One reply walks a stack twice (P109 D8)
+
+Two exchanges. The door and the BYOK seat do not recover the same way. A malformed entry never reaches resolution: the whole reply is unusable first. After a usable reply, BYOK recovery is [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3. An empty `moves` with `endTurn: true` is that packet's pass, not a path here.
+
+The door leaf is the object store. The BYOK leaf is the injected chat completion (`fetchImpl`). A scripted `playLlmBotTurn` that does not probe that fetch is not a 6b path.
+
+### 6a. The door is all or nothing
+
+```mermaid
+sequenceDiagram
+  participant Agent
+  participant Door
+  participant Store
+  Agent->>Door: tools/call move, a row then a step from where that row landed
+  alt the reply is not usable
+    Note over Door: not an array of integers or step objects, or endTurn is not a boolean. A zero count, a missing field, an array, a non-integer.
+    Door-->>Agent: error "reply is not usable", stop false
+    Note over Store: write nothing
+  else an entry resolves to nothing
+    Note over Door: unknown row, or a row that is not a step
+    Door-->>Agent: error "an index is unknown or illegal now", stop false
+    Note over Store: write nothing
+  else an entry is not legal now
+    Note over Door: wrong from, over the allowance, or gone. An earlier legal entry does not save the reply.
+    Door-->>Agent: error "an index is unknown or illegal now", stop false
+    Note over Store: write nothing
+  else every entry is legal now
+    Door->>Store: put the position after every entry, append the move lines and agentReply
+    Note over Store: agentReply.moves is the entries as sent. resolved is the applied steps, in order.
+    Door-->>Agent: applied true, the new offer, stop false while the turn goes on
+  end
+```
+
+### 6b. The BYOK seat keeps only a nonempty prefix
+
+```mermaid
+sequenceDiagram
+  participant Seat
+  participant Model
+  Seat->>Model: chat/completions, the offer
+  Model-->>Seat: reply text
+  alt the text is not a usable batch
+    Note over Seat: greedy-v1 finishes the seat-turn. No step from this reply. llmFallbacks is 1.
+  else usable, and no entry applies
+    Note over Seat: unknown row, or not legal before any apply. greedy-v1 finishes the seat-turn. llmFallbacks is 1. lastError names the entries.
+  else a legal prefix applied, then an entry fails
+    Note over Seat: the prefix stays. The bad entry is not applied. endTurn is ignored. llmFallbacks is 0.
+    alt no legal step remains
+      Note over Seat: force endTurn. No further completion.
+    else
+      Seat->>Model: chat/completions again, the post-prefix offer
+    end
+  else every entry is legal now
+    Note over Seat: both steps are played, in order. The second is checked against the position after the first.
+  end
 ```

@@ -47,6 +47,7 @@ export {
 export type { AnchorGrade, Claim, CombatLosses, RulesPort, Traversal } from './rules-port';
 
 export type {
+  AgentReplyEntry,
   CreateInviteBody,
   ExportAgentReply,
   ExportLogEntry,

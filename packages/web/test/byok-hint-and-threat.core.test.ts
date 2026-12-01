@@ -230,9 +230,9 @@ describe('BYOK tags are hints, threat line names the lead, baseline names the lu
       plan: 'close the open trail',
       mission: 'nope',
     });
-    expect(parseMoveBatch(content)).toEqual({ indices: [0], endTurn: true });
+    expect(parseMoveBatch(content)).toEqual({ entries: [0], endTurn: true });
     const usable = asUsableBatch(JSON.parse(content) as unknown);
-    expect(usable).toEqual({ indices: [0], endTurn: true });
+    expect(usable).toEqual({ entries: [0], endTurn: true });
     expect(usable).not.toHaveProperty('why');
     expect(usable).not.toHaveProperty('plan');
     const first = offerSteps(state)[0];
@@ -247,7 +247,7 @@ describe('BYOK tags are hints, threat line names the lead, baseline names the lu
     );
     expect(applied.moves[0]).toEqual(first);
     expect(applied.moves.at(-1)).toEqual(endTurn());
-    expect(usable?.indices).toEqual([0]);
+    expect(usable?.entries).toEqual([0]);
     expect(buildUserPrompt(geometry, state, me, offerSteps(state), true, rules)).toContain(
       'Plan: close the open trail',
     );

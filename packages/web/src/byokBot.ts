@@ -28,6 +28,8 @@ import {
   rememberByokPlan,
   unusableReplyError,
   type ParsedMoveBatch,
+  resolveEntry,
+  type ReplyEntry,
   recentLinesOf,
   type OfferAbout,
 } from '@conquarrow/byok-offer';
@@ -423,17 +425,17 @@ const stepIsLegalNow = (rules: RulesPort, state: GameState, move: Move): boolean
 interface MappedPrefix {
   readonly at: GameState;
   readonly applied: readonly Move[];
-  readonly illegalIndices: readonly number[];
+  readonly illegalIndices: readonly ReplyEntry[];
 }
 
 const applyMappedPrefix = (
   rules: RulesPort,
   at: GameState,
   offer: readonly Move[],
-  indices: readonly number[],
+  indices: readonly ReplyEntry[],
 ): MappedPrefix => {
   const applied: Move[] = [];
-  const illegalIndices: number[] = [];
+  const illegalIndices: ReplyEntry[] = [];
   let now = at;
   let stopped = false;
   for (const index of indices) {
@@ -442,7 +444,8 @@ const applyMappedPrefix = (
       illegalIndices.push(index);
       continue;
     }
-    const mapped = index >= 0 ? offer[index] : undefined;
+    // P109 D8: an offer row or a step object, checked against the position now.
+    const mapped = resolveEntry(offer, index);
     if (mapped === undefined || !stepIsLegalNow(rules, now, mapped)) {
       stopped = true;
       illegalIndices.push(index);
@@ -477,7 +480,7 @@ const afterPrefix = (
   const at = mapped.at;
   const tailError =
     mapped.illegalIndices.length > 0
-      ? `illegal tail indices: ${mapped.illegalIndices.join(', ')}`
+      ? `illegal tail indices: ${mapped.illegalIndices.map((entry) => JSON.stringify(entry)).join(', ')}`
       : undefined;
   if (at.winner !== undefined) {
     return { kind: 'stop', at, lastError: tailError, fellBack: false };
@@ -579,11 +582,11 @@ export const playLlmBotTurn = async (
     if (parsedResult.salvaged) salvageParses += 1;
     const parsed = parsedResult.batch;
     rememberByokPlan(me, {
-      moves: parsed.indices,
+      moves: parsed.entries,
       endTurn: parsed.endTurn,
       ...(parsedResult.plan !== undefined ? { plan: parsedResult.plan } : {}),
     });
-    const mapped = applyMappedPrefix(rules, at, offer, parsed.indices);
+    const mapped = applyMappedPrefix(rules, at, offer, parsed.entries);
     at = commitPrefix(ctx, mapped, moves);
     const decision = afterPrefix(ctx, parsed, mapped, moves);
     at = decision.at;

@@ -24,7 +24,7 @@ tell it:
   in `STATE_JSON`;
 - how many steps a split portion has left. A row could read `left=-1` for a
   step the engine accepts;
-- that the `move` tool takes integer indices and `why` / `plan` strings. The
+- that the `move` tool takes `moves` (an integer row or a step object) and `why` / `plan` strings. The
   schema said none of it, so models often left the reasons out;
 - that every index in one reply refers to the same offer.
 
@@ -141,21 +141,23 @@ printed `spd=1 left=-1` for a legal step. Each row's tempo slot is now:
 
 ### D5 — the `move` tool schema
 
-`moves: {type: 'array', items: {type: 'integer', minimum: 0}}`,
-`why: {type: 'string'}`, `plan: {type: 'string'}`. `endTurn` and `board` are
-unchanged. The door's checks are unchanged too: an index the offer does not
-have is refused, and `why` / `plan` are clipped and redacted.
+`why: {type: 'string'}`, `plan: {type: 'string'}`. `moves` items are D8's
+`oneOf`. `endTurn` and `board` are unchanged. An entry the position does not
+allow is refused, and `why` / `plan` are clipped and redacted.
 
 ### D6 — the batch rule, stated
 
-The protocol is unchanged: indices only, no `{from, exit, count}` steps. The
-offer and the `move` description now say it:
+The offer and the `move` description state the batch rule. The sentence is D8.
+It describes what the engine does, without advice: a draft that said "move each
+stack at most once per reply" was stricter than the engine (two splits off one
+stack are fine) and wrong about the goal. Walking one stack twice in a turn is
+sometimes needed — a stack that loops out into enemy ground and back to close
+a trail ends where it started, which no single step can do.
 
-> Batch rule: every index refers to this offer, whose rows start where stacks stand now; earlier steps in the same reply do not update them. To walk a stack on from where it lands, use the next offer. A step that is no longer legal when it is reached spoils the reply.
+"Spoils" is one word for two recoveries, and they are not the same:
 
-It describes what the engine does today, without advice: a P108 draft said "move each stack at most once per reply", which was stricter than the engine (two splits off one stack are fine) and wrong about the goal. Walking one stack twice in a turn is sometimes needed — a stack that loops out into enemy ground and back to close a trail ends where it started, which no single step can do. Doing it in one reply is P109 (Gilad, 2026-11-29); today it takes two replies.
-
-"Spoils" is deliberately one word for both paths: the door refuses the whole reply and writes nothing (all or nothing, [remote-agent-mcp: Door](../remote-agent-mcp/remote-agent-mcp.md#door)); a BYOK seat keeps the legal prefix and falls back to the heuristic for the rest. The text is the same for both.
+- The door refuses the whole reply and writes nothing (all or nothing, [remote-agent-mcp: Door](../remote-agent-mcp/remote-agent-mcp.md#door)).
+- A BYOK seat follows [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3: a nonempty legal prefix is kept and the seat re-prompts; an empty prefix falls back to the heuristic for the rest.
 
 ### D7 — one builder, one text
 
@@ -163,13 +165,33 @@ It describes what the engine does today, without advice: a P108 draft said "move
 - For the same state, seat and `about`, with no BYOK plan echo and no locks, the door's offer block equals the BYOK user prompt.
 - The door always passes `about`. The BYOK seat passes it on every completion.
 
+### D8 — one reply may walk a stack more than once (P109)
+
+Gilad (2026-11-29): a 4-stack on its own tile at the enemy edge, with three
+steps, cannot loop out through enemy ground and back to close in one offer
+row (a full circle ends on the tile it started from). It must step out and
+then step back, and both should fit in one reply.
+
+- A `moves` entry is either an **integer** (a row of the offer the reply answers) or a **step** `{"from": "<arrow id>", "exit": "<arrow id>", "count": n}`.
+- `resolveEntry(offer, entry)` (byok-offer) turns an entry into a step: an integer is the offer row (a step row only), a step object is itself. Anything else resolves to nothing.
+- Every entry is resolved and checked **when it is reached**, against the position at that moment: it must be one of `rules.legalMoves(now)`. So the stack's allowance minus its `spent` is the budget, exactly as for a human; nothing new is counted.
+- The door is still all or nothing. An unusable reply, an entry that resolves to nothing, or an entry that is not legal now writes nothing, even when an earlier entry in that reply was legal.
+- A BYOK seat still follows [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3. An unusable reply, or a usable reply whose prefix is empty, finishes the remaining seat-turn with `greedy-v1`. A nonempty legal prefix followed by an entry that fails is kept: the bad entry is not applied, `endTurn` is ignored, and the seat re-prompts (or forces `endTurn` when no legal step remains). It does not greedy-fallback after a nonempty prefix.
+- Both use `resolveEntry` and the same legality check once the reply is usable. A malformed entry (not an integer and not a step object) never reaches that check.
+- `move.inputSchema.moves.items` is `oneOf` an integer ≥ 0 or that object (`from`, `exit` strings, `count` integer ≥ 1, all required).
+- The log's `agentReply.moves` keeps the entries as sent; `resolved` keeps the applied steps (P107).
+- The batch rule says it:
+
+> Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached; one that is not legal then spoils the reply.
+
 ## EARS
 
 - **E1** When an offer is rendered with a seat table, it shall list every seat in turn order with its kind, its name, and the relation to the offered seat.
 - **E2** When an offer is rendered, it shall state `dominationN` and every seat's starvation streak as read from the state.
 - **E3** When an offer is rendered with history, it shall list, per run, the log events of every line from the start of the offered seat's last completed run.
 - **E4** Every offered row shall print `left ≥ 1` and `then ≥ 0`, with `spd` the allowance of the group on `from`.
-- **E5** The `move` tool shall declare integer `moves` items and `why` / `plan` strings.
+- **E5** The `move` tool shall declare `moves` items as `oneOf` an integer ≥ 0 or a step object `{from, exit, count}`, and `why` / `plan` strings.
+- **E7** When a reply entry is reached, it shall be resolved by `resolveEntry` and applied only if it is a legal move of the position at that moment; an integer refers to the offer the reply answers, a step object to itself.
 - **E6** For the same state, seat and `about`, the door's offer block and the BYOK prompt (no plan, no locks) shall be equal.
 
 ## Out of scope (next slice, P109)

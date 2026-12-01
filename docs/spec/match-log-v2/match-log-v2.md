@@ -103,8 +103,9 @@ record, not the replay).
 {"v":N,"at":"<ISO>","seat":"B","agentReply":{"moves":[5],"resolved":[{…}],"offerVersion":N-1,"endTurn":false,"why":"…","plan":"…"}}
 ```
 
-- `moves` — the offer row indices the agent sent (unchanged).
-- `resolved` — the moves those indices became, in order (the steps the call
+- `moves` — the entries the agent sent, integers or step objects, as sent
+  ([agent-context-v2 D8](../agent-context-v2/agent-context-v2.md)).
+- `resolved` — the steps those entries became, in order (the steps the call
   applied). `[]` when it sent only `endTurn: true`.
 - `offerVersion` — the version of the position the offer was built from (the
   version the call acted on, so `v - 1`).

@@ -32,6 +32,28 @@ Feature: Agent context v2 — edge cases (P108)
     Given Gilad's agent holds seats B and D
     Then on B's turn the offer reads D as "also you"
 
+  Scenario: A malformed step makes the whole reply unusable
+    Given the agent's reply names a step whose count is 0
+    Then the door writes nothing and says the reply is not usable
+    And the BYOK seat finishes the rest of the turn with greedy-v1 and keeps no step from that reply
+
+  Scenario: An unknown row is a later failure, not a malformed reply
+    Given the agent's reply is a usable batch whose only entry is not a row of the offer
+    Then the door writes nothing and says the entry is unknown or illegal now
+    And the BYOK seat finishes the rest of the turn with greedy-v1
+
+  Scenario: A legal prefix then an illegal step is kept only by BYOK
+    Given the agent's reply steps out legally and then names a step that is not legal there
+    And a legal step still remains
+    Then the door writes nothing
+    And the BYOK seat keeps the first step, does not apply the second, ignores endTurn, and asks the model again
+    And it does not fall back to greedy-v1
+
+  Scenario: A legal prefix that leaves no step forces endTurn
+    Given the agent's reply applies its last legal step and then names a step that is not legal
+    Then the BYOK seat keeps that step, does not ask the model again, and ends the turn
+    And it does not fall back to greedy-v1
+
   Scenario: A local game has no owner and no "also you"
     Given a local game with seats Player, BYOK LLM, AI and BYOK LLM
     When the second seat's BYOK model is offered its turn
