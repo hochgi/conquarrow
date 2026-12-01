@@ -39,9 +39,13 @@ Feature: Edge cases of the heuristic seat's rivalry weights
     Then A's share value counts that arrow once for each spawner
 
   Scenario: E8 the legacy rivalry is the pre-P110 seat
-    Given rivalry { leaderPull: 0, shareForce: 0, attackMustLand: false }
+    Given rivalry { leaderPull: 0, shareForce: 0, attackOdds: false }
     Then evaluate equals its pre-P85 recorded value at every P85 fixture
     And an attack that loses the fight is an attack finding again, with reward 55
+
+  Scenario: E10 share values are keyed by exactly the seats
+    Given any board
+    Then shareValues has one entry per seat in state.players, in that order, and no other key
 
   Scenario: E9 a cut of several trails pays the heaviest victim's weight
     Given a step of A that shortens both B's and C's trails, B leading

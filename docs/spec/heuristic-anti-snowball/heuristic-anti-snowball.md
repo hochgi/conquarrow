@@ -55,11 +55,12 @@ was a grind. The replay showed the AI side of the snowball:
   pays `70 · max w` over the enemies whose trail the step shortened. An `attack` pays
   `55 · w(defender)`.
 - **D6 Attack odds.** The fight is deterministic (§5), so the odds are exact: with
-  `BOT_RIVALRY.attackMustLand` (default on) an `attack` finding is emitted only when the
-  attacker holds the exit after the step. A losing fight can still be chosen by the search
+  `BOT_RIVALRY.attackOdds` (default on) an `attack` finding is emitted only when the
+  attacker holds the exit after the step, **or** the defender's seat lost more heads in it
+  than the attacker's seat did (a 2-for-3 mutual wipe pays; a 1-for-1 trade does not). A losing fight can still be chosen by the search
   on its `evaluate` merits — a 1:1 trade with the leader now scores as a gain — but it is
   no longer advertised as a tactic.
-- **D7 Defaults.** `BOT_RIVALRY = { leaderPull: 2, shareForce: 1, attackMustLand: true }`.
+- **D7 Defaults.** `BOT_RIVALRY = { leaderPull: 2, shareForce: 1, attackOdds: true }`.
   These are bot weights, not balance values: no force, radius, density or `dominationN` is
   written anywhere in this packet.
 - **D8 Out of scope.** Conversion exposure (a lump left where an enemy close would
@@ -83,7 +84,7 @@ returns what it did before P85*; the plan and `chooseMove` halves are unchanged.
 7. While `shareForce` is 0, the system shall value every owned spawner-border arrow at 1 per spawner.
 8. While `shareForce` is 1, the system shall value an owned border of a spawner at `force / meanForce`.
 9. With rivalry `{ leaderPull: 0, shareForce: 0 }`, `evaluate` shall equal its pre-P110 value.
-10. With `attackMustLand`, the system shall emit no `attack` finding whose step leaves the exit to another owner.
+10. With `attackOdds`, the system shall emit an `attack` finding only for a step after which the attacker holds the exit or the defender's seat lost more heads than the attacker's.
 
 ## Measured effect (advisory, not a CI gate)
 

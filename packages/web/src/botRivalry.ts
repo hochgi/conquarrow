@@ -16,24 +16,24 @@
 
 import type { GameState, GeometryPort, PlayerId } from '@conquarrow/contracts';
 
-/** Bot weights (not balance values). `{ leaderPull: 0, shareForce: 0, attackMustLand: false }` is the pre-P110 seat. */
+/** Bot weights (not balance values). `{ leaderPull: 0, shareForce: 0, attackOdds: false }` is the pre-P110 seat. */
 export type BotRivalry = {
   /** k in `1 + k·max(0, material/mean − 1)`. */
   readonly leaderPull: number;
   /** 0 = a share is one share; 1 = a share is its spawner's force over the board's mean force. */
   readonly shareForce: number;
-  /** An `attack` finding only when the attacker holds the exit after the fight. */
-  readonly attackMustLand: boolean;
+  /** An `attack` finding only when the (deterministic) fight lands or takes more heads than it costs. */
+  readonly attackOdds: boolean;
 };
 
-export const BOT_RIVALRY: BotRivalry = { leaderPull: 2, shareForce: 1, attackMustLand: true };
+export const BOT_RIVALRY: BotRivalry = { leaderPull: 2, shareForce: 1, attackOdds: true };
 
 /** The own-side weights of `evaluate`; material reuses them, no new constant. */
 export const MATERIAL_WEIGHTS = { heads: 120, territory: 25, shares: 100 } as const;
 
 const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Share value per seat, in `state.players` order of keys. Absent seats hold 0. */
+/** Share value per seat, keyed by exactly `state.players` in that order. A seat with no share holds 0. */
 export const shareValues = (
   geometry: GeometryPort,
   state: GameState,
@@ -52,9 +52,11 @@ export const shareValues = (
     for (const arrow of [...geometry.borderArrows(vertex)].toSorted((x, y) =>
       compareIds(String(x), String(y)),
     )) {
-      const owner = state.territory.get(arrow);
-      if (owner === undefined) continue;
-      out.set(owner, (out.get(owner) ?? 0) + value);
+      // Only seats are keyed. An unowned arrow reads `get(undefined)`, which is
+      // undefined like a non-seat owner, so neither adds anything.
+      const owner = state.territory.get(arrow) as PlayerId;
+      const had = out.get(owner);
+      if (had !== undefined) out.set(owner, had + value);
     }
   }
   return out;
@@ -86,7 +88,7 @@ export const materialOf = (
 };
 
 /**
- * Weight per enemy of `me`. Live = material > 0. The mean is over the live
+ * Weight per enemy of `me` (every seat but `me`, in `state.players` order). Live = material > 0. The mean is over the live
  * enemies only, so `me`'s own material never moves a weight. A dead enemy, or
  * every enemy when `me` faces at most one live enemy, weighs 1.
  */
@@ -101,7 +103,8 @@ export const leaderWeights = (
     (player) => player !== me && (material.get(player) ?? 0) > 0,
   );
   for (const player of state.players) if (player !== me) out.set(player, 1);
-  if (enemies.length < 2) return out;
+  // One live enemy needs no branch: its raw weight is 1 + k·max(0, m/m − 1) = 1,
+  // and n·r/Σr = 1. No live enemy leaves every weight at 1.
   let total = 0;
   for (const player of enemies) total += material.get(player) ?? 0;
   const mean = total / enemies.length;

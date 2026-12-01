@@ -59,7 +59,7 @@ import {
 import { cutVsDirtPosition, originFindingsOf } from './mission-and-staging.support';
 
 
-const LEGACY_RIVALRY: BotRivalry = { leaderPull: 0, shareForce: 0, attackMustLand: false };
+const LEGACY_RIVALRY: BotRivalry = { leaderPull: 0, shareForce: 0, attackOdds: false };
 const SWEEP_TIMEOUT = 900_000;
 
 type Reading = { readonly label: string; readonly state: GameState; readonly me: PlayerId };

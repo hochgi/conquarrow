@@ -27,7 +27,7 @@ import { playBotTurn } from '/workspace/conquarrow/packages/web/src/opponent.ts'
 import { BOTS_MATCH_CONFIG } from '/workspace/conquarrow/packages/web/src/botReport.ts';
 
 const arm = process.env.ARM ?? 'new';
-if (arm === 'old') Object.assign(BOT_RIVALRY as any, { leaderPull: 0, shareForce: 0, attackMustLand: false });
+if (arm === 'old') Object.assign(BOT_RIVALRY as any, { leaderPull: 0, shareForce: 0, attackOdds: false });
 const seed = Number(process.env.SEED ?? 1);
 const TURNS = Number(process.env.TURNS ?? 120);
 const geo = makeTiling();

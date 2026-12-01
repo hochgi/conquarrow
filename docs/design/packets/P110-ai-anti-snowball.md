@@ -23,8 +23,8 @@ See the spec, D1–D8. In short:
    live enemies; weights sum to the live-enemy count, so pressure is redirected, not added. One
    live enemy (two-seat play) weighs 1.
 3. Findings: a cut pays `70 × w(victim)`, an attack `55 × w(defender)`, and an attack is only a
-   finding when the attacker holds the exit after the (deterministic) fight.
-4. All three are in `BOT_RIVALRY = { leaderPull: 2, shareForce: 1, attackMustLand: true }`
+   finding when the (deterministic) fight lands or takes more heads than it costs.
+4. All three are in `BOT_RIVALRY = { leaderPull: 2, shareForce: 1, attackOdds: true }`
    (bot weights, not balance values). `{0, 0, false}` is the pre-P110 seat.
 
 ## Reach

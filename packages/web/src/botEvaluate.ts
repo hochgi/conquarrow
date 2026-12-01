@@ -22,7 +22,6 @@ export const MOBILITY_SCALE = 16;
 
 const DIST_CAP = 16;
 
-
 const headsOf = (state: GameState, player: PlayerId): number => {
   let n = 0;
   for (const group of state.groups.values()) if (group.owner === player) n += group.heads;

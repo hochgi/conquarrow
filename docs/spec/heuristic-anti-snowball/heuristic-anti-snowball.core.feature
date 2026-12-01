@@ -9,7 +9,7 @@ Feature: The heuristic seat resists the leader
 
   Background:
     Given the generated tiling behind GeometryPort and the pure RulesPort
-    And BOT_RIVALRY { leaderPull: 2, shareForce: 1, attackMustLand: true }
+    And BOT_RIVALRY { leaderPull: 2, shareForce: 1, attackOdds: true }
 
   Rule: A share is worth its spawner's force
 
@@ -41,6 +41,11 @@ Feature: The heuristic seat resists the leader
       Then the cut of B's trail has the larger reward, 70 × B's weight
 
     Scenario: C5 an attack that loses is not a finding
-      Given a step of A onto an enemy stack that wins the fight and another that loses it
+      Given a step of A onto an enemy stack that wins the fight and another that only trades head for head
       When collectFindings is read for A
       Then only the winning step is an attack finding, with reward 55 × the defender's weight
+
+    Scenario: C6 a fight that takes more heads than it costs is a finding even when it does not land
+      Given A sends 2 heads onto an enemy stack of 3 and both stacks are wiped
+      When collectFindings is read for A
+      Then that step is an attack finding

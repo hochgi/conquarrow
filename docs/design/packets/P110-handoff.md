@@ -23,7 +23,8 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
 - D3 Leader weight raw_e = 1 + leaderPull·max(0, m_e/mean_live − 1); weights normalised over live enemies so Σw = #live enemies.
   One enemy ⇒ w = 1 (two-seat play keeps today's pressure). leaderPull in `BOT_RIVALRY` (bot weight, not a balance value).
 - D4 Weights are read from the evaluated state (evaluate has no root); deterministic, iteration through `state.players`.
-- D5 Findings: cut/attack reward × w(victim). Attack only when the attacker holds the exit after the (deterministic) fight.
+- D5 Findings: cut/attack reward × w(victim) (cut: max over shortened trails).
+- D6 `attackOdds`: attack finding only when the fight lands OR the defender's seat lost more heads than ours (2-for-3 mutual wipe pays; 1-for-1 trade doesn't).
 - Never hardcode balance values (forces, R, dominationN): read config/state.
 
 ## Current step
@@ -37,13 +38,17 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
 - [x] Sim A/B done: `docs/design/packets/data/P110-sim-summary.md` (leader-directed damage 36.7% → 51.7%; r40 lead mean 3.27 → 2.72, 2 of 3 seeds better).
 - [x] Docs: packet `P110-ai-anti-snowball.md`, 02-work-packets row, backlog (lump exposure, tune BOT_RIVALRY, rules levers).
 - [x] `pnpm verify` green (pre-push hook on commit 8fca9c7).
-- [ ] NEXT: `pnpm test:mutation:changed` (running; log /tmp/p110-stryker.log), online-api run, hand mutants, self-review, pr-p110.md, STATUS.md.
+- [x] Self-review round 1 fixes: attack gate → exchange odds (`attackPays`), dropped the equivalent `enemies.length < 2` branch,
+      cutVictimWeight walks the weights map (enemies only), shareValues keys exactly the seats (E10, was red), tests C6/E10.
+- [x] `scripts/stryker-changed.mjs --tests a,b` narrows the reaching tests (the full set's dry run timed out at 5 min: heuristic sweeps).
+- [ ] NEXT: re-run sim new arm (odds semantics changed), `pnpm test:mutation:changed --tests heuristic-anti-snowball,findings.test,intercept-findings,opponent.test`,
+      hand mutants, round 2 self-review, pr-p110.md, STATUS.md.
 
 ## Gate commands
 ```
 export COREPACK_HOME=/home/box/.cache/corepack
 pnpm verify                      # typecheck + lint + tests (pre-push hook runs it too, ~7 min)
-pnpm test:mutation:changed       # changed lines; report score with AND without ignored mutants
+pnpm test:mutation:changed --tests heuristic-anti-snowball,findings.test   # full reaching set times out; report score with AND without ignored mutants
 pnpm test:mutation:online-api    # online-api compiles the bot files (tsconfig include changed), so run it
 pnpm bots                        # advisory bot-vs-bot table
 ```

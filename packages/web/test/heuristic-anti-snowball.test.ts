@@ -29,7 +29,7 @@ import {
   withTerritory,
 } from './heuristic-anti-snowball.support';
 
-const LEGACY: BotRivalry = { leaderPull: 0, shareForce: 0, attackMustLand: false };
+const LEGACY: BotRivalry = { leaderPull: 0, shareForce: 0, attackOdds: false };
 const players = (...ids: string[]): GameState =>
   ({ players: ids as unknown as PlayerId[] }) as unknown as GameState;
 const mat = (entries: Record<string, number>): ReadonlyMap<PlayerId, number> =>
@@ -296,7 +296,7 @@ describe('C5 an attack that loses is not a finding', () => {
       expect(f.reward).toBeCloseTo(55 * (w.get(seat(s, 1)) ?? 0), 9);
     }
   });
-  it('E8: with attackMustLand off the losing attack is a finding again', () => {
+  it('E8: with attackOdds off the losing attack is a finding again', () => {
     const s = board();
     const saved = { ...BOT_RIVALRY };
     try {
@@ -310,6 +310,44 @@ describe('C5 an attack that loses is not a finding', () => {
     } finally {
       Object.assign(BOT_RIVALRY, saved);
     }
+  });
+});
+
+describe('C6 a fight that takes more heads than it costs is a finding even when it does not land', () => {
+  it('offers the 2-for-3 mutual wipe', () => {
+    const s0 = fightBoard();
+    const s = withGroup(s0, X, { owner: seat(s0, 1), heads: 3, spent: 0 });
+    const wipe = rules.legalMoves(s).find(
+      (m) => m.kind === 'step' && m.from === ORIGIN && m.exit === X && m.count === 2,
+    );
+    if (wipe === undefined || wipe.kind !== 'step') throw new Error('setup: no 2-head step');
+    expect(rules.apply(s, wipe).groups.get(X)).toBeUndefined();
+    const attacks = collectFindings(geometry, rules, s, seat(s, 0)).filter((f) => f.kind === 'attack');
+    expect(attacks.map((f) => f.move.count)).toEqual([2]);
+  });
+  it('does not offer a head-for-head trade', () => {
+    const s0 = fightBoard();
+    const s = withGroup(s0, X, { owner: seat(s0, 1), heads: 3, spent: 0 });
+    const one = rules.legalMoves(s).find(
+      (m) => m.kind === 'step' && m.from === ORIGIN && m.exit === X && m.count === 1,
+    );
+    if (one === undefined) throw new Error('setup');
+    const after = rules.apply(s, one);
+    expect(after.groups.get(X)?.heads).toBe(2); // B lost 1, A lost 1
+    const attacks = collectFindings(geometry, rules, s, seat(s, 0)).filter(
+      (f) => f.kind === 'attack' && f.move.count === 1,
+    );
+    expect(attacks).toEqual([]);
+  });
+});
+
+describe('E10 share values are keyed by exactly the seats', () => {
+  it('has one key per seat, in seat order, and no other', () => {
+    const s = opening(4);
+    expect([...shareValues(geometry, s).keys()]).toEqual([...s.players]);
+    // territory owned by a non-seat id is not a seat and is not keyed
+    const odd = withTerritory(bare([[V1, { num: 1, den: 3 }]]), [SHARED], P('Z'));
+    expect([...shareValues(geometry, odd).keys()]).toEqual([...odd.players]);
   });
 });
 
