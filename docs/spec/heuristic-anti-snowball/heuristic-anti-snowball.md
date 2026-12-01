@@ -46,7 +46,8 @@ was a grind. The replay showed the AI side of the snowball:
   more aggressive overall, it **redirects** pressure to the leader. A two-seat game keeps
   every weight at 1.
 - **D4 Evaluate.** Each enemy's heads, territory, trail and share value enter `evaluate`
-  multiplied by that enemy's weight, with the pre-P110 coefficients (120, 18, 8, 90). The
+  multiplied by that enemy's weight (`enemyTotals`: whole counts per seat, then one weighted sum
+  in `state.players` order), with the pre-P110 coefficients (120, 18, 8, 90). The
   own-side share term is the share value (D1). Weights are read from the state being
   evaluated (evaluate has no root); everything is deterministic and walks `state.players`
   or sorted keys. `evaluate` takes an optional fifth argument `rivalry` (default
@@ -56,8 +57,9 @@ was a grind. The replay showed the AI side of the snowball:
   `55 · w(defender)`.
 - **D6 Attack odds.** The fight is deterministic (§5), so the odds are exact: with
   `BOT_RIVALRY.attackOdds` (default on) an `attack` finding is emitted only when the
-  attacker holds the exit after the step, **or** the defender's seat lost more heads in it
-  than the attacker's seat did (a 2-for-3 mutual wipe pays; a 1-for-1 trade does not). A losing fight can still be chosen by the search
+  defender's seat loses more heads in the step than the attacker's seat does (a landing
+  pays — in every fight up to 12 v 12 a landing costs fewer heads than it wipes; a 2-for-3
+  mutual wipe pays; a 1-for-1 trade does not). A losing fight can still be chosen by the search
   on its `evaluate` merits — a 1:1 trade with the leader now scores as a gain — but it is
   no longer advertised as a tactic.
 - **D7 Defaults.** `BOT_RIVALRY = { leaderPull: 2, shareForce: 1, attackOdds: true }`.
@@ -84,7 +86,8 @@ returns what it did before P85*; the plan and `chooseMove` halves are unchanged.
 7. While `shareForce` is 0, the system shall value every owned spawner-border arrow at 1 per spawner.
 8. While `shareForce` is 1, the system shall value an owned border of a spawner at `force / meanForce`.
 9. With rivalry `{ leaderPull: 0, shareForce: 0 }`, `evaluate` shall equal its pre-P110 value.
-10. With `attackOdds`, the system shall emit an `attack` finding only for a step after which the attacker holds the exit or the defender's seat lost more heads than the attacker's.
+10. With `attackOdds`, the system shall emit an `attack` finding only for a step that costs the defender's seat more heads than the attacker's.
+11. The system shall score two copies of one board bit-identically, whatever the order of their maps (whole counts per seat first; floats summed in `state.players` / vertex-id order).
 
 ## Measured effect (advisory, not a CI gate)
 

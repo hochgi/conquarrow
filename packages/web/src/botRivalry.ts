@@ -15,6 +15,7 @@
  */
 
 import type { GameState, GeometryPort, PlayerId } from '@conquarrow/contracts';
+import { compareVertices } from '@conquarrow/rules-core';
 
 /** Bot weights (not balance values). `{ leaderPull: 0, shareForce: 0, attackOdds: false }` is the pre-P110 seat. */
 export type BotRivalry = {
@@ -31,8 +32,6 @@ export const BOT_RIVALRY: BotRivalry = { leaderPull: 2, shareForce: 1, attackOdd
 /** The own-side weights of `evaluate`; material reuses them, no new constant. */
 export const MATERIAL_WEIGHTS = { heads: 120, territory: 25, shares: 100 } as const;
 
-const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-
 /** Share value per seat, keyed by exactly `state.players` in that order. A seat with no share holds 0. */
 export const shareValues = (
   geometry: GeometryPort,
@@ -41,7 +40,9 @@ export const shareValues = (
 ): ReadonlyMap<PlayerId, number> => {
   const out = new Map<PlayerId, number>();
   for (const player of state.players) out.set(player, 0);
-  const spawners = [...state.spawners].toSorted(([a], [b]) => compareIds(String(a), String(b)));
+  // Float sums depend on their order, so spawners are walked by vertex id, never by
+  // map insertion: two copies of one board must score bit-identically.
+  const spawners = [...state.spawners].toSorted(([a], [b]) => compareVertices(a, b));
   let forceSum = 0;
   for (const [, spawner] of spawners) forceSum += spawner.force.num / spawner.force.den;
   const meanForce = forceSum / spawners.length;
@@ -49,9 +50,8 @@ export const shareValues = (
     // A board whose spawners all have force 0 has no mean to compare against.
     const relative = meanForce > 0 ? spawner.force.num / spawner.force.den / meanForce : 1;
     const value = 1 - rivalry.shareForce + rivalry.shareForce * relative;
-    for (const arrow of [...geometry.borderArrows(vertex)].toSorted((x, y) =>
-      compareIds(String(x), String(y)),
-    )) {
+    // Every border of one spawner adds the same `value`, so their order is a bag.
+    for (const arrow of geometry.borderArrows(vertex)) {
       // Only seats are keyed. An unowned arrow reads `get(undefined)`, which is
       // undefined like a non-seat owner, so neither adds anything.
       const owner = state.territory.get(arrow) as PlayerId;

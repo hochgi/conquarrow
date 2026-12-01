@@ -460,17 +460,19 @@ const headsOfSeat = (state: GameState, player: PlayerId): number => {
   return n;
 };
 
-/** P110: the step lands on the exit, or costs `me` fewer heads than `defender`. */
+/**
+ * P110: the step costs `defender`'s seat more heads than `me`'s. A fight that
+ * lands wipes the defender, and in every fight up to 12 v 12 it costs the
+ * attacker fewer heads than that, so a landing pays.
+ */
 const attackPays = (
   before: GameState,
   after: GameState,
-  move: StepMove,
   me: PlayerId,
   defender: PlayerId,
 ): boolean =>
-  after.groups.get(move.exit)?.owner === me ||
   headsOfSeat(before, defender) - headsOfSeat(after, defender) >
-    headsOfSeat(before, me) - headsOfSeat(after, me);
+  headsOfSeat(before, me) - headsOfSeat(after, me);
 
 const isCutMove = (before: GameState, after: GameState, me: PlayerId): boolean => {
   for (const [player, set] of before.trails) {
@@ -801,11 +803,11 @@ export const collectFindings = (
     }
     const dest = state.groups.get(move.exit);
     // P110: the fight is deterministic, so its odds are exact. An attack is a
-    // finding only when it lands, or when the defender loses more heads than we do.
+    // finding only when the defender's seat loses more heads in it than we do.
     if (
       dest !== undefined &&
       dest.owner !== me &&
-      (!BOT_RIVALRY.attackOdds || attackPays(state, after, move, me, dest.owner))
+      (!BOT_RIVALRY.attackOdds || attackPays(state, after, me, dest.owner))
     ) {
       const cost = 1;
       const reward = 55 * (weights.get(dest.owner) ?? 1);

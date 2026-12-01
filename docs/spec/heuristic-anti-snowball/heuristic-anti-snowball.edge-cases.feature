@@ -50,3 +50,15 @@ Feature: Edge cases of the heuristic seat's rivalry weights
   Scenario: E9 a cut of several trails pays the heaviest victim's weight
     Given a step of A that shortens both B's and C's trails, B leading
     Then the cut's reward is 70 × B's weight
+
+  Scenario: E11 two copies of one board score bit-identically
+    Given the same spawners inserted into the state's map in two different orders
+    Then shareValues returns the same numbers, bit for bit, walking spawners by vertex id
+
+  Scenario: E12 enemyTotals weighs each enemy and skips the seat itself
+    Given heads, territory, trail and share value for A, B, C and D, and weights B 2, C 1/2, D absent
+    Then enemyTotals for A is each enemy's amount times its weight (absent = 1), and A's own amounts count nowhere
+
+  Scenario: E13 a step onto the seat's own stack is never an attack
+    Given A steps onto its own stack
+    Then no attack finding names that step

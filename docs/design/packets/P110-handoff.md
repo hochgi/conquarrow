@@ -41,8 +41,13 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
 - [x] Self-review round 1 fixes: attack gate → exchange odds (`attackPays`), dropped the equivalent `enemies.length < 2` branch,
       cutVictimWeight walks the weights map (enemies only), shareValues keys exactly the seats (E10, was red), tests C6/E10.
 - [x] `scripts/stryker-changed.mjs --tests a,b` narrows the reaching tests (the full set's dry run timed out at 5 min: heuristic sweeps).
-- [ ] NEXT: re-run sim new arm (odds semantics changed), `pnpm test:mutation:changed --tests heuristic-anti-snowball,findings.test,intercept-findings,opponent.test`,
-      hand mutants, round 2 self-review, pr-p110.md, STATUS.md.
+- [x] Round-1 mutation fixes: attack odds = exchange only (`attackPays`: defender seat loses more heads than ours);
+      `enemyTotals` exported (whole counts per seat, then weighted sum in players order → bit-identical across map orders);
+      spawners walked by `compareVertices` (rules-core), border walk is a bag; tests E11–E13, D7 pin.
+- [x] Scoped mutation: `pnpm test:mutation:changed --tests heuristic-anti-snowball,findings.test,intercept-findings`
+      → 100.00% (126/126), 2 ignored (ObjectLiteral, config-excluded) → 98.4% counting ignored. No suppressions.
+- [x] Sim new arm re-run (`analysis/p110/new-*.json`; the earlier land-only arm kept as `newland-*`).
+- [ ] NEXT: online-api mutation, hand mutants, round-2 self-review, re-run gates, pr-p110.md, STATUS.md.
 
 ## Gate commands
 ```

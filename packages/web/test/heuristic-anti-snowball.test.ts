@@ -12,7 +12,7 @@ import {
   shareValues,
   type BotRivalry,
 } from '../src/botRivalry';
-import { evaluate } from '../src/botEvaluate';
+import { enemyTotals, evaluate } from '../src/botEvaluate';
 import { collectFindings } from '../src/findings';
 import {
   cmp,
@@ -51,6 +51,12 @@ const firstOtherBorder = (vertex: VertexId, not: ArrowId[] = [SHARED]): ArrowId 
   if (a === undefined) throw new Error('setup: no border');
   return a;
 };
+
+describe('D7 defaults', () => {
+  it('ships leaderPull 2, shareForce 1, attackOdds on', () => {
+    expect(BOT_RIVALRY).toEqual({ leaderPull: 2, shareForce: 1, attackOdds: true });
+  });
+});
 
 describe('C1 a border of a fast spawner outvalues a border of a slow one', () => {
   const third = { num: 1, den: 3 };
@@ -348,6 +354,97 @@ describe('E10 share values are keyed by exactly the seats', () => {
     // territory owned by a non-seat id is not a seat and is not keyed
     const odd = withTerritory(bare([[V1, { num: 1, den: 3 }]]), [SHARED], P('Z'));
     expect([...shareValues(geometry, odd).keys()]).toEqual([...odd.players]);
+  });
+});
+
+describe('E11 two copies of one board score bit-identically', () => {
+  it('shareValues does not depend on spawner insertion order', () => {
+    // 0.1 + 0.2 + 0.3 is not 0.3 + 0.2 + 0.1 in floats, so an unsorted walk would differ.
+    expect(0.1 + 0.2 + 0.3).not.toBe(0.3 + 0.2 + 0.1);
+    const forces = [
+      [V1, { num: 1, den: 10 }],
+      [V2, { num: 2, den: 10 }],
+      [V3, { num: 3, den: 10 }],
+    ] as const;
+    const borders = [firstOtherBorder(V1), firstOtherBorder(V2), firstOtherBorder(V3)];
+    const own = (s: GameState): GameState => withTerritory(s, borders, A);
+    const sorted = own(bare(forces));
+    const reversed = own(bare([...forces].reverse()));
+    const a = shareValues(geometry, sorted).get(A);
+    const b = shareValues(geometry, reversed).get(A);
+    expect(Object.is(a, b)).toBe(true);
+    // the walk is by vertex id: V2 < V1 < V3 as strings
+    const naive = (order: readonly (typeof forces)[number][]): number => {
+      let sum = 0;
+      for (const [, f] of order) sum += f.num / f.den;
+      const mean = sum / order.length;
+      let v = 0;
+      for (const [, f] of order) v += f.num / f.den / mean;
+      return v;
+    };
+    const byId = [...forces].toSorted(([x], [y]) => cmp(String(x), String(y)));
+    expect(a).toBe(naive(byId));
+  });
+});
+
+describe('E12 enemyTotals weighs each enemy and skips the seat itself', () => {
+  it('multiplies heads, territory, trail and shares by the weight; absent weight is 1', () => {
+    const base = opening(4);
+    const [me, B, C, D] = [seat(base, 0), seat(base, 1), seat(base, 2), seat(base, 3)];
+    const arrows = ['tiling:a:0,0,0', 'tiling:a:0,0,1', 'tiling:a:0,0,2'] as unknown as ArrowId[];
+    const s: GameState = {
+      ...base,
+      groups: new Map([
+        [arrows[0] as ArrowId, { owner: me, heads: 7, spent: 0 }],
+        [arrows[1] as ArrowId, { owner: B, heads: 3, spent: 0 }],
+        [arrows[2] as ArrowId, { owner: B, heads: 2, spent: 0 }],
+        ['tiling:a:1,0,0' as unknown as ArrowId, { owner: C, heads: 4, spent: 0 }],
+      ]),
+      territory: new Map([
+        ['tiling:a:2,0,0' as unknown as ArrowId, me],
+        ['tiling:a:2,0,1' as unknown as ArrowId, B],
+        ['tiling:a:2,0,2' as unknown as ArrowId, B],
+        ['tiling:a:3,0,0' as unknown as ArrowId, C],
+      ]),
+      trails: new Map([
+        [me, new Set(arrows)],
+        [B, new Set(arrows.slice(0, 1))],
+        [C, new Set(arrows.slice(0, 2))],
+      ]),
+    };
+    const shares = new Map([[me, 9], [B, 1.5], [C, 0.25], [D, 0]]);
+    const weights = new Map([[B, 2], [C, 0.5]]); // D absent → 1
+    expect(enemyTotals(s, me, shares, weights)).toEqual({
+      heads: (3 + 2) * 2 + 4 * 0.5,
+      territory: 2 * 2 + 1 * 0.5,
+      trail: 1 * 2 + 2 * 0.5,
+      shares: 1.5 * 2 + 0.25 * 0.5,
+    });
+  });
+});
+
+describe('E13 a step onto the seat’s own stack is never an attack', () => {
+  it('emits no attack onto an own stack', () => {
+    const s0 = fightBoard();
+    const s = withGroup(s0, X, { owner: seat(s0, 0), heads: 1, spent: 0 });
+    const attacks = collectFindings(geometry, rules, s, seat(s, 0)).filter(
+      (f) => f.kind === 'attack' && f.goal === X,
+    );
+    expect(attacks).toEqual([]);
+  });
+  it('emits no attack onto an own stack with attackOdds off either', () => {
+    const s0 = fightBoard();
+    const s = withGroup(s0, X, { owner: seat(s0, 0), heads: 1, spent: 0 });
+    const saved = { ...BOT_RIVALRY };
+    try {
+      Object.assign(BOT_RIVALRY, LEGACY);
+      const attacks = collectFindings(geometry, rules, s, seat(s, 0)).filter(
+        (f) => f.kind === 'attack' && f.goal === X,
+      );
+      expect(attacks).toEqual([]);
+    } finally {
+      Object.assign(BOT_RIVALRY, saved);
+    }
   });
 });
 

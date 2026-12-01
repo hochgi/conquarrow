@@ -41,7 +41,7 @@ Feature: The heuristic seat resists the leader
       Then the cut of B's trail has the larger reward, 70 × B's weight
 
     Scenario: C5 an attack that loses is not a finding
-      Given a step of A onto an enemy stack that wins the fight and another that only trades head for head
+      Given a step of A onto an enemy stack that wins the fight and another onto a bigger stack that only trades head for head
       When collectFindings is read for A
       Then only the winning step is an attack finding, with reward 55 × the defender's weight
 
@@ -49,3 +49,4 @@ Feature: The heuristic seat resists the leader
       Given A sends 2 heads onto an enemy stack of 3 and both stacks are wiped
       When collectFindings is read for A
       Then that step is an attack finding
+      And sending 1 head onto the same stack, which costs one head each, is not
