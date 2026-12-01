@@ -11,6 +11,7 @@
     "../web/src/findings.ts",
     "../web/src/playLayout.ts",
     "../web/src/botEvaluate.ts",
+    "../web/src/botRivalry.ts",
     "../web/src/botSearch.ts",
     "../web/src/botClose.ts",
     "../web/src/botReply.ts",

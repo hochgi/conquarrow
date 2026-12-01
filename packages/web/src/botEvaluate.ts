@@ -9,6 +9,7 @@
  */
 
 import { speed } from '@conquarrow/contracts';
+import { BOT_RIVALRY, leaderWeights, materialOf, shareValues, type BotRivalry } from './botRivalry';
 import type {
   ArrowId,
   GameState,
@@ -21,7 +22,6 @@ export const MOBILITY_SCALE = 16;
 
 const DIST_CAP = 16;
 
-const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const headsOf = (state: GameState, player: PlayerId): number => {
   let n = 0;
@@ -37,25 +37,6 @@ const territoryOf = (state: GameState, player: PlayerId): number => {
 
 const trailOf = (state: GameState, player: PlayerId): number =>
   state.trails.get(player)?.size ?? 0;
-
-const sharesOf = (
-  geometry: GeometryPort,
-  state: GameState,
-  player: PlayerId,
-): number => {
-  let n = 0;
-  const vertices = [...state.spawners.keys()].toSorted((a, b) =>
-    compareIds(String(a), String(b)),
-  );
-  for (const vertex of vertices) {
-    for (const arrow of [...geometry.borderArrows(vertex)].toSorted((a, b) =>
-      compareIds(String(a), String(b)),
-    )) {
-      if (state.territory.get(arrow) === player) n += 1;
-    }
-  }
-  return n;
-};
 
 /** Rises with trail length — bias toward returning / claiming, not toward passing. */
 export const closeUrgency = (trailLen: number): number => {
@@ -310,31 +291,38 @@ export const evaluate = (
   state: GameState,
   me: PlayerId,
   rules?: RulesPort,
+  rivalry: BotRivalry = BOT_RIVALRY,
 ): number => {
   if (state.winner === me) return 1_000_000;
   if (state.winner !== undefined) return -1_000_000;
 
+  // P110: every enemy term is weighted by that enemy's lead (one live enemy
+  // weighs 1), and a share is worth its spawner's force over the board mean.
+  const shareValue = shareValues(geometry, state, rivalry);
+  const weight = leaderWeights(state, me, materialOf(state, shareValue), rivalry);
+  const weightOf = (player: PlayerId): number => weight.get(player) ?? 1;
+
   let enemyHeads = 0;
   for (const group of state.groups.values()) {
-    if (group.owner !== me) enemyHeads += group.heads;
+    if (group.owner !== me) enemyHeads += group.heads * weightOf(group.owner);
   }
 
   const territory = territoryOf(state, me);
   let enemyTerritory = 0;
   for (const owner of state.territory.values()) {
-    if (owner !== me) enemyTerritory += 1;
+    if (owner !== me) enemyTerritory += weightOf(owner);
   }
 
   const trail = trailOf(state, me);
   let enemyTrail = 0;
   for (const [player, set] of state.trails) {
-    if (player !== me) enemyTrail += set.size;
+    if (player !== me) enemyTrail += set.size * weightOf(player);
   }
 
-  const shares = sharesOf(geometry, state, me);
+  const shares = shareValue.get(me) ?? 0;
   let enemyShares = 0;
   for (const player of state.players) {
-    if (player !== me) enemyShares += sharesOf(geometry, state, player);
+    if (player !== me) enemyShares += (shareValue.get(player) ?? 0) * weightOf(player);
   }
 
   // P36: starvation is per seat. Every enemy clock is good for us, ours is bad.

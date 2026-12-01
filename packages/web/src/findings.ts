@@ -25,6 +25,7 @@ import {
   turnsToClose,
 } from './botClose';
 import { distanceToTerritory, grainDistance, homewardPath } from './botEvaluate';
+import { BOT_RIVALRY, leaderWeights, materialOf, shareValues } from './botRivalry';
 import {
   isSidewaysDirt,
   originTerritoryOf,
@@ -434,6 +435,26 @@ const isClosingMove = (
   return landedHome || gained;
 };
 
+/**
+ * P110: the heaviest leader weight among the enemies whose trail this step
+ * shortened. Called only for a cut, so at least one enemy qualifies.
+ */
+const cutVictimWeight = (
+  before: GameState,
+  after: GameState,
+  me: PlayerId,
+  weights: ReadonlyMap<PlayerId, number>,
+): number =>
+  Math.max(
+    ...before.players
+      .filter(
+        (player) =>
+          player !== me &&
+          (after.trails.get(player)?.size ?? 0) < (before.trails.get(player)?.size ?? 0),
+      )
+      .map((player) => weights.get(player) ?? 1),
+  );
+
 const isCutMove = (before: GameState, after: GameState, me: PlayerId): boolean => {
   for (const [player, set] of before.trails) {
     if (player === me) continue;
@@ -715,6 +736,8 @@ export const collectFindings = (
   const openShares = openSpawnerBorders(geometry, state);
   const found: Finding[] = [];
   const seenMove = new Set<string>();
+  // P110: cut and attack rewards scale with the victim's leader weight.
+  const weights = leaderWeights(state, me, materialOf(state, shareValues(geometry, state)));
 
   const push = (finding: Finding): void => {
     const key = moveKey(finding.move);
@@ -748,7 +771,7 @@ export const collectFindings = (
     }
     if (isCutMove(state, after, me)) {
       const cost = 1;
-      const reward = 70;
+      const reward = 70 * cutVictimWeight(state, after, me, weights);
       push({
         kind: 'cut',
         from: move.from,
@@ -760,9 +783,15 @@ export const collectFindings = (
       });
     }
     const dest = state.groups.get(move.exit);
-    if (dest !== undefined && dest.owner !== me) {
+    // P110: the fight is deterministic, so an attack is a finding only when
+    // the attacker holds the exit after it.
+    if (
+      dest !== undefined &&
+      dest.owner !== me &&
+      (!BOT_RIVALRY.attackMustLand || after.groups.get(move.exit)?.owner === me)
+    ) {
       const cost = 1;
-      const reward = 55;
+      const reward = 55 * (weights.get(dest.owner) ?? 1);
       push({
         kind: 'attack',
         from: move.from,

@@ -1,0 +1,116 @@
+/**
+ * P110 — the heuristic seat resists the leader snowball. Adapter only — not a
+ * game rule. Two readings of one board:
+ *
+ * - {@link shareValues}: each seat's spawner shares weighted by the force of
+ *   the spawner they border, relative to the mean force on this board. Read
+ *   from `state.spawners`, never from a band table.
+ * - {@link leaderWeights}: a per-enemy weight that rises with that enemy's
+ *   material lead over the mean of the live enemies, and is
+ *   normalised so the live enemies' weights sum to their count. One live enemy
+ *   always weighs 1.
+ *
+ * Pure: no clocks, no RNG, no I/O. Every ordered walk goes through
+ * `state.players` or a sorted key.
+ */
+
+import type { GameState, GeometryPort, PlayerId } from '@conquarrow/contracts';
+
+/** Bot weights (not balance values). `{ leaderPull: 0, shareForce: 0, attackMustLand: false }` is the pre-P110 seat. */
+export type BotRivalry = {
+  /** k in `1 + k·max(0, material/mean − 1)`. */
+  readonly leaderPull: number;
+  /** 0 = a share is one share; 1 = a share is its spawner's force over the board's mean force. */
+  readonly shareForce: number;
+  /** An `attack` finding only when the attacker holds the exit after the fight. */
+  readonly attackMustLand: boolean;
+};
+
+export const BOT_RIVALRY: BotRivalry = { leaderPull: 2, shareForce: 1, attackMustLand: true };
+
+/** The own-side weights of `evaluate`; material reuses them, no new constant. */
+export const MATERIAL_WEIGHTS = { heads: 120, territory: 25, shares: 100 } as const;
+
+const compareIds = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Share value per seat, in `state.players` order of keys. Absent seats hold 0. */
+export const shareValues = (
+  geometry: GeometryPort,
+  state: GameState,
+  rivalry: BotRivalry = BOT_RIVALRY,
+): ReadonlyMap<PlayerId, number> => {
+  const out = new Map<PlayerId, number>();
+  for (const player of state.players) out.set(player, 0);
+  const spawners = [...state.spawners].toSorted(([a], [b]) => compareIds(String(a), String(b)));
+  let forceSum = 0;
+  for (const [, spawner] of spawners) forceSum += spawner.force.num / spawner.force.den;
+  const meanForce = forceSum / spawners.length;
+  for (const [vertex, spawner] of spawners) {
+    // A board whose spawners all have force 0 has no mean to compare against.
+    const relative = meanForce > 0 ? spawner.force.num / spawner.force.den / meanForce : 1;
+    const value = 1 - rivalry.shareForce + rivalry.shareForce * relative;
+    for (const arrow of [...geometry.borderArrows(vertex)].toSorted((x, y) =>
+      compareIds(String(x), String(y)),
+    )) {
+      const owner = state.territory.get(arrow);
+      if (owner === undefined) continue;
+      out.set(owner, (out.get(owner) ?? 0) + value);
+    }
+  }
+  return out;
+};
+
+/** `120·heads + 25·territory + 100·shareValue` per seat. */
+export const materialOf = (
+  state: GameState,
+  shares: ReadonlyMap<PlayerId, number>,
+): ReadonlyMap<PlayerId, number> => {
+  const heads = new Map<PlayerId, number>();
+  const territory = new Map<PlayerId, number>();
+  for (const group of state.groups.values()) {
+    heads.set(group.owner, (heads.get(group.owner) ?? 0) + group.heads);
+  }
+  for (const owner of state.territory.values()) {
+    territory.set(owner, (territory.get(owner) ?? 0) + 1);
+  }
+  const out = new Map<PlayerId, number>();
+  for (const player of state.players) {
+    out.set(
+      player,
+      MATERIAL_WEIGHTS.heads * (heads.get(player) ?? 0) +
+        MATERIAL_WEIGHTS.territory * (territory.get(player) ?? 0) +
+        MATERIAL_WEIGHTS.shares * (shares.get(player) ?? 0),
+    );
+  }
+  return out;
+};
+
+/**
+ * Weight per enemy of `me`. Live = material > 0. The mean is over the live
+ * enemies only, so `me`'s own material never moves a weight. A dead enemy, or
+ * every enemy when `me` faces at most one live enemy, weighs 1.
+ */
+export const leaderWeights = (
+  state: GameState,
+  me: PlayerId,
+  material: ReadonlyMap<PlayerId, number>,
+  rivalry: BotRivalry = BOT_RIVALRY,
+): ReadonlyMap<PlayerId, number> => {
+  const out = new Map<PlayerId, number>();
+  const enemies = state.players.filter(
+    (player) => player !== me && (material.get(player) ?? 0) > 0,
+  );
+  for (const player of state.players) if (player !== me) out.set(player, 1);
+  if (enemies.length < 2) return out;
+  let total = 0;
+  for (const player of enemies) total += material.get(player) ?? 0;
+  const mean = total / enemies.length;
+  const raw = enemies.map(
+    (player) =>
+      [player, 1 + rivalry.leaderPull * Math.max(0, (material.get(player) ?? 0) / mean - 1)] as const,
+  );
+  let rawSum = 0;
+  for (const [, r] of raw) rawSum += r;
+  for (const [player, r] of raw) out.set(player, (enemies.length * r) / rawSum);
+  return out;
+};

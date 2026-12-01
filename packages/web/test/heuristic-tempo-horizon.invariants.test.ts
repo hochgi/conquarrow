@@ -23,6 +23,7 @@ import {
   TEMPO_TURN_CAP,
 } from '../src/botTempo';
 import { chooseMove } from '../src/opponent';
+import type { BotRivalry } from '../src/botRivalry';
 import {
   allFixturePositions,
   compareArrowIds,
@@ -57,6 +58,8 @@ import {
 } from './heuristic-tempo-horizon.support';
 import { cutVsDirtPosition, originFindingsOf } from './mission-and-staging.support';
 
+
+const LEGACY_RIVALRY: BotRivalry = { leaderPull: 0, shareForce: 0, attackMustLand: false };
 const SWEEP_TIMEOUT = 900_000;
 
 type Reading = { readonly label: string; readonly state: GameState; readonly me: PlayerId };
@@ -310,7 +313,7 @@ describe('heuristic-tempo-horizon invariants', () => {
   );
 
   it(
-    '8. While withReplies is false, the system shall return the same plan from chooseTurnBeamWithBudget as it did before P85; and chooseMove and evaluate shall return what they did before P85.',
+    '8. While withReplies is false, the system shall return the same plan from chooseTurnBeamWithBudget as it did before P85; and chooseMove shall return what it did before P85, and evaluate with the legacy rivalry (P110) what it did before P85.',
     () => {
       const recorded = preP85Outputs();
       const changed: string[] = [];
@@ -322,7 +325,10 @@ describe('heuristic-tempo-horizon invariants', () => {
         if (JSON.stringify(chooseMove(geometry, rules, p.state, p.me)) !== JSON.stringify(pre.chooseMove)) {
           changed.push(`${p.id} chooseMove`);
         }
-        if (evaluate(geometry, p.state, p.me, rules) !== pre.evaluate) changed.push(`${p.id} evaluate`);
+        // P110 changed evaluate on purpose; the legacy rivalry is the pre-P85 value.
+        if (evaluate(geometry, p.state, p.me, rules, LEGACY_RIVALRY) !== pre.evaluate) {
+          changed.push(`${p.id} evaluate`);
+        }
       }
       expect(recorded.size).toBe(INTERCEPT_FIXTURES.length + SORTIE_FIXTURES.length);
       expect(changed).toEqual([]);

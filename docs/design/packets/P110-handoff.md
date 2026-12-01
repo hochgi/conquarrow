@@ -29,14 +29,21 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
 ## Current step
 - [x] Branch + this handoff (commit 1).
 - [x] Spec `docs/spec/heuristic-anti-snowball/` (md + core/edge features).
-- [ ] NEXT: tests (botRivalry + findings + evaluate), code is prototyped in the working tree (botRivalry.ts, botEvaluate.ts, findings.ts), sim A/B running (analysis/p110-sim.ts → analysis/p110/*.json), gates, self-review, docs.
+- [x] Tests `packages/web/test/heuristic-anti-snowball.{test,support}.ts` (one describe per scenario id).
+- [x] Code: `botRivalry.ts` (BOT_RIVALRY, shareValues, materialOf, leaderWeights), `botEvaluate.ts:evaluate` weighted
+      enemy terms + 5th arg `rivalry`, `findings.ts` cut/attack × weight + attack must land. botRivalry added to
+      byok-offer + online-api tsconfig includes (they compile the bot files). P85 invariant 8 now pins evaluate under the
+      legacy rivalry `{0,0,false}`.
+- [ ] NEXT: sim A/B results (`/workspace/conquarrow-notes/analysis/p110-sim.ts`, outputs `analysis/p110/{old,new}-{1,2,3}.json`;
+      run: `ARM=old|new SEED=n TURNS=240 node <vite-node> analysis/p110-sim.ts`), pnpm verify, mutation:changed,
+      hand mutants, self-review, docs (packet P110-ai-anti-snowball.md, 02-work-packets row, backlog), pr-p110.md, STATUS.md.
 
 ## Gate commands
 ```
 export COREPACK_HOME=/home/box/.cache/corepack
 pnpm verify                      # typecheck + lint + tests (pre-push hook runs it too, ~7 min)
 pnpm test:mutation:changed       # changed lines; report score with AND without ignored mutants
-# online-api untouched in this packet → no online-api run needed (re-check `git diff --stat upstream/main`)
+pnpm test:mutation:online-api    # online-api compiles the bot files (tsconfig include changed), so run it
 pnpm bots                        # advisory bot-vs-bot table
 ```
 
