@@ -7,8 +7,7 @@
 Gilad's 6-way match (notes: `/workspace/conquarrow-notes/match-analysis-2026-11-26.md`): once the human leads on shares
 it is a snowball grind; the heuristic seats keep hitting each other and value a 1/12 share like a 1/3 share.
 Make the heuristic seat (packages/web bot code only — **no rule change**) resist the leader.
-Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after every commit:
-`git push upstream p110-ai-anti-snowball`. **No PR, no merge** (Gilad opens/merges).
+Branch `p110-ai-anti-snowball` from `hochgi/main` `5dec731` (P109). Push the feature branch to `hochgi` only. Ship is PR #146, squash-merged after CI is green.
 
 ## Scope, in order (stop at a coherent boundary)
 1. Leader weighting in `botEvaluate.ts:evaluate` (enemy terms weighted per seat by material lead) and the
@@ -49,7 +48,7 @@ Branch `p110-ai-anti-snowball` from upstream/main `5dec731` (P109). Push after e
 - [x] Sim new arm re-run (`analysis/p110/new-*.json`; the earlier land-only arm kept as `newland-*`).
 - [x] Hand mutants (5, all killed), round-2 self-review (comment fixes), packet Result updated (new arm 53.3%), pr-p110.md, STATUS.md.
 - [x] online-api mutation: 80.42% package (baseline 80.20%), 60.3% with ignored; no online-api source changed.
-- [x] Final push. **Done — awaiting Gilad's review.** No PR, no merge.
+- [x] Final push. Phase 4 verify passed (126/126, ignored 2). Phase 5 review approved. Shipping as #146.
 
 ## Gate commands
 ```

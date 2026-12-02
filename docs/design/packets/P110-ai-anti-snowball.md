@@ -3,7 +3,7 @@
 > **Not a game-rule change.** Only how the local heuristic seat weighs the board.
 > No SPEC.md edit. No contracts, rules-core, protocol or AWS change.
 
-**Status:** awaiting review. **Depends on:** P21, P23, P53, P54, P57, P85. **Issue:**
+**Status:** merged as #146. **Depends on:** P21, P23, P53, P54, P57, P85. **Issue:**
 [#127](https://github.com/hochgi/conquarrow/issues/127) (first slice, from the 2026-11-25 match analysis).
 **Spec:** [heuristic-anti-snowball](../../spec/heuristic-anti-snowball/heuristic-anti-snowball.md)
 (no SCENARIOS.md: not a protocol delivery).

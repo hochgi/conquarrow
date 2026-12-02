@@ -77,7 +77,7 @@ detailed form of an item; this file is the short list and the order.
   26-head stack sat on ground D could enclose and lost 24 heads in one step. Add a
   conversion-exposure term (reuse `botClose`/`botFinish` carve detection from the enemy's chair).
 - **Tune P110's `BOT_RIVALRY`.** `leaderPull 2` is a first guess; the 3-seed A/B (packet
-  P110 *Result*) moved leader-directed damage 37% → 52% but the r40 lead only on two seeds of
+  P110 *Result*) moved leader-directed damage 36.7% → 53.3% but the r40 lead only on two seeds of
   three. Re-measure after Gilad's next 6-seat game; consider a weight read from the search root.
 - **Snowball rules levers (Gilad's call).** Conversion yield, catch-up income, `SPAWNER_BANDS`
   in `MatchConfig` (2026-11-25 match analysis, proposals 5–7).
