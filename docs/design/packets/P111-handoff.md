@@ -20,36 +20,36 @@ never `--no-verify`). No PR, no merge, no deploy. PR text goes to
 - Spec: `docs/spec/event-pacing/` (md, core + edge features). Not a protocol
   delivery: no SCENARIOS.md (no HTTP/WS/MCP change).
 
-## Plan (module map)
+## Module map (as built)
 
-- `fx/timing.ts` — new 1x beats (combat 560/720, closed 520, captured 560,
-  lost 560, cut 600, converted 800, vanish 640, captureFill offset 280,
-  sentry offset 60 named, caption 1600), `MAJOR_SEQUENCE_MS` 900, tiers for
-  `territoryHold` (1) and `caption` (2).
-- `fx/present.ts` — `territoryHold` overlay (needs the step: before look,
-  after groups), batch step offsets wait for earlier tier-1 settle.
-- `fx/plan.ts` (new, pure) — `scaleOverlays`, `tier1SettleMs`,
-  `effectiveSpeed`, `catchUpFor` (threshold 8000, speed 2), `NO_CATCH_UP`.
-- `fx/caption.ts` (new, pure) — `captionText`, `captionOverlays`, label dedupe.
-- `fx/skip.ts` (new, pure) — `createSkipControl`, `skipOffer`.
-- `fx/playbackFx.ts` (new) — `presentPlayback(steps, options, refs, before)`
-  glue App calls from `pushFx`; `captionLabel` via `labelForSeat`.
-- `botPlayback.ts` — `applyMovesSequentially` takes `skip`.
-- `conversionPlayback.ts` — gap scales; spectated gap = max(base, tier-1 settle).
-- `EventCaption.tsx`, `SkipButton.tsx` (no hooks; SSR-tested), `BoardFx.tsx`
-  `TerritoryHold`, `styles.css`.
-- `App.tsx` — call sites only (refs object, effective speed, catch-up on
-  drain start, skip settle in finally blocks, render the two components).
+- `fx/timing.ts` — 1x beats (combat 560/720, closed 520, captured 560, lost 560,
+  cut 600, converted 800, vanish 640, caption 1600), offsets captureFill 280 and
+  sentry 60 (named), `MAJOR_SEQUENCE_MS` 900, tiers territoryHold 1 / caption 2.
+- `fx/present.ts` — `territoryHold` (emitted before each `captureFill` when
+  `PresentOptions.step` is given), `caption` kind, `tier1SettleMs`;
+  `presentSteps` start = max(min(i*130, 520), previous start + its tier-1 settle).
+- `fx/plan.ts` — `scaleMs`, `scaleOverlay`, `scaleOverlays`; re-exports `tier1SettleMs`.
+- `fx/catchUp.ts` — `catchUpFor` (sum of spectated gaps > 8000), `effectiveSpeed`
+  (max(speed, 2) while active), `NO_CATCH_UP`.
+- `fx/caption.ts` — `seatNames` (dedupe `AI (B)`), `captionText`, `captionOverlays`.
+- `fx/skip.ts` — `createSkipControl` (burst / toMyTurn, `settle`), `skipOffer`.
+- `fx/playbackFx.ts` — `presentPlayback`, `playbackSpeedFor`, `seatLabelOf` (P105
+  labels from App refs).
+- `botPlayback.ts` — `skip` option. `conversionPlayback.ts` — `stepPlaybackGapMs`
+  (scaled, settle-aware), `spectatedStepGapMs`, `spectatedConversion` takes geometry.
+- `EventCaption.tsx`, `SkipButton.tsx`, `BoardFx.tsx` `TerritoryHold`, `styles.css`.
+- `App.tsx` — call sites only: refs object, `effectiveSpeed`, `catchUpFor` at drain
+  start, settle/reset in `finally`, `skip:` in both playbacks, the two components.
 
 ## Current step
 
 - [x] Packet updated with Gilad's answers; status approved / in progress.
 - [x] Spec `docs/spec/event-pacing/` written (16 core, 16 edge, 12 invariants).
-- [ ] Red tests `packages/web/test/event-pacing.*.test.ts` (+ support).
-- [ ] Code (modules above), existing suites updated where P111 amends them
-      (convert-spent 700 → 800 and scaled gap; event-legibility budgets).
-- [ ] Gates: `pnpm verify`, `pnpm test:mutation:changed` (report with and
-      without ignored mutants; suppressions only as invariants).
+- [x] Red tests `packages/web/test/event-pacing.*.test.ts` (commit `ae1edc9`,
+      failed on missing modules).
+- [x] Code + amended suites/specs (convert-spent, seat-vanish-fx, won-is-over,
+      event-legibility) — commit `c8b8344`; `event-pacing.wiring.test.ts` added.
+- [ ] Gates: `pnpm verify` (push hook), `pnpm test:mutation:changed`.
 - [ ] Self-review, pr-p111.md, STATUS.md, backlog.
 
 ## Gate commands
@@ -57,7 +57,7 @@ never `--no-verify`). No PR, no merge, no deploy. PR text goes to
 ```
 export COREPACK_HOME=/home/box/.cache/corepack
 pnpm verify
-pnpm test:mutation:changed --tests event-pacing,convert-spent,event-legibility,botPlayback
+pnpm test:mutation:changed --tests event-pacing,convert-spent,event-legibility,botPlayback,won-is-over,seat-vanish
 ```
 
 ## Review rules (mandatory)
