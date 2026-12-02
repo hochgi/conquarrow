@@ -21,10 +21,11 @@ Feature: Archived section edges
     When the archived page answers 500
     Then archivedGames still holds the 10 rows
 
-  Scenario: A delete removes the game from the archived rows held
+  Scenario: A delete reloads the archived rows that were held
     Given the archived rows are loaded
     When the player deletes one of them
-    Then archivedGames no longer holds it
+    Then the adapter posts delete, gets the library, and gets section archived from offset 0
+    And archivedGames no longer holds it
 
   Scenario: A library wake that deleted a game removes it from the archived rows held
     Given the archived rows are loaded

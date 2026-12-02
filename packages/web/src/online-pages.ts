@@ -1121,25 +1121,31 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     state.archived = state.archived.filter(other);
   };
 
+  /** P112 D5: after a hide or delete, drop held lists and page them again if they had been loaded. */
+  const refreshHeldLists = async (reloadHidden: boolean, reloadArchived: boolean): Promise<void> => {
+    state.hidden = [];
+    state.archived = [];
+    await refreshLibrary();
+    if (reloadHidden && (state.library?.counts.hidden ?? 0) > 0) await loadMoreGames('hidden');
+    if (reloadArchived && (state.library?.counts.archived ?? 0) > 0) await loadMoreGames('archived');
+  };
+
   const deleteGame = async (groupHash: GroupHash, gameNumber: GameNumber): Promise<boolean> => {
     const done = await manage(groupHash, gameNumber, 'delete', { confirm: DELETE_GAME_CONFIRM });
     if (!done) return false;
     if (onScreen(groupHash, gameNumber)) clearDeletedGame();
+    const reloadArchived = state.archived.length > 0;
     dropHeld(groupHash, gameNumber);
+    if (reloadArchived) state.archived = [];
     await refreshLibrary();
+    if (reloadArchived && (state.library?.counts.archived ?? 0) > 0) await loadMoreGames('archived');
     return true;
   };
 
   const hideGame = async (groupHash: GroupHash, gameNumber: GameNumber, hidden: boolean): Promise<boolean> => {
     const done = await manage(groupHash, gameNumber, 'hide', { hidden });
     if (!done) return false;
-    const reloadHidden = state.hidden.length > 0 || hidden;
-    const reloadArchived = state.archived.length > 0;
-    state.hidden = [];
-    state.archived = [];
-    await refreshLibrary();
-    if (reloadHidden && (state.library?.counts.hidden ?? 0) > 0) await loadMoreGames('hidden');
-    if (reloadArchived && (state.library?.counts.archived ?? 0) > 0) await loadMoreGames('archived');
+    await refreshHeldLists(state.hidden.length > 0 || hidden, state.archived.length > 0);
     return true;
   };
 

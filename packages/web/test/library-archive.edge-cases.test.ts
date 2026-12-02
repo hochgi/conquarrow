@@ -96,12 +96,18 @@ describe('Archived section edges', () => {
     expect(before).toHaveLength(10);
   });
 
-  it('A delete removes the game from the archived rows held', async () => {
-    const h = await loaded(archivedRows(0, 3), [okScript(DELETE_PATH, { deleted: true })]);
+  it('A delete reloads the archived rows that were held', async () => {
+    const h = await loaded(archivedRows(0, 3), [
+      okScript(DELETE_PATH, { deleted: true }),
+      libraryScript([], counts({ archived: 2 })),
+      pageScript('archived', 0, 2, archivedRows(1, 3)),
+    ]);
 
     expect(await h.adapter.deleteGame(GROUP_HASH, GAME_ONE)).toBe(true);
 
     expect(numbers(h)).toEqual(['000002', '000003']);
+    expect(sectionsAsked(h)).toEqual([null, 'archived', null, 'archived']);
+    expect(h.adapter.myGames()?.counts.archived).toBe(2);
   });
 
   it('A library wake that deleted a game removes it from the archived rows held', async () => {

@@ -49,6 +49,7 @@ describe('The lobby has an Archived section (D3, D5)', () => {
       'archived:4',
       'hidden:1',
     ]);
+    expect(sections.find((section) => section.list === 'archived')?.title).toBe('Archived');
     expect(sections.find((section) => section.list === 'archived')?.collapsedByDefault).toBe(true);
     const none = librarySections({ ...library, counts: counts({ hidden: 1 }) }, [], []);
     expect(none.map((section) => section.list)).toEqual(['your-turn', 'waiting', 'finished', 'hidden']);
