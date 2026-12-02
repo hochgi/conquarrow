@@ -12,7 +12,7 @@ commit: `git push upstream p111-event-animations` (pre-push runs `pnpm verify`;
 never `--no-verify`). No PR, no merge, no deploy. PR text goes to
 `/workspace/conquarrow-notes/pr-p111.md`, marked awaiting review.
 
-**Status:** implemented, awaiting review (no PR).
+**Status:** review passed; shipping in PR #147. Phone check remains on the backlog.
 
 ## Artifacts
 
@@ -49,11 +49,13 @@ never `--no-verify`). No PR, no merge, no deploy. PR text goes to
       failed on missing modules).
 - [x] Code + amended suites/specs (convert-spent, seat-vanish-fx, won-is-over,
       event-legibility) — commit `c8b8344`; `event-pacing.wiring.test.ts` added.
-- [x] Gates: `pnpm verify` green on the pushed commits; `test:mutation:changed`
-      100% (215/215, 75 config-ignored); full-literal run 97.55%; no suppressions.
+- [x] Gates: `pnpm verify` green; `test:mutation:changed`
+      100% (223/223 detected; ignored 75).
 - [x] Self-review: caption vs celebration (fixed), stale Skip after cancel (fixed).
+- [x] Review kickback: caption sums only the named pair; camera specs point at
+      event-pacing for scaling. Verifier and reviewer passed on `1b2249f`.
 - [x] `pr-p111.md` (notes copy), STATUS.md, backlog, work-packets row.
-- [ ] Gilad's review and the manual phone check (listed in `pr-p111.md`).
+- [ ] Manual phone check (backlog). CI does not render.
 
 ## Gate commands
 

@@ -7,8 +7,8 @@
 > happened; this packet only changes how long it is shown, what is highlighted,
 > and how a long burst can be sped up or skipped.
 >
-> **Status:** approved design (Gilad, 2026-12-02, all four defaults);
-> implementation in progress on `p111-event-animations`. **Depends on:** P30, P38, P39, P48, P49,
+> **Status:** shipped in PR #147. Design approved by Gilad 2026-12-02 (all
+> four defaults); implemented on `p111-event-animations`. **Depends on:** P30, P38, P39, P48, P49,
 > P52, P70, P94, P107. **Issue:**
 > [#124](https://github.com/hochgi/conquarrow/issues/124).
 > Draft: `/workspace/conquarrow-notes/issues-draft/07-event-animations.md`.
