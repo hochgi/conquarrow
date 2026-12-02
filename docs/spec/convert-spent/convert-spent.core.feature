@@ -52,31 +52,32 @@ Feature: A converted stack is spent for the capturing turn
 
   Rule: The hand-off sits on the tile
 
-    Scenario: One conversion plays a 700 ms hand-off after the cut
+    # P111 lengthened the hand-off to 800 ms (200 ms a beat) and scaled the hold.
+    Scenario: One conversion plays an 800 ms hand-off after the cut
       Given a step whose events include one unitsConverted
       When the step is presented
       Then there is one conversion overlay for that arrow
       And its offset is 300 ms
-      And its duration is 700 ms
+      And its duration is 800 ms
       And the overlay carries the head count and both owners
 
     Scenario: Two conversions on one step share the hand-off
       Given a step whose events include two unitsConverted
       When the step is presented
-      Then both conversion overlays have offset 300 ms and duration 700 ms
+      Then both conversion overlays have offset 300 ms and duration 800 ms
 
     Scenario Outline: A spectated converting step waits out the hand-off and the hold
       Given playback is spectated
       And reduced motion is off
       And playback speed is <speed>
       When the gap after a step that converted a stack is asked
-      Then the gap is 1500 ms
+      Then the gap is <gap> ms
 
       Examples:
-        | speed |
-        | 1     |
-        | 2     |
-        | 3     |
+        | speed | gap  |
+        | 1     | 1600 |
+        | 2     | 800  |
+        | 3     | 533  |
 
     Scenario: A spectated step that converts nothing keeps the ordinary gap
       Given playback is spectated

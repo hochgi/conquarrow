@@ -33,8 +33,9 @@ describe('the hold is spectated, and the paint is not a vanish', () => {
       reducedMotion: true,
       speed: 3,
     });
-    expect(gap).toBe(CONVERSION_HOLD_MS);
-    expect(gap).toBe(500);
+    // P111: scaled, so 3× holds a third as long.
+    expect(gap).toBe(Math.round(CONVERSION_HOLD_MS / 3));
+    expect(CONVERSION_HOLD_MS).toBe(500);
   });
 
   it('A non-spectated converting step does not take the hold', () => {

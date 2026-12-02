@@ -104,7 +104,7 @@ Feature: A won match is over — the boundaries
       Then the deciding move's overlays settle at 1200ms
       And the ceiling is not less than that
       # Measured. `captureFresh` is offset 500 with a duration of 700. A ceiling of
-      # MAJOR_SEQUENCE_MS — 700 — would fire on top of it, 500ms early, which is a
+      # MAJOR_SEQUENCE_MS — 900 since P111, 700 before — would fire on top of it, 300ms early, which is a
       # smaller copy of the bug this packet exists to fix. `timing.ts` claims the
       # biggest sequence fits inside MAJOR_SEQUENCE_MS; it does not.
 

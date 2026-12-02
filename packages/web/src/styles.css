@@ -1174,6 +1174,25 @@ body,
   }
 }
 
+/* P111: captured ground in its old look until its fill cell starts. The start
+   frame fills backwards, so the hold shows from the moment it mounts; the last
+   frame hides it, and the fill reveals the new territory underneath. */
+@keyframes fx-territory-hold {
+  0%,
+  99.9% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.fx-territory-hold {
+  animation-name: fx-territory-hold;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
 .fx-capture-fill {
   fill-opacity: 0.5;
   stroke-opacity: 0.6;
@@ -1890,6 +1909,11 @@ body,
   [class*=' fx-'] {
     animation: none !important;
   }
+
+  /* P111: no hold without motion — the new territory shows at once, as before. */
+  .fx-territory-hold {
+    display: none;
+  }
 }
 
 /* Settings (P48) — a cogwheel over the stage, holding exactly two preferences.
@@ -2059,4 +2083,64 @@ body,
   .elimination-toast {
     animation: none;
   }
+}
+
+/* P111: one line naming the latest major event, top centre of the stage, clear
+   of the settings cog. Fades out over the caption's lifetime; under reduced
+   motion it simply stays until the queue retires it. */
+@keyframes fx-caption {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.fx-caption {
+  position: absolute;
+  z-index: 5;
+  top: 0.6rem;
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100% - 6.5rem);
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation-name: fx-caption;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+/* P111: Skip, bottom right of the stage while a burst plays. A thumb target. */
+.skip-replay {
+  position: absolute;
+  z-index: 6;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.skip-replay:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

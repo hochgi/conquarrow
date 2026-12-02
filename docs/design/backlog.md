@@ -132,9 +132,17 @@ detailed form of an item; this file is the short list and the order.
   drawn. Pinch during a route draw: the drag ends cleanly. Also covers P94's
   "one unlocked frame": a tap in that frame now says `replaying` and keeps
   the route instead of being lost.
-- **Event animations are too fast to read.** P92/P93 issue review
-  2026-11-16: conversions, battles and encirclements play faster than a
-  human can follow, now that every seat replays (P94). Pace them.
+- **Check P111 on a phone.** [P111](packets/P111-event-animations.md)
+  (PR #147) lengthens the major beats, holds the old colour under a
+  capture fill, captions the named conversion pair, scales spectated
+  effects with the Settings slider, and adds Skip plus catch-up past 8 s.
+  CI does not render. Play back a recorded game: combat, a cut, a closure
+  with a flood, a conversion, a seat vanish, 0.5× / 1× / 2×, Skip, catch-up
+  after leaving the tab, and `prefers-reduced-motion` (caption still shows;
+  no flying camera). Review residuals, not blockers: under reduced motion
+  `.fx-territory-hold` is `display: none` (packet D1 asked for a static
+  emphasis), and a hold on a later batch step can end 1 ms off its fill
+  after per-field rounding at 0.75× or 3× (invariant 7 is exact at 1×).
 - **Seat choice (Gilad, 2026-11-26) — P106.** The creator is not pinned to
   seat A; every online seat offers `Player (you)`, `Player`, `Agent (yours)`,
   `Agent` and `AI`; create needs `Player (you)` picked (once); `Agent (yours)`

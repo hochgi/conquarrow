@@ -59,8 +59,9 @@ describe('the hand-off sits on the tile', () => {
         reducedMotion: false,
         speed,
       });
-      expect(gap).toBe(CONVERSION_SPECTATED_GAP_MS);
-      expect(gap).toBe(1500);
+      // P111: the hold scales with speed, like every other spectated beat.
+      expect(gap).toBe(Math.round(CONVERSION_SPECTATED_GAP_MS / speed));
+      expect(CONVERSION_SPECTATED_GAP_MS).toBe(1600);
     },
   );
 

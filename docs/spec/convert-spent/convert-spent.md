@@ -63,7 +63,7 @@ sets the allowance to 0 or 1, the merged group still has no step.
 ## Hand-off
 
 Same event (`unitsConverted`), same overlay kind (`conversion`). Offset stays
-300 ms. Duration becomes 700 ms. Every stack that one step converts shares that
+300 ms. Duration becomes 700 ms (P111: 800 ms, 200 ms a beat). Every stack that one step converts shares that
 offset. No stagger.
 
 The overlay paints the tile and the head count. Old beats use the previous
@@ -85,8 +85,8 @@ replay. Hot-seat and the human's own turn are not spectated.
 
 | Playback | Step converted a stack | Gap before the next spectated step |
 |---|---|---|
-| spectated, motion on | yes | 1500 ms (`300 + 700 + 500`), unscaled |
-| spectated, reduced motion | yes | 500 ms, unscaled |
+| spectated, motion on | yes | 1600 ms (`300 + 800 + 500`) `/ playbackSpeed` (P111; was 1500 unscaled) |
+| spectated, reduced motion | yes | 500 ms `/ playbackSpeed` (P111; was unscaled) |
 | spectated | no | `400 / playbackSpeed`, as today |
 | not spectated | either | the ordinary scaled gap; no conversion hold |
 

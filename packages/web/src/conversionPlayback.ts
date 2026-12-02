@@ -9,19 +9,21 @@
  * @see docs/spec/convert-spent/convert-spent.md
  */
 
-import type { ArrowId, GameState, Move } from '@conquarrow/contracts';
+import type { AppliedStep, ArrowId, GameState, GeometryPort, Move } from '@conquarrow/contracts';
 import type { GameEvent } from '@conquarrow/contracts';
 import { resolveEvents } from '@conquarrow/rules-core';
+import { scaleMs, scaleOverlays, tier1SettleMs } from './fx/plan';
+import { presentSteps } from './fx/present';
 import { FX_MS, FX_OFFSET_MS } from './fx/timing';
 import type { CameraTarget, Fit, Pt } from './spectate';
-import { arrowsOfMove, groupTarget, groupTiming, SAFE_BOX } from './spectate';
+import { arrowsOfMove, BASE_TIMING, groupTarget, groupTiming, SAFE_BOX } from './spectate';
 import { toScreen, type Viewport } from './viewport';
 
 /** Four equal beats of the conversion hand-off (ms). Same as `FX_MS.converted`. */
 export const CONVERSION_HANDOFF_MS = FX_MS.converted;
 /** Stillness after the hand-off has settled. Spectated playback only (ms). */
 export const CONVERSION_HOLD_MS = 500;
-/** Offset + hand-off + hold. Unscaled. */
+/** Offset + hand-off + hold, at 1×. P111: scaled by the playback speed. */
 export const CONVERSION_SPECTATED_GAP_MS =
   FX_OFFSET_MS.converted + CONVERSION_HANDOFF_MS + CONVERSION_HOLD_MS;
 
@@ -30,6 +32,11 @@ export interface StepPlaybackGapArgs {
   readonly converted: boolean;
   readonly reducedMotion: boolean;
   readonly speed: number;
+  /**
+   * P111: the step's tier-1 settle at this speed. A spectated step with motion
+   * on never moves on before it; reduced motion ignores it (P30's plain gap).
+   */
+  readonly settleMs?: number | undefined;
 }
 
 export interface ConversionFrameArgs {
@@ -64,20 +71,50 @@ export const conversionsOf = (
   );
 
 /**
- * Gap before the next spectated step. A converting spectated step waits out
- * the hand-off and the hold, unscaled; everything else keeps today's scaled
- * ordinary gap.
+ * Gap before the next step. Not spectated: the scaled ordinary gap, always.
+ * Spectated: a converting step waits out the hand-off and the hold, any other
+ * step the ordinary gap — both scaled by speed (P111) — and with motion on the
+ * gap never ends before the step's tier-1 beat has settled.
  */
 export const stepPlaybackGapMs = ({
   spectated,
   converted,
   reducedMotion,
   speed,
+  settleMs = 0,
 }: StepPlaybackGapArgs): number => {
-  if (spectated && converted) {
-    return reducedMotion ? CONVERSION_HOLD_MS : CONVERSION_SPECTATED_GAP_MS;
-  }
-  return groupTiming({ speed, boundary: false, reducedMotion }).gapMs;
+  const ordinary = scaleMs(BASE_TIMING.gapMs, speed);
+  if (!spectated) return ordinary;
+  const hold = reducedMotion ? CONVERSION_HOLD_MS : CONVERSION_SPECTATED_GAP_MS;
+  const base = converted ? scaleMs(hold, speed) : ordinary;
+  return reducedMotion ? base : Math.max(base, settleMs);
+};
+
+export interface SpectatedStepGapArgs {
+  readonly step: AppliedStep;
+  readonly geometry?: GeometryPort | undefined;
+  readonly speed: number;
+  readonly reducedMotion: boolean;
+}
+
+/**
+ * The gap after one spectated step, from the step itself: its conversion, and
+ * the tier-1 settle of its overlays at this speed (P111).
+ */
+export const spectatedStepGapMs = ({
+  step,
+  geometry,
+  speed,
+  reducedMotion,
+}: SpectatedStepGapArgs): number => {
+  const overlays = scaleOverlays(presentSteps([step], { geometry, seq: 0 }), speed);
+  return stepPlaybackGapMs({
+    spectated: true,
+    converted: conversionsOf(step.before, step.after, step.move).length > 0,
+    reducedMotion,
+    speed,
+    settleMs: tier1SettleMs(overlays),
+  });
 };
 
 const inSafeBox = (target: CameraTarget, viewport: Viewport, p: Pt): boolean => {
@@ -141,6 +178,8 @@ export interface SpectatedConversionArgs {
   readonly speed: number;
   readonly viewport: Viewport;
   readonly centroid: (id: ArrowId) => Pt;
+  /** P111: lets the gap wait for the step's spatially staggered beats. */
+  readonly geometry?: GeometryPort | undefined;
 }
 
 export interface SpectatedConversion {
@@ -151,13 +190,16 @@ export interface SpectatedConversion {
 /** Gap and conversion framing for one applied playback step. */
 export const spectatedConversion = (args: SpectatedConversionArgs): SpectatedConversion => {
   const converted = conversionsOf(args.before, args.after, args.move);
+  const step = { before: args.before, after: args.after, move: args.move };
   return {
-    gapMs: stepPlaybackGapMs({
-      spectated: args.spectated,
-      converted: converted.length > 0,
-      reducedMotion: args.reducedMotion,
-      speed: args.speed,
-    }),
+    gapMs: args.spectated
+      ? spectatedStepGapMs({
+          step,
+          geometry: args.geometry,
+          speed: args.speed,
+          reducedMotion: args.reducedMotion,
+        })
+      : scaleMs(BASE_TIMING.gapMs, args.speed),
     frame: conversionFrame({
       viewport: args.viewport,
       camera: standingCamera(args.viewport),

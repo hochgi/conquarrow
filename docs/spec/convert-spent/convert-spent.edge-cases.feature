@@ -78,7 +78,8 @@ Feature: Converted stacks stay spent, and the hand-off is not a vanish
       And reduced motion is on
       And playback speed is 3
       When the gap after a step that converted a stack is asked
-      Then the gap is 500 ms
+      Then the gap is 167 ms
+      # P111: the 500 ms hold scales with speed (500 / 3).
 
     Scenario: A non-spectated converting step does not take the hold
       Given playback is not spectated

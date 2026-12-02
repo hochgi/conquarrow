@@ -39,22 +39,28 @@ export const FX_MS = {
   merge: 300,
   sentry: 280,
   produced: 320,
-  /** P70: four-beat hand-off. Offset stays 300; do not retune the other entries. */
-  converted: 700,
-  /** Major: the loop closed, ground changed hands, a trail was severed. */
-  closed: 300,
-  captured: 400,
+  /** P70: four-beat hand-off (P111: 200 ms a beat). Offset stays 300. */
+  converted: 800,
+  /**
+   * Major: the loop closed, ground changed hands, a trail was severed. P111
+   * lengthened every major beat so it reads on a phone at 1×; routine beats
+   * above did not move.
+   */
+  closed: 520,
+  captured: 560,
   captureFresh: 700,
-  lost: 420,
-  cut: 420,
+  lost: 560,
+  cut: 600,
   /** A seat leaving: flicker-then-fade of remnants, not a cut. */
-  vanish: 520,
-  combat: 320,
+  vanish: 640,
+  combat: 560,
   /** A fight that wiped a stack of three or more reads heavier than a 1:1 trade. */
-  combatHeavy: 440,
+  combatHeavy: 720,
   /** Feedback, not an event: a refused click and the turn handover. */
   refused: 320,
   turn: 260,
+  /** P111: the HUD line naming a major event. Chrome, not board ink. */
+  caption: 1600,
 } as const;
 
 /**
@@ -69,9 +75,12 @@ export const FX_OFFSET_MS = {
   /** The closing segment is the cause; it goes first, at zero. */
   closing: 0,
   loop: 40,
-  captureFill: 220,
+  /** P111: after the pulse has read; the territory hold covers the wait. */
+  captureFill: 280,
   captureFresh: 500,
   produced: 560,
+  /** The stay-behind marker trails the split that left it. */
+  sentry: 60,
   /** A cut's consequence trails the impact that caused it. */
   cut: 90,
   /** Losing ground reads as the other half of the winner's capture. */
@@ -98,13 +107,14 @@ export const FX_STAGGER_MS = {
 export const FX_STAGGER_CAP_MS = 260;
 
 /**
- * Budget for the longest chain in the game (enclosure → capture → production).
+ * Budget for one major beat (P111: retuned from 700 when the major beats grew).
  *
- * A tuning target, **not** a bound anything may wait on: the chain it names
- * actually settles at 1200 ms, because `captureFresh` starts at 500 and runs 700.
- * See the note at the top of this file.
+ * A tuning target, **not** a bound anything may wait on: the enclosure chain
+ * settles at 1200 ms, because `captureFresh` starts at 500 and runs 700. Tests
+ * use it as the line between a quiet move (a lone `lossRetract`, settling at
+ * 820) and a deciding one. See the note at the top of this file.
  */
-export const MAJOR_SEQUENCE_MS = 700;
+export const MAJOR_SEQUENCE_MS = 900;
 
 const TIERS: Readonly<Record<string, FxTier>> = {
   loopPulse: 1,
@@ -124,6 +134,10 @@ const TIERS: Readonly<Record<string, FxTier>> = {
   advance: 3,
   refusal: 3,
   turnHandover: 3,
+  /** P111: the old look of captured ground, until the fill reaches it. */
+  territoryHold: 1,
+  /** P111: the HUD caption. Outlives routine ink under the cap, yields to tier 1. */
+  caption: 2,
 };
 
 /** Visual weight of one overlay kind. Unknown kinds are routine, never major. */

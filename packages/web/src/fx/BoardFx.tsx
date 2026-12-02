@@ -21,11 +21,11 @@
 import type { ArrowId, GeometryPort } from '@conquarrow/contracts';
 import type { TilingLayout } from '@conquarrow/geometry-tiling';
 import type { CSSProperties, ReactElement } from 'react';
-import { FX_COUNT_HALO, FX_NOW, styleFor } from '../colors';
+import { BOARD_BG, EMPTY_FILL, FX_COUNT_HALO, FX_NOW, styleFor } from '../colors';
 import { arrowChord, centroidScreen, inkWidth, polyPoints } from '../boardGeom';
 import { toScreen, type Viewport } from '../viewport';
 import type { FxItem } from './queue';
-import { REFUSAL_TEXT, type FxCell, type FxOverlay } from './present';
+import { REFUSAL_TEXT, type FxCell, type FxHoldLook, type FxOverlay } from './present';
 
 export interface BoardFxProps {
   readonly geometry: GeometryPort;
@@ -123,6 +123,45 @@ const FxCount = ({
 );
 
 // ── capture: spatial fill, then a temporary "just gained" marker ──────────────
+
+/** The board's own fill for a cell's old look (Board.fillFor). */
+const holdFill = (look: FxHoldLook): string => {
+  switch (look.kind) {
+    case 'territory':
+      return styleFor(look.player).fill;
+    case 'trail':
+      return styleFor(look.player).trailFill;
+    case 'empty':
+      return EMPTY_FILL;
+  }
+};
+
+/**
+ * P111: captured ground keeps its old look until its fill cell starts, so the
+ * fill reveals the new territory. Board ground first (the translucent looks are
+ * drawn over it on the board too), then the old look. Visible from the moment
+ * it mounts (the keyframe's start fills backwards) to its cell's fill start.
+ */
+const TerritoryHold = ({
+  ctx,
+  overlay,
+}: {
+  readonly ctx: Ctx;
+  readonly overlay: Extract<FxOverlay, { kind: 'territoryHold' }>;
+}): ReactElement => (
+  <g style={{ pointerEvents: 'none' }}>
+    {overlay.cells.map((cell) => (
+      <g
+        key={String(cell.arrow)}
+        className="fx-territory-hold"
+        style={anim(overlay.offsetMs + cell.delayMs, overlay.durationMs)}
+      >
+        <polygon points={pointsOf(ctx, cell.arrow)} fill={BOARD_BG} />
+        <polygon points={pointsOf(ctx, cell.arrow)} fill={holdFill(cell.look)} />
+      </g>
+    ))}
+  </g>
+);
 
 const CaptureFill = ({
   ctx,
@@ -838,6 +877,8 @@ const Refusal = ({
 
 const renderOverlay = (ctx: Ctx, overlay: FxOverlay): ReactElement | null => {
   switch (overlay.kind) {
+    case 'territoryHold':
+      return <TerritoryHold ctx={ctx} overlay={overlay} />;
     case 'captureFill':
       return <CaptureFill ctx={ctx} overlay={overlay} />;
     case 'captureFresh':
@@ -871,7 +912,8 @@ const renderOverlay = (ctx: Ctx, overlay: FxOverlay): ReactElement | null => {
     case 'refusal':
       return <Refusal ctx={ctx} overlay={overlay} />;
     case 'turnHandover':
-      // The handover is chrome, not board ink — the HUD and the stage ring own it.
+    case 'caption':
+      // The handover and the caption are chrome, not board ink — the HUD owns them.
       return null;
   }
 };
@@ -881,6 +923,7 @@ const renderOverlay = (ctx: Ctx, overlay: FxOverlay): ReactElement | null => {
  * what caused it, and both sit on top of the resulting state.
  */
 const PAINT_ORDER: readonly FxOverlay['kind'][] = [
+  'territoryHold',
   'lossRetract',
   'captureFill',
   'captureFresh',
@@ -898,6 +941,7 @@ const PAINT_ORDER: readonly FxOverlay['kind'][] = [
   'cutSnap',
   'refusal',
   'turnHandover',
+  'caption',
 ];
 
 export const BoardFx = ({ geometry, layout, viewport, items }: BoardFxProps): ReactElement => {

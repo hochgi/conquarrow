@@ -81,9 +81,10 @@ Feature: Flicker-then-fade when a seat vanishes — the boundaries
   Rule: The celebration still waits, and now sees the vanish
 
     Scenario: A vanish overlay's lifetime is in the move's settle
-      Given a step that queues a seatVanish overlay at offset 360ms lasting 520ms
-      Then that overlay's lifetime is 880ms
-      And the move's settle time is at least 880ms
+      # P111 lengthened the vanish from 520ms to 640ms.
+      Given a step that queues a seatVanish overlay at offset 360ms lasting 640ms
+      Then that overlay's lifetime is 1000ms
+      And the move's settle time is at least 1000ms
 
     Scenario: More than 120 remnant arrows keep the first 120 in id order
       Given seatVanished for C with more remnant arrows than MAX_FX_CELLS

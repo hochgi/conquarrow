@@ -88,6 +88,8 @@ const dueMs = (queue: readonly FxItem[], decidedAt: number): number => {
   let due = 0;
   for (const item of queue) {
     if (item.startedAt > decidedAt) continue;
+    // P111: the HUD caption is chrome, not an effect of the move; it never holds the banner.
+    if (item.overlay.kind === 'caption') continue;
     due = Math.max(due, item.startedAt + overlayLifetimeMs(item.overlay) - decidedAt);
   }
   return due;

@@ -61,12 +61,24 @@ export async function applyMovesSequentially(
      * *after* apply, before FX enqueue, so the hand-off waits for the ease.
      */
     afterApply?: (ctx: PlaybackGapCtx) => Promise<void>;
+    /**
+     * P111 Skip. Once active, every remaining move is applied and reported in
+     * order at once — no hooks, no gaps. The moves and the final state are
+     * exactly those of the unskipped run; only the waiting is gone.
+     */
+    skip?: { readonly active: () => boolean };
   },
 ): Promise<GameState> {
   let at = start;
   let index = 0;
   for (const move of moves) {
     if (opts.cancelled()) return at;
+    if (opts.skip?.active() === true) {
+      at = rules.apply(at, move);
+      opts.onApplied(move, at, index);
+      index += 1;
+      continue;
+    }
     const beforeHook = opts.beforeApply;
     await awaitPresentation(
       beforeHook === undefined ? undefined : () => beforeHook(move, index),
