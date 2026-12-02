@@ -6,9 +6,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { parseLibraryPage, parseMyGames } from '../src/online-parse';
-import { ALICE, GAME_ONE, GROUP_HASH, makePagesHarness, type ScriptedFetch } from './online-web.support';
+import { ALICE, GAME_ONE, GROUP_HASH, apiCalls, makePagesHarness, type ScriptedFetch } from './online-web.support';
 import {
   DELETE_PATH,
+  HIDE_PATH,
   archivedRows,
   counts,
   libraryChanged,
@@ -32,6 +33,9 @@ const loaded = async (rows = archivedRows(0, 3), extra: readonly ScriptedFetch[]
   await h.adapter.loadMoreGames('archived');
   return h;
 };
+
+const sectionsAsked = (h: Awaited<ReturnType<typeof loaded>>): readonly (string | null)[] =>
+  apiCalls(h, 'GET', '/my-games').map((call) => new URL(call.url).searchParams.get('section'));
 
 const numbers = (h: Awaited<ReturnType<typeof loaded>>): readonly string[] =>
   h.adapter.archivedGames().map((row) => row.gameNumber);
@@ -114,5 +118,103 @@ describe('Archived section edges', () => {
     h.adapter.signOut();
 
     expect(h.adapter.archivedGames()).toEqual([]);
+  });
+
+  it('A hide that empties the archive asks for no archived page', async () => {
+    const h = await loaded(archivedRows(0, 1), [
+      okScript(HIDE_PATH, { hidden: true }),
+      libraryScript([], counts({ archived: 0, hidden: 1 })),
+      pageScript('hidden', 0, 1, [libraryRow({ gameNumber: '000001', hidden: true })]),
+    ]);
+
+    await h.adapter.hideGame(GROUP_HASH, GAME_ONE, true);
+
+    expect(h.adapter.archivedGames()).toEqual([]);
+    expect(sectionsAsked(h)).toEqual([null, 'archived', null, 'hidden']);
+  });
+
+  it('A page that arrives before the library is held, and a failed library read keeps it quiet', async () => {
+    const h = makePagesHarness({
+      sessionToken: ALICE.bearer,
+      fetchScript: [
+        pageScript('archived', 0, 2, archivedRows(0, 2)),
+        okScript(HIDE_PATH, { hidden: true }),
+        { method: 'GET', path: '/my-games', status: 500, body: {} },
+      ],
+    });
+    await h.adapter.boot();
+    expect(h.adapter.myGames()).toBeUndefined();
+
+    await h.adapter.loadMoreGames('archived');
+    expect(numbers(h)).toEqual(['000001', '000002']);
+    expect(h.adapter.myGames()).toBeUndefined();
+
+    expect(await h.adapter.hideGame(GROUP_HASH, GAME_ONE, true)).toBe(true);
+    expect(h.adapter.archivedGames()).toEqual([]);
+    expect(sectionsAsked(h)).toEqual(['archived', null]);
+  });
+
+  it('Paging Finished without a library starts from the first row', async () => {
+    const h = makePagesHarness({
+      sessionToken: ALICE.bearer,
+      fetchScript: [pageScript('finished', 0, 0, [])],
+    });
+    await h.adapter.boot();
+
+    await h.adapter.loadMoreGames('finished');
+
+    const asked = apiCalls(h, 'GET', '/my-games').map((call) => new URL(call.url).searchParams.get('offset'));
+    expect(asked).toEqual(['0']);
+  });
+
+  it("A page's total replaces the count it carries", async () => {
+    const h = makePagesHarness({
+      sessionToken: ALICE.bearer,
+      fetchScript: [libraryScript([], counts({ archived: 5 })), pageScript('archived', 0, 4, archivedRows(0, 4))],
+    });
+    await h.adapter.boot();
+    await h.adapter.refreshLibrary();
+
+    await h.adapter.loadMoreGames('archived');
+
+    expect(h.adapter.myGames()?.counts.archived).toBe(4);
+  });
+
+  it('Show more on Hidden asks from the rows held', async () => {
+    const hiddenRows = (from: number, to: number) =>
+      archivedRows(from, to).map((row) => ({ ...row, archived: false, hidden: true }));
+    const h = makePagesHarness({
+      sessionToken: ALICE.bearer,
+      fetchScript: [
+        libraryScript([], counts({ hidden: 12 })),
+        pageScript('hidden', 0, 12, hiddenRows(0, 10)),
+        pageScript('hidden', 10, 12, hiddenRows(10, 12)),
+      ],
+    });
+    await h.adapter.boot();
+    await h.adapter.refreshLibrary();
+    await h.adapter.loadMoreGames('hidden');
+
+    await h.adapter.loadMoreGames('hidden');
+
+    const offsets = apiCalls(h, 'GET', '/my-games').map((call) => new URL(call.url).searchParams.get('offset'));
+    expect(offsets.slice(-2)).toEqual(['0', '10']);
+    expect(h.adapter.hiddenGames()).toHaveLength(12);
+  });
+
+  it('Without counts, a list counts its own rows and hidden rows count only as hidden', () => {
+    const body = parseMyGames({
+      lobbies: [],
+      games: [
+        libraryRow({ gameNumber: '000001' }),
+        libraryRow({ gameNumber: '000002', hidden: true }),
+        libraryRow({ gameNumber: '000003', archived: true }),
+        libraryRow({ gameNumber: '000004', archived: true }),
+        libraryRow({ gameNumber: '000005', archived: true, hidden: true }),
+      ],
+      counts: {},
+    });
+
+    expect(body?.counts).toEqual({ 'your-turn': 0, waiting: 0, finished: 1, hidden: 2, archived: 2 });
   });
 });

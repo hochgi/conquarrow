@@ -22,8 +22,9 @@ const MS_PER_DAY = 86_400_000;
 
 /** A string of decimal digits that is a safe integer; anything else is the fallback. */
 const countFrom = (raw: string | undefined, fallback: number): number => {
-  if (raw === undefined || !/^\d+$/.test(raw)) return fallback;
-  const value = Number.parseInt(raw, 10);
+  const text = raw ?? '';
+  if (!/^\d+$/.test(text)) return fallback;
+  const value = Number.parseInt(text, 10);
   return Number.isSafeInteger(value) ? value : fallback;
 };
 

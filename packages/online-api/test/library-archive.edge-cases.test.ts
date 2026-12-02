@@ -138,6 +138,13 @@ describe('The policy values (D1)', () => {
     });
   });
 
+  it('A value of several digits is read whole', () => {
+    expect(readEntryEnv({ LIBRARY_KEEP_RECENT: '25', LIBRARY_ARCHIVE_DAYS: '365' }).archive).toEqual({
+      keepRecent: 25,
+      archiveDays: 365,
+    });
+  });
+
   it('Zero is a value, not a default', () => {
     expect(readEntryEnv({ LIBRARY_KEEP_RECENT: '0', LIBRARY_ARCHIVE_DAYS: '0' }).archive).toEqual({
       keepRecent: 0,

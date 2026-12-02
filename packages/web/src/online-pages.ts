@@ -1156,15 +1156,19 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
   const sameRow = (a: StartedGameRow, b: StartedGameRow): boolean =>
     a.groupHash === b.groupHash && a.gameNumber === b.gameNumber;
 
+  /** The rows of one list held so far; Hidden and Archived are held apart from `library.games`. */
+  const heldRows = (list: LibraryList, library: MyGamesBody | undefined): readonly StartedGameRow[] => {
+    if (list === 'hidden' || list === 'archived') return state[list];
+    if (library === undefined) return [];
+    return library.games.filter((row) => row.section === list);
+  };
+
   /** P96 D8: the next page of one list, appended to the rows already held. */
   const loadMoreGames = async (list: LibraryList): Promise<void> => {
     refreshTokenIfStale();
     if (!onlineReady() || token() === undefined) return;
     const library = state.library;
-    const held =
-      list === 'hidden' || list === 'archived'
-        ? state[list]
-        : (library?.games ?? []).filter((row) => row.section === list);
+    const held = heldRows(list, library);
     const query = `section=${list}&offset=${String(held.length)}&limit=${String(FINISHED_PAGE)}`;
     const res = await request('GET', `/my-games?${query}`);
     if (onUnauthorized(res.status) || res.status !== 200) return;
