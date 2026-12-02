@@ -83,6 +83,7 @@ describe('territory hold', () => {
 
   it('paints each held cell on the board ground, in its old look', () => {
     const html = render();
+    expect(html).toContain('<g style="pointer-events:none"><g class="fx-territory-hold"');
     expect(html).toContain('class="fx-territory-hold"');
     expect(html).toContain(`fill="${BOARD_BG}"`);
     expect(html).toContain(`fill="${EMPTY_FILL}"`);
@@ -110,6 +111,22 @@ describe('territory hold', () => {
     const delays = shifted.cells.map((c) => `animation-delay:${String(30 + c.delayMs)}ms`);
     for (const d of delays) expect(html).toContain(d);
     expect(html.match(/animation-delay:/g)).toHaveLength(shifted.cells.length);
+  });
+
+  it('paints under the fill it waits for, whatever order the queue holds', () => {
+    const overlays = presentSteps([closureStep()], { geometry, seq: 0 }).filter(
+      (o) => o.kind === 'territoryHold' || o.kind === 'captureFill',
+    );
+    const html = renderToStaticMarkup(
+      createElement(BoardFx, {
+        geometry,
+        layout: makeLayout(),
+        viewport: createViewport(800, 600, { x: 0, y: 0 }, 48),
+        items: enqueue(emptyQueue(), [...overlays].reverse(), 0),
+      }),
+    );
+    expect(html.indexOf('fx-territory-hold')).toBeGreaterThan(-1);
+    expect(html.indexOf('fx-territory-hold')).toBeLessThan(html.indexOf('fx-capture-fill'));
   });
 
   it('ends on hidden, and reduced motion drops it', () => {

@@ -11,7 +11,7 @@ import type { InviteSeat, PlayerId } from '@conquarrow/contracts';
 import { resolveEvents } from '@conquarrow/rules-core';
 import { spectatedConversion } from '../src/conversionPlayback';
 import { captionOverlays, captionText, seatNames } from '../src/fx/caption';
-import { presentSteps } from '../src/fx/present';
+import { presentEvents, presentSteps } from '../src/fx/present';
 import {
   playbackSpeedFor,
   presentPlayback,
@@ -165,6 +165,15 @@ describe('playback bridge', () => {
     ]);
   });
 
+  it('the caption carries the batch seq and the effective speed', () => {
+    const out = presentPlayback([cutStep(A, B)], { geometry, seq: 7 }, refsFor({
+      prefs: { current: { autoFocus: true, playbackSpeed: 2 } },
+      spectated: () => true,
+    }));
+    const caption = out.find((o) => o.kind === 'caption');
+    expect([caption?.id, caption?.durationMs]).toEqual(['fx-7-caption', 800]);
+  });
+
   it('speed: 1× with no steps or when not spectated; catch-up raises it', () => {
     const fast = { prefs: { current: { autoFocus: true, playbackSpeed: 1.5 } }, spectated: () => true };
     expect(playbackSpeedFor([], refsFor(fast))).toBe(1);
@@ -178,6 +187,25 @@ describe('playback bridge', () => {
     const seen: unknown[] = [];
     playbackSpeedFor([s], refsFor({ spectated: (g) => (seen.push(g), true) }));
     expect(seen).toEqual([s.before]);
+  });
+});
+
+describe('overlay identity', () => {
+  it('a hold is tier 1, named after its fill; a sentry is tier 2', () => {
+    const overlays = presentSteps([closureStep()], { geometry, seq: 0 });
+    const hold = overlays.find((o) => o.kind === 'territoryHold');
+    const fill = overlays.find((o) => o.kind === 'captureFill');
+    expect([hold?.id, hold?.tier]).toEqual([`${fill?.id}-hold`, 1]);
+    const [sentry] = presentEvents(
+      [{ kind: 'sentryLeft', player: A, arrow: tile(0, 0, 0), heads: 1 }],
+      { geometry, seq: 0 },
+    );
+    expect([sentry?.kind, sentry?.tier, sentry?.offsetMs, sentry?.id.includes('sentry')]).toEqual([
+      'sentry',
+      2,
+      60,
+      true,
+    ]);
   });
 });
 
