@@ -7,8 +7,8 @@
 > happened; this packet only changes how long it is shown, what is highlighted,
 > and how a long burst can be sped up or skipped.
 >
-> **Status:** design awaiting Gilad's review. **Do not implement** until the
-> decisions below are OK'd or tweaked. **Depends on:** P30, P38, P39, P48, P49,
+> **Status:** approved design (Gilad, 2026-12-02, all four defaults);
+> implementation in progress on `p111-event-animations`. **Depends on:** P30, P38, P39, P48, P49,
 > P52, P70, P94, P107. **Issue:**
 > [#124](https://github.com/hochgi/conquarrow/issues/124).
 > Draft: `/workspace/conquarrow-notes/issues-draft/07-event-animations.md`.
@@ -116,7 +116,7 @@ base state for the overlay's lifetime (`styles.css`). Camera tweens hard-cut.
   (out of scope to replace).
 - No event caption line. Seat copy stays on the P105 table.
 
-## Decisions (proposed; for Gilad to tweak or OK)
+## Decisions (approved 2026-12-02)
 
 ### D1 — Same vocabulary, longer major beats, and do not stomp them
 
@@ -259,7 +259,23 @@ if D1's major gaps land without D4/D5's Skip and auto-2×. That is why Skip
 ships in the same implementation packet, not as a follow-up. Breaking: none
 expected (prefs shape already has `playbackSpeed`; Skip is UI-only).
 
-## Open questions (for Gilad)
+## Gilad's answers (2026-12-02)
+
+All four defaults accepted:
+
+1. **Speed control:** keep the Settings slider (`0.5`–`3`), which now also
+   scales the effects; add an in-replay **Skip** on the board.
+2. **Catch-up:** auto 2× when the queued burst would exceed 8 s at the current
+   speed; Skip is always available while a replay plays.
+3. **Captions:** yes, one HUD line on major events (combat, cut, conversion,
+   closure, elimination), using the P105 seat labels.
+4. **Territory:** the previous-colour hold, so the fill is what reveals the
+   new owner.
+
+Spec: [event-pacing](../../spec/event-pacing/event-pacing.md). Not a protocol
+delivery (no HTTP, WebSocket or MCP change), so there is no SCENARIOS.md.
+
+## Open questions (answered above)
 
 1. **Speed control shape.** Keep the existing Settings slider (`0.5`–`3`) and
    have it also scale FX, plus an in-replay Skip? Or replace it with discrete
