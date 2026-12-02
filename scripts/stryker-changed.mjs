@@ -4,7 +4,7 @@
  * only the tests that can reach them. Every change gets a Stryker run; the
  * whole-package configs are for baselines.
  *
- *   pnpm test:mutation:changed [--base <ref>] [--dry]
+ *   pnpm test:mutation:changed [--base <ref>] [--tests <a,b,…>] [--dry]
  *
  * 1. Base = merge-base of HEAD and `--base` (default: the first of
  *    `hochgi/main`, `upstream/main`, `origin/main` that exists). The diff is
@@ -16,6 +16,9 @@
  *    import closure reaches a mutated file. `import type` is skipped. A named
  *    import from a package barrel follows only the files that export those
  *    names, so a contracts edit does not drag in every test in the repo.
+ *    `--tests a,b` keeps only the reaching tests whose path contains one of
+ *    the substrings (P110: the heuristic sweeps time out the dry run). That is
+ *    stricter, never looser: a mutant counts as killed only by those tests.
  *    Written to `vitest.changed.config.mjs` (gitignored) for
  *    `stryker.changed.config.json`.
  * 4. Exit 1 when there is nothing to mutate or no test reaches it — a change
@@ -195,7 +198,13 @@ const tests = readdirSync(join(root, 'packages'))
   .filter((f) => f.endsWith('.test.ts'));
 
 const mutated = new Set(ranges.keys());
-const selected = tests.filter((t) => [...closure(t)].some((f) => mutated.has(f)));
+const reaching = tests.filter((t) => [...closure(t)].some((f) => mutated.has(f)));
+const only = flag('--tests')?.split(',').filter((x) => x.length > 0);
+const selected =
+  only === undefined ? reaching : reaching.filter((t) => only.some((x) => t.includes(x)));
+if (only !== undefined) {
+  console.log(`  --tests kept ${selected.length} of ${reaching.length} reaching tests`);
+}
 
 const mutate = [...ranges].flatMap(([file, rs]) => rs.map(([a, b]) => `${file}:${a}-${b}`));
 console.log(`stryker-changed: base ${baseRef} (${base.slice(0, 7)})`);

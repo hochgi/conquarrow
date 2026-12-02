@@ -25,6 +25,7 @@ import {
   turnsToClose,
 } from './botClose';
 import { distanceToTerritory, grainDistance, homewardPath } from './botEvaluate';
+import { BOT_RIVALRY, leaderWeights, materialOf, shareValues } from './botRivalry';
 import {
   isSidewaysDirt,
   originTerritoryOf,
@@ -434,6 +435,45 @@ const isClosingMove = (
   return landedHome || gained;
 };
 
+/**
+ * P110: the heaviest leader weight among the enemies whose trail this step
+ * shortened. `weights` holds exactly the enemies of the seat. Called only for
+ * a cut, so at least one enemy qualifies.
+ */
+const cutVictimWeight = (
+  before: GameState,
+  after: GameState,
+  weights: ReadonlyMap<PlayerId, number>,
+): number =>
+  Math.max(
+    ...[...weights]
+      .filter(
+        ([player]) =>
+          (after.trails.get(player)?.size ?? 0) < (before.trails.get(player)?.size ?? 0),
+      )
+      .map(([, weight]) => weight),
+  );
+
+const headsOfSeat = (state: GameState, player: PlayerId): number => {
+  let n = 0;
+  for (const group of state.groups.values()) if (group.owner === player) n += group.heads;
+  return n;
+};
+
+/**
+ * P110: the step costs `defender`'s seat more heads than `me`'s. A fight that
+ * lands wipes the defender, and in every fight up to 12 v 12 it costs the
+ * attacker fewer heads than that, so a landing pays.
+ */
+const attackPays = (
+  before: GameState,
+  after: GameState,
+  me: PlayerId,
+  defender: PlayerId,
+): boolean =>
+  headsOfSeat(before, defender) - headsOfSeat(after, defender) >
+  headsOfSeat(before, me) - headsOfSeat(after, me);
+
 const isCutMove = (before: GameState, after: GameState, me: PlayerId): boolean => {
   for (const [player, set] of before.trails) {
     if (player === me) continue;
@@ -715,6 +755,8 @@ export const collectFindings = (
   const openShares = openSpawnerBorders(geometry, state);
   const found: Finding[] = [];
   const seenMove = new Set<string>();
+  // P110: cut and attack rewards scale with the victim's leader weight.
+  const weights = leaderWeights(state, me, materialOf(state, shareValues(geometry, state)));
 
   const push = (finding: Finding): void => {
     const key = moveKey(finding.move);
@@ -748,7 +790,7 @@ export const collectFindings = (
     }
     if (isCutMove(state, after, me)) {
       const cost = 1;
-      const reward = 70;
+      const reward = 70 * cutVictimWeight(state, after, weights);
       push({
         kind: 'cut',
         from: move.from,
@@ -760,9 +802,15 @@ export const collectFindings = (
       });
     }
     const dest = state.groups.get(move.exit);
-    if (dest !== undefined && dest.owner !== me) {
+    // P110: the fight is deterministic, so its odds are exact. An attack is a
+    // finding only when the defender's seat loses more heads in it than we do.
+    if (
+      dest !== undefined &&
+      dest.owner !== me &&
+      (!BOT_RIVALRY.attackOdds || attackPays(state, after, me, dest.owner))
+    ) {
       const cost = 1;
-      const reward = 55;
+      const reward = 55 * (weights.get(dest.owner) ?? 1);
       push({
         kind: 'attack',
         from: move.from,
