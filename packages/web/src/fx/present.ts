@@ -25,7 +25,7 @@
  * Pure. The clock arrives from the adapter when an overlay is queued, never here.
  */
 
-import type { ArrowId, GeometryPort, PlayerId } from '@conquarrow/contracts';
+import type { ArrowId, GameState, GeometryPort, PlayerId } from '@conquarrow/contracts';
 import type { AppliedStep, GameEvent } from '@conquarrow/contracts';
 import { resolveEvents } from '@conquarrow/rules-core';
 import { borderOf, staggerFrom } from './spatial';
@@ -84,6 +84,17 @@ export const refusalText = (reason: RefusalReason, selected?: ArrowId): string =
 export interface FxCell {
   readonly arrow: ArrowId;
   readonly delayMs: number;
+}
+
+/** How a captured cell looked before the step, read the way the board reads it. */
+export type FxHoldLook =
+  | { readonly kind: 'territory'; readonly player: PlayerId }
+  | { readonly kind: 'trail'; readonly player: PlayerId }
+  | { readonly kind: 'empty' };
+
+/** A held cell: the fill cell it waits for, painted in its old look (P111). */
+export interface FxHoldCell extends FxCell {
+  readonly look: FxHoldLook;
 }
 
 interface FxBase {
@@ -202,6 +213,20 @@ export type FxOverlay =
       readonly kind: 'turnHandover';
       readonly from: PlayerId;
       readonly to: PlayerId;
+    })
+  | (FxBase & {
+      /**
+       * P111: captured ground keeps its old look until the fill reaches it, so
+       * the fill reveals the new territory instead of repainting it.
+       */
+      readonly kind: 'territoryHold';
+      readonly player: PlayerId;
+      readonly cells: readonly FxHoldCell[];
+    })
+  | (FxBase & {
+      /** P111: one HUD line naming the batch's major event. Not drawn on the board. */
+      readonly kind: 'caption';
+      readonly text: string;
     });
 
 export type FxOverlayKind = FxOverlay['kind'];
@@ -222,6 +247,11 @@ export interface PresentOptions {
   readonly geometry?: GeometryPort | undefined;
   /** Monotonic counter for ids. Never a clock — ids must be reproducible. */
   readonly seq: number;
+  /**
+   * The transition the events came from. Only with it can a capture hold the
+   * captured cells in their old look (P111); without it there is no hold.
+   */
+  readonly step?: AppliedStep | undefined;
 }
 
 const cellsFor = (
@@ -302,7 +332,7 @@ const presentStack = (
     case 'sentryLeft':
       return [
         {
-          ...base(counter, 'sentry', String(event.arrow), 60, FX_MS.sentry),
+          ...base(counter, 'sentry', String(event.arrow), FX_OFFSET_MS.sentry, FX_MS.sentry),
           kind: 'sentry',
           player: event.player,
           arrow: event.arrow,
@@ -535,6 +565,50 @@ const presentVanish = (event: GameEvent, counter: Counter): readonly FxOverlay[]
   ];
 };
 
+const holdLook = (arrow: ArrowId, before: GameState): FxHoldLook => {
+  const owner = before.territory.get(arrow);
+  if (owner !== undefined) return { kind: 'territory', player: owner };
+  for (const [player, trail] of before.trails) {
+    if (trail.has(arrow)) return { kind: 'trail', player };
+  }
+  return { kind: 'empty' };
+};
+
+/**
+ * The hold in front of one capture fill: every fill cell no stack stands on
+ * after the step, in its `before` look, from zero until that cell's fill starts.
+ */
+const holdFor = (
+  fill: Extract<FxOverlay, { kind: 'captureFill' }>,
+  step: AppliedStep,
+): readonly FxOverlay[] => {
+  const cells = fill.cells
+    .filter((cell) => !step.after.groups.has(cell.arrow))
+    .map((cell) => ({ ...cell, look: holdLook(cell.arrow, step.before) }));
+  if (cells.length === 0) return [];
+  return [
+    {
+      id: `${fill.id}-hold`,
+      offsetMs: 0,
+      durationMs: fill.offsetMs,
+      tier: tierOf('territoryHold'),
+      kind: 'territoryHold',
+      player: fill.player,
+      cells,
+    },
+  ];
+};
+
+const withHolds = (
+  overlays: readonly FxOverlay[],
+  step: AppliedStep | undefined,
+): readonly FxOverlay[] => {
+  if (step === undefined) return overlays;
+  return overlays.flatMap((overlay) =>
+    overlay.kind === 'captureFill' ? [...holdFor(overlay, step), overlay] : [overlay],
+  );
+};
+
 /** Map a resolved event list onto overlays. Order in, order out. */
 export const presentEvents = (
   events: readonly GameEvent[],
@@ -551,14 +625,17 @@ export const presentEvents = (
       ...presentVanish(event, counter),
     );
   }
-  return out;
+  return withHolds(out, options.step);
 };
 
 /**
  * Resolve and present a batch of applied steps, offsetting each step.
  *
  * A trip is several `apply` calls and the engine has already run all of them; the
- * gap here is purely so the eye can follow the order they happened in.
+ * gap here is purely so the eye can follow the order they happened in. P111: a
+ * step never starts before an earlier step's tier-1 beat has settled, so a step
+ * after a fight waits for the fight instead of landing on top of it. A batch
+ * with no tier-1 beat keeps the plain 130 ms cadence.
  */
 export const presentSteps = (
   steps: readonly AppliedStep[],
@@ -566,14 +643,18 @@ export const presentSteps = (
 ): readonly FxOverlay[] => {
   const out: FxOverlay[] = [];
   let seq = options.seq;
+  // Latest instant an earlier step's tier-1 beat settles. Never below the
+  // previous step's start, so step starts are non-decreasing.
+  let settled = 0;
   for (let i = 0; i < steps.length; i += 1) {
     const step = steps[i];
     if (step === undefined) continue;
-    const gap = Math.min(i * FX_STEP_GAP_MS, FX_STEP_GAP_CAP_MS);
-    const overlays = presentEvents(resolveEvents(step), { ...options, seq });
+    const start = Math.max(Math.min(i * FX_STEP_GAP_MS, FX_STEP_GAP_CAP_MS), settled);
+    const overlays = presentEvents(resolveEvents(step), { ...options, seq, step });
     for (const overlay of overlays) {
-      out.push({ ...overlay, offsetMs: overlay.offsetMs + gap });
+      out.push({ ...overlay, offsetMs: overlay.offsetMs + start });
     }
+    settled = start + tier1SettleMs(overlays);
     seq += overlays.length + 1;
   }
   return out;
@@ -601,4 +682,16 @@ export const overlayLifetimeMs = (overlay: FxOverlay): number => {
     for (const cell of overlay.cells) cellMax = Math.max(cellMax, cell.delayMs);
   }
   return overlay.offsetMs + cellMax + overlay.durationMs;
+};
+
+/**
+ * When the last tier-1 overlay of a set has finished (ms from the set's origin);
+ * zero when the set has none. The beat a spectated step waits for (P111).
+ */
+export const tier1SettleMs = (overlays: readonly FxOverlay[]): number => {
+  let settle = 0;
+  for (const overlay of overlays) {
+    if (overlay.tier === 1) settle = Math.max(settle, overlayLifetimeMs(overlay));
+  }
+  return settle;
 };

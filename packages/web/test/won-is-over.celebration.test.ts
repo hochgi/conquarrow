@@ -125,8 +125,8 @@ describe('the celebration waits for the effects that won the match', () => {
 
   it('the ceiling is never shorter than the move it waits for', () => {
     // Measured. `captureFresh` is offset 500 with a duration of 700. A ceiling of
-    // MAJOR_SEQUENCE_MS — 700 — would fire on top of it, 500ms early, which is a
-    // smaller copy of the bug this packet exists to fix.
+    // MAJOR_SEQUENCE_MS — 900 since P111 (700 before) — would fire on top of it,
+    // 300ms early, which is a smaller copy of the bug this packet exists to fix.
     const deciding = aDecidingMove();
     const wait = celebrationWaitMs({ decidedAt: T0, now: T0, queue: deciding.queue });
 
@@ -134,7 +134,7 @@ describe('the celebration waits for the effects that won the match', () => {
       settle: deciding.settleMs,
       wait,
       majorSequenceMs: MAJOR_SEQUENCE_MS,
-    }).toEqual({ settle: 1200, wait: 1200, majorSequenceMs: 700 });
+    }).toEqual({ settle: 1200, wait: 1200, majorSequenceMs: 900 });
     expect(wait).toBeGreaterThan(MAJOR_SEQUENCE_MS);
   });
 
@@ -312,13 +312,13 @@ describe('the adapter invariants of a won match', () => {
     ]);
     // And the wait the adapter arms its timer with *is* the queue's settle time —
     // which is the whole correction: a fixed `MAJOR_SEQUENCE_MS` would have been
-    // 500ms short of the move it was waiting for.
+    // 300ms short of the move it was waiting for (500ms before P111).
     expect({
       wait: celebrationWaitMs({ decidedAt: T0, now: T0, queue: deciding.queue }),
       ignoringTheStray: celebrationWaitMs({ decidedAt: T0, now: T0, queue: strayAfterTheWin }),
       settle: deciding.settleMs,
       ceiling: MAJOR_SEQUENCE_MS,
-    }).toEqual({ wait: 1200, ignoringTheStray: 1200, settle: 1200, ceiling: 700 });
+    }).toEqual({ wait: 1200, ignoringTheStray: 1200, settle: 1200, ceiling: 900 });
   });
 
   it('12. does not gate input on the celebration, which is already locked by `winner`', () => {

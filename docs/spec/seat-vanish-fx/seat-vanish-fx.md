@@ -127,7 +127,7 @@ overlay paints them as a ghost (fill + chord in `styleFor(player)`), held
 visible at the 0 % keyframe during the 360 ms delay, then flicker-then-fade.
 
 Flicker is two opacity dips (visible → dim → visible → dim) in the first ~48 %
-of the 520 ms, then fade to 0. Base state is visible — none of these start at
+of the 520 ms (P111: 640 ms), then fade to 0. Base state is visible — none of these start at
 `opacity: 0` (`styles.css` effect-layer rule, `prefers-reduced-motion` holds
 the ghost for the overlay's lifetime).
 

@@ -251,9 +251,10 @@ describe('seat-vanish-fx invariants', () => {
         const overlay = seatVanishOverlay(overlays, player);
         expect(overlay, label).toBeDefined();
         if (overlay === undefined) continue;
-        expect(overlayLifetimeMs(overlay), label).toBe(880);
+        // P111: 360 + 640 (was 360 + 520).
+        expect(overlayLifetimeMs(overlay), label).toBe(1000);
         expect(queueSettleMs(enqueue(emptyQueue(), overlays, 0), 0), label).toBeGreaterThanOrEqual(
-          880,
+          1000,
         );
       }
     }

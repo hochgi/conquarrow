@@ -150,7 +150,8 @@ describe('presentation of a capture', () => {
     expect(fill).toBeDefined();
     if (fill === undefined || !('cells' in fill)) return;
     // Offset plus the slowest cell plus the effect itself — the whole fill.
-    expect(overlayLifetimeMs(fill)).toBeLessThanOrEqual(1000);
+    // P111 lengthened the fill (offset 280, 560 ms): 280 + 260 cap + 560.
+    expect(overlayLifetimeMs(fill)).toBeLessThanOrEqual(1100);
   });
 
   it('cascades several productions instead of flashing them together', () => {

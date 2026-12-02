@@ -152,7 +152,12 @@ import {
 } from './spectate';
 import { cameraCues, type CameraCue } from './cameraCues';
 import { spectatedConversion, type ConversionFrame } from './conversionPlayback';
-import { presentRefusal, presentSteps, refusalText, type FxOverlay } from './fx/present';
+import { presentRefusal, refusalText, type FxOverlay } from './fx/present';
+import { catchUpFor, effectiveSpeed, NO_CATCH_UP, type CatchUp } from './fx/catchUp';
+import { presentPlayback, seatLabelOf, type PlaybackFxRefs } from './fx/playbackFx';
+import { createSkipControl, skipOffer } from './fx/skip';
+import { EventCaption } from './EventCaption';
+import { SkipButton } from './SkipButton';
 import {
   emptyQueue,
   enqueue,
@@ -534,6 +539,13 @@ export const App = (): ReactElement => {
   const replayEpoch = useRef(0);
   /** D7 mirror for render: the board is showing a superseded position. */
   const [replayPlaying, setReplayPlaying] = useState(false);
+  /** P111: the pending replay is long enough to play at the catch-up speed. */
+  const catchUpRef = useRef<CatchUp>(NO_CATCH_UP);
+  const [catchUp, setCatchUp] = useState<CatchUp>(NO_CATCH_UP);
+  /** P111: the in-replay Skip; read by playback, pressed from the stage. */
+  const [skipControl] = useState(createSkipControl);
+  /** P111: what `presentPlayback` reads; assigned each render once spectatedIn exists. */
+  const playbackFx = useRef<PlaybackFxRefs | undefined>(undefined);
   /** P103: a local AI seat's planned moves are being applied (not planned). */
   // Stryker disable next-line BooleanLiteral -- no DOM harness for App; the initial value is the unlocked camera, and showingMoves is tested.
   const [localPlayback, setLocalPlayback] = useState(false);
@@ -792,7 +804,7 @@ export const App = (): ReactElement => {
     (before: GameState | undefined, moves: readonly Move[], next: GameState): void => {
       if (before === undefined || moves.length === 0) return;
       const steps = replaySteps(rules, before, moves, next);
-      const overlays = presentSteps(steps, { geometry, seq: fxSeq.current });
+      const overlays = presentPlayback(steps, { geometry, seq: fxSeq.current }, playbackFx.current);
       if (overlays.length === 0) return;
       fxSeq.current += overlays.length + 1;
       const now = Date.now();
@@ -863,7 +875,7 @@ export const App = (): ReactElement => {
       viewportRef.current,
     );
     const { restoreMs } = groupTiming({
-      speed: prefsRef.current.playbackSpeed,
+      speed: effectiveSpeed(prefsRef.current.playbackSpeed, catchUpRef.current),
       boundary: false,
       reducedMotion: reducedMotionRef.current,
     });
@@ -912,7 +924,7 @@ export const App = (): ReactElement => {
         setReplayOpen(true);
       }
       const timing = groupTiming({
-        speed: prefsRef.current.playbackSpeed,
+        speed: effectiveSpeed(prefsRef.current.playbackSpeed, catchUpRef.current),
         boundary: cue.boundary,
         reducedMotion: reducedMotionRef.current,
       });
@@ -957,6 +969,18 @@ export const App = (): ReactElement => {
     },
     [ownSeatOf],
   );
+  playbackFx.current = {
+    prefs: prefsRef,
+    catchUp: catchUpRef,
+    skip: skipControl,
+    spectated: spectatedIn,
+    labelOf: seatLabelOf({
+      host: hostRef,
+      online: onlinePlayRef,
+      seatConfigs: seatConfigsRef,
+      log: logRef,
+    }),
+  };
 
   /**
    * P49. One replay batch, move by move, through the *same* commit path a local
@@ -981,12 +1005,14 @@ export const App = (): ReactElement => {
             move,
             spectated: spectatedIn(before),
             reducedMotion: reducedMotionRef.current,
-            speed: prefsRef.current.playbackSpeed,
+            speed: effectiveSpeed(prefsRef.current.playbackSpeed, catchUpRef.current),
             viewport: viewportRef.current,
             centroid: arrowCentroid,
+            geometry,
           }).gapMs,
         sleep: adapterSleep,
         cancelled,
+        skip: skipControl,
         beforeApply: async (move, index) => {
           const at = stateRef.current;
           const cue = cues[index];
@@ -1002,7 +1028,7 @@ export const App = (): ReactElement => {
             move,
             spectated: true,
             reducedMotion: reducedMotionRef.current,
-            speed: prefsRef.current.playbackSpeed,
+            speed: effectiveSpeed(prefsRef.current.playbackSpeed, catchUpRef.current),
             viewport: viewportRef.current,
             centroid: arrowCentroid,
           });
@@ -1016,7 +1042,7 @@ export const App = (): ReactElement => {
       h.adapter().noteDisplayed(batch.to);
       reportDivergence(h, batch.to, stateRef.current);
     },
-    [commitApplied, playGroup, spectatedIn, tween],
+    [commitApplied, playGroup, spectatedIn, tween, skipControl],
   );
 
   // P49. Drain the queue in arrival order, skipping nothing. Local input is
@@ -1027,6 +1053,17 @@ export const App = (): ReactElement => {
     if (h.adapter().pendingReplays().length === 0) return;
     replayBusy.current = true;
     setReplayPlaying(true);
+    // P111: a long pending replay plays at the catch-up speed, estimated once
+    // over everything queued now.
+    catchUpRef.current = catchUpFor({
+      rules,
+      start: stateRef.current,
+      moves: commitSequence(h.adapter().pendingReplays()),
+      geometry,
+      speed: prefsRef.current.playbackSpeed,
+      reducedMotion: reducedMotionRef.current,
+    });
+    setCatchUp(catchUpRef.current);
     const epoch = ++replayEpoch.current;
     const cancelled = (): boolean => epoch !== replayEpoch.current;
     void (async () => {
@@ -1041,11 +1078,14 @@ export const App = (): ReactElement => {
         if (!cancelled()) {
           replayBusy.current = false;
           setReplayPlaying(false);
+          catchUpRef.current = NO_CATCH_UP;
+          setCatchUp(NO_CATCH_UP);
+          skipControl.settle(stateRef.current, playbackFx.current);
         }
         refresh();
       }
     })();
-  }, [gen, playBatch, refresh]);
+  }, [gen, playBatch, refresh, skipControl]);
 
   // P104 D4: a poll or a resume healed a held Send — say what happened, once.
   // Stryker disable all -- no DOM harness for App; takeHealOutcome is read-once and tested in send-self-heal.scenarios, the wiring by a source scan.
@@ -1330,10 +1370,12 @@ export const App = (): ReactElement => {
                   speed,
                   viewport: viewportRef.current,
                   centroid: arrowCentroid,
+                  geometry,
                 }).gapMs
             : BOT_PLAYBACK_GAP_MS,
           sleep: adapterSleep,
           cancelled,
+          skip: skipControl,
           beforeApply: async (_move, index) => {
             const cue = cues[index];
             if (cue === undefined) return;
@@ -1371,13 +1413,14 @@ export const App = (): ReactElement => {
         // Stryker disable next-line all -- no DOM harness for App; showingMoves decides the lock and is tested.
         if (!cancelled()) setLocalPlayback(false);
         if (!cancelled()) setBotBusy(false);
+        skipControl.settle(stateRef.current, playbackFx.current);
       }
     };
     void run();
     return () => {
       botEpoch.current += 1;
     };
-  }, [botChair, commitApplied, playGroup]);
+  }, [botChair, commitApplied, playGroup, skipControl]);
 
   const arrows = useMemo(
     () => (state === undefined ? [] : cullArrows(geometry, viewport)),
@@ -2477,6 +2520,11 @@ export const App = (): ReactElement => {
           onPointerLeave={onPointerLeave}
           onPointerCancel={onPointerCancel}
           onWheel={onWheel}
+        />
+        <EventCaption items={fx} />
+        <SkipButton
+          offer={skipOffer({ replaying: replayPlaying, localPlayback, catchUp })}
+          onSkip={skipControl.request}
         />
         {tutorial === undefined ? null : (
           <>

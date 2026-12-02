@@ -93,7 +93,7 @@ describe('Flicker-then-fade is the overlay', () => {
     expect(overlays.filter((item) => item.kind === 'seatVanish')).toHaveLength(1);
     expect(overlay?.cells.map((cell) => cell.arrow)).toEqual(arrows);
     expect(overlay?.offsetMs).toBe(360);
-    expect(overlay?.durationMs).toBe(520);
+    expect(overlay?.durationMs).toBe(640); // P111: was 520
     expect(overlay?.tier).toBe(1);
   });
 

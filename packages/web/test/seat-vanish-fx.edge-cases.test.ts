@@ -144,11 +144,12 @@ describe('The celebration still waits, and now sees the vanish', () => {
     expect(overlay).toBeDefined();
     if (overlay === undefined) return;
     expect(overlay.offsetMs).toBe(360);
-    expect(overlay.durationMs).toBe(520);
-    expect(overlayLifetimeMs(overlay)).toBe(880);
+    // P111 lengthened the vanish from 520 to 640.
+    expect(overlay.durationMs).toBe(640);
+    expect(overlayLifetimeMs(overlay)).toBe(1000);
 
     const settle = queueSettleMs(enqueue(emptyQueue(), overlays, 0), 0);
-    expect(settle).toBeGreaterThanOrEqual(880);
+    expect(settle).toBeGreaterThanOrEqual(1000);
   });
 
   it('More than 120 remnant arrows keep the first 120 in id order', () => {

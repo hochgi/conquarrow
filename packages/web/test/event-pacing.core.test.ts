@@ -13,10 +13,9 @@ import { catchUpFor, CATCH_UP_SPEED, CATCH_UP_THRESHOLD_MS, effectiveSpeed } fro
 import { captionText, seatNames } from '../src/fx/caption';
 import { presentSteps, type FxOverlay } from '../src/fx/present';
 import { scaleOverlays, tier1SettleMs } from '../src/fx/plan';
-import { presentPlayback, type PlaybackFxRefs } from '../src/fx/playbackFx';
+import { presentPlayback } from '../src/fx/playbackFx';
 import { createSkipControl, skipOffer } from '../src/fx/skip';
 import { FX_OFFSET_MS } from '../src/fx/timing';
-import { DEFAULT_PREFS } from '../src/prefs';
 import { playbackOpts, recorder, stubRules, threeMoves, openingState } from './botPlayback.support';
 import {
   A,
@@ -31,6 +30,7 @@ import {
   labels,
   letters,
   lightCombatStep,
+  refsFor,
   routineStep,
 } from './event-pacing.support';
 
@@ -47,15 +47,6 @@ const one = <K extends FxOverlay['kind']>(
 
 const present = (s: ReturnType<typeof routineStep>): readonly FxOverlay[] =>
   presentSteps([s], { geometry, seq: 0 });
-
-export const refsFor = (over: Partial<PlaybackFxRefs> = {}): PlaybackFxRefs => ({
-  prefs: { current: DEFAULT_PREFS },
-  catchUp: { current: { active: false } },
-  skip: createSkipControl(),
-  spectated: () => false,
-  labelOf: letters,
-  ...over,
-});
 
 describe('Rule: Major beats are longer, routine beats are not', () => {
   it('A fight plays for 560 ms, a heavy one for 720 ms', () => {

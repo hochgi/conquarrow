@@ -5,7 +5,10 @@
  * @see docs/spec/event-pacing/event-pacing.md
  */
 
-import type { AppliedStep, ArrowId, GameState, Move, PlayerId } from '@conquarrow/contracts';
+import type { AppliedStep, ArrowId, Move, PlayerId } from '@conquarrow/contracts';
+import type { PlaybackFxRefs } from '../src/fx/playbackFx';
+import { createSkipControl } from '../src/fx/skip';
+import { DEFAULT_PREFS } from '../src/prefs';
 import { A, B, C, geometry, state, tile } from './event-legibility.support';
 
 export { A, B, C, geometry, state, tile };
@@ -172,4 +175,13 @@ export const allSteps = (): readonly AppliedStep[] => [
 
 export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] as const;
 
-export const applyTo = (s: GameState): GameState => ({ ...s });
+
+/** App's playback refs, at rest: 1×, no catch-up, no skip, nothing spectated. */
+export const refsFor = (over: Partial<PlaybackFxRefs> = {}): PlaybackFxRefs => ({
+  prefs: { current: DEFAULT_PREFS },
+  catchUp: { current: { active: false } },
+  skip: createSkipControl(),
+  spectated: () => false,
+  labelOf: letters,
+  ...over,
+});

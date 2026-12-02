@@ -153,7 +153,8 @@ Two constraints on how that is implemented:
   `MAJOR_SEQUENCE_MS` (700), so the suite's *quiet* deciding move — the one that
   must settle inside the ceiling to tell queue-wait from a constant — cannot be a
   legal `vanishSeat` result. That fixture keeps a head on the vacated seat so the
-  land reads as `lossRetract` (680 ms). The board is unreachable (T=0 ⇒ heads go
+  land reads as `lossRetract` (680 ms; 820 ms since P111, which also raised
+  `MAJOR_SEQUENCE_MS` to 900 and the vanish to 1000 ms, so the split holds). The board is unreachable (T=0 ⇒ heads go
   with the seat). It is a presentation discriminant, not a rules position.
 
 During the wait the board shall read as **playing**: no dim, no shine, no banner.

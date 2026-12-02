@@ -34,7 +34,7 @@ describe('P70 presentation invariants', () => {
           speed,
         }),
         `speed=${String(speed)}`,
-      ).toBe(CONVERSION_SPECTATED_GAP_MS);
+      ).toBe(Math.round(CONVERSION_SPECTATED_GAP_MS / speed));
       expect(
         stepPlaybackGapMs({
           spectated: true,
@@ -43,7 +43,7 @@ describe('P70 presentation invariants', () => {
           speed,
         }),
         `reduced speed=${String(speed)}`,
-      ).toBe(CONVERSION_HOLD_MS);
+      ).toBe(Math.round(CONVERSION_HOLD_MS / speed));
     }
   });
 
