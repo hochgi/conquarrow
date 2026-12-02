@@ -48,6 +48,7 @@ export const libraryRow = (overrides: Partial<StartedGameRow> & { readonly gameN
   seatIndex: 0,
   owner: false,
   hidden: false,
+  archived: false,
   ...overrides,
 });
 
@@ -56,6 +57,7 @@ export const counts = (overrides: Partial<LibraryCounts>): LibraryCounts => ({
   waiting: 0,
   finished: 0,
   hidden: 0,
+  archived: 0,
   ...overrides,
 });
 
@@ -88,3 +90,9 @@ export const pageScript = (
 
 export const libraryChanged = (change: 'deleted' | 'renamed') =>
   ({ type: 'libraryChanged', groupHash: GROUP_HASH, gameNumber: GAME_ONE, change }) as const;
+
+/** P112: archived finished rows numbered from+1…to. */
+export const archivedRows = (from: number, to: number): readonly StartedGameRow[] =>
+  Array.from({ length: to - from }, (_, i) =>
+    libraryRow({ gameNumber: String(from + i + 1).padStart(6, '0'), archived: true }),
+  );

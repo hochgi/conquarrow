@@ -38,6 +38,7 @@ import type {
 } from '../src/create-online-api';
 import { PreconditionFailed } from '../src/create-online-api';
 import type { LoggedMove } from '../src/game-log';
+import type { ArchivePolicy } from '../src/library-archive';
 
 export const GAME_ONE = '000001';
 export const GAME_TWO = '000002';
@@ -289,6 +290,7 @@ export const makeHarness = (overrides?: {
   readonly google?: GoogleVerifier;
   readonly googleNames?: FakeGoogleNames;
   readonly log?: (line: string) => void;
+  readonly archive?: ArchivePolicy;
 }): {
   api: OnlinePort;
   ws: OnlineWsPort;
@@ -324,6 +326,7 @@ export const makeHarness = (overrides?: {
     heuristic,
     postToConnection,
     ...(overrides?.log === undefined ? {} : { log: overrides.log }),
+    ...(overrides?.archive === undefined ? {} : { archive: overrides.archive }),
   };
   return {
     api: createOnlineApi(deps),
