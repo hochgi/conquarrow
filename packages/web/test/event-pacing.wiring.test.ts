@@ -197,7 +197,8 @@ describe('overlay identity', () => {
     const overlays = presentSteps([closureStep()], { geometry, seq: 0 });
     const hold = overlays.find((o) => o.kind === 'territoryHold');
     const fill = overlays.find((o) => o.kind === 'captureFill');
-    expect([hold?.id, hold?.tier]).toEqual([`${fill?.id}-hold`, 1]);
+    expect(fill).toBeDefined();
+    expect([hold?.id, hold?.tier]).toEqual([`${String(fill?.id)}-hold`, 1]);
     const [sentry] = presentEvents(
       [{ kind: 'sentryLeft', player: A, arrow: tile(0, 0, 0), heads: 1 }],
       { geometry, seq: 0 },
