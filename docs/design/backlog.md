@@ -135,6 +135,9 @@ detailed form of an item; this file is the short list and the order.
 - **Event animations are too fast to read.** P92/P93 issue review
   2026-11-16: conversions, battles and encirclements play faster than a
   human can follow, now that every seat replays (P94). Pace them.
+  Design: [P111](packets/P111-event-animations.md) on branch
+  `p111-event-animations`, awaiting Gilad's review (four open questions).
+  Do not implement until he OKs it.
 - **Seat choice (Gilad, 2026-11-26) — P106.** The creator is not pinned to
   seat A; every online seat offers `Player (you)`, `Player`, `Agent (yours)`,
   `Agent` and `AI`; create needs `Player (you)` picked (once); `Agent (yours)`
