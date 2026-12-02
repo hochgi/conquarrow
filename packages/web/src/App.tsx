@@ -1359,7 +1359,7 @@ export const App = (): ReactElement => {
         await applyMovesSequentially(rules, start, plan.moves, {
           // Speed is an *opponent playback* preference, so it scales the gap
           // whether or not the camera is following. A converting spectated
-          // step takes the unscaled hand-off hold instead (P70).
+          // step takes the hand-off hold scaled by that speed (P111).
           gapMs: spectated
             ? ({ move, before, after }) =>
                 spectatedConversion({

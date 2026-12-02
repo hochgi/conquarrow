@@ -44,7 +44,7 @@ never `--no-verify`). No PR, no merge, no deploy. PR text goes to
 ## Current step
 
 - [x] Packet updated with Gilad's answers; status approved / in progress.
-- [x] Spec `docs/spec/event-pacing/` written (16 core, 16 edge, 12 invariants).
+- [x] Spec `docs/spec/event-pacing/` written (17 core, 16 edge, 12 invariants).
 - [x] Red tests `packages/web/test/event-pacing.*.test.ts` (commit `ae1edc9`,
       failed on missing modules).
 - [x] Code + amended suites/specs (convert-spent, seat-vanish-fx, won-is-over,

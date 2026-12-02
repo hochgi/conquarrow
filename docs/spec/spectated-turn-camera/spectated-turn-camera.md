@@ -282,7 +282,8 @@ the move gap stay, because they are reading time, not motion. Disabling the
 feature outright would deny the orientation benefit to exactly the people who
 most need it.
 
-`fx/timing.ts` budgets are **not** scaled.
+Playback-speed scaling of effect budgets and spectated gaps is
+[event-pacing](../event-pacing/event-pacing.md).
 
 **D7 — the gap follows the seat, the camera follows the toggle.** The slider is
 labelled *opponent playback speed*, not *camera speed*, so `gapMs` scales for
@@ -394,7 +395,9 @@ flowchart LR
 25. The system shall clamp the playback speed to `[0.5, 3]`.
 26. While `prefers-reduced-motion` is set, the system shall use zero-length tweens
     and shall still take the camera to each move.
-27. The system shall not scale `fx/timing.ts` budgets by the playback speed.
+27. `spectate.ts` shall not reference `fx/timing.ts`. Playback-speed scaling of
+    effect budgets and spectated gaps is
+    [event-pacing](../event-pacing/event-pacing.md).
 28. The system shall persist auto-focus and playback speed under exactly one
     `conquarrow:prefs` key.
 29. If stored preferences are absent or malformed, then the system shall use the
@@ -433,17 +436,13 @@ none belongs in SPEC.md §11.
 4. In hot seat, does restoring to the *previous* human's stack (D10) confuse the
    human whose turn it now is? A per-seat target would contradict "one saved
    camera per client", so this is a choice to make with a controller in hand.
-5. Do capture effects trail the camera at 3×, and if so should `fx/timing.ts`
-   scale after all?
-6. Is the yield-on-gesture handover missed enough to pay for its touch ambiguity?
+5. Is the yield-on-gesture handover missed enough to pay for its touch ambiguity?
 
 ## What this file deliberately does not decide
 
 - Online spectated turns — **P49**.
 - Auto-select at turn start — affects hot-seat and solo play, so not smuggled in.
 - A yield-on-gesture camera handover — deferred until play-testing.
-- Scaling FX budgets with playback speed — a follow-up if capture effects trail
-  the camera at 3×.
 - Any game rule. Nothing in this packet reads or writes one.
 
 ## Scenario count
@@ -451,4 +450,4 @@ none belongs in SPEC.md §11.
 21 core + 26 edge = **47** scenario blocks (four are `Scenario Outline`s, so more
 cases than that). **31** EARS invariants.
 No SPEC.md §11 change: this packet touches no game rule. Ten adapter decisions
-(D1–D10) recorded above, and six play-test questions.
+(D1–D10) recorded above, and five play-test questions.

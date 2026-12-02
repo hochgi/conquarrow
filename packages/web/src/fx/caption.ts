@@ -61,10 +61,10 @@ const sentence = (event: Major, events: readonly GameEvent[], names: SeatNames):
       return `${name} ${name === YOU ? 'are' : 'is'} out`;
     }
     case 'unitsConverted': {
-      // Every head converted in the batch; the first conversion names the seats.
+      // Heads of the named pair only; the first conversion names the seats.
       let heads = 0;
       for (const e of events) {
-        if (e.kind === 'unitsConverted') heads += e.heads;
+        if (e.kind === 'unitsConverted' && e.from === event.from && e.to === event.to) heads += e.heads;
       }
       return `${String(heads)} of ${possessive(names(event.from))} heads went to ${names(event.to)}`;
     }

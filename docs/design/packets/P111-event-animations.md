@@ -183,10 +183,10 @@ offsets, durations, staggers, and every spectated gap (including conversion).
 
 While a spectated burst is playing (local playback or online replay), a
 **Skip** control sits on the board — same spirit as bot-pause: an in-the-moment
-action, not behind the gear. Skip applies the remaining moves of the current
-burst immediately, prunes the FX queue, hops the camera to the end (hard cut),
-and calls `noteDisplayed` as today. A short "Skipped N moves" note is enough.
-Skip does not apply to own-turn FX.
+action, not behind the gear. While Skip is active, playback applies every
+remaining move of the burst at once: no sleep, no camera hook, and no new
+effects. The log and the final state match an unskipped burst. Skip does not
+apply to own-turn FX.
 
 ### D5 — Own vs opponent / bot / agent, and catching up after being away
 
@@ -203,16 +203,10 @@ Skip does not apply to own-turn FX.
   everything until your seat, or the end). Under 8 s, play at the chosen
   speed; Skip is still there. Reduced motion does not auto-skip. See Q2.
 
-Soft turn budget at 1×: 8 s per spectated seat-turn. If a long routine trip
-would blow it, compress only tier-3 gaps; never shrink a tier-1 beat below
-`(proposed 1× duration) / speed`. The queue cap (24) remains the backstop.
-
 ### D6 — Driven only by the shared resolver
 
 No second event inference in the view. Captions, holds, and gaps read
-`GameEvent`s (and `seatVanished` already in that list). The P86 leftover
-(2026-11-07 move 333, a clean cut read as a repelled attack) is in scope as a
-pin in the existing `event-legibility.*` suites, not as a new resolver.
+`GameEvent`s (and `seatVanished` already in that list).
 
 ## Out of scope
 
@@ -222,6 +216,10 @@ celebration retune (P29/P38). Border jitter on zoom (P95). Changing
 goes through `groupTiming` / `stepPlaybackGapMs`; that is the one to generalise.
 Agent-facing text (MCP and BYOK stay identical; this is a web presentation
 packet).
+
+Not part of this delivery: Skip pruning the FX queue, a hard cut of the camera
+to the end, or a "Skipped N moves" note; an 8 s budget per spectated seat-turn
+and compressing only tier-3 gaps; a move-333 pin in `event-legibility.*`.
 
 ## Tests
 
@@ -237,14 +235,14 @@ Extract the scheduling into a pure module (working name
   durations, order, settle, and the recommended spectated gap.
 - Scaling: every planned ms is `round(ms / clampSpeed(speed))` except where
   reduced motion zeroes a decorative tween (camera only).
-- Catch-up: estimated burst length vs the 8 s threshold; Skip applies the
-  suffix and reports how many moves were skipped.
+- Catch-up: estimated queue-sum vs the 8 s threshold; effective speed at least
+  2× while catching up. Skip applies the remaining moves at once; the log and
+  the final state match the unskipped burst.
 - Territory hold: which cells, previous owner, and the delay at which the
   hold releases, in lockstep with `captureFill`.
 - Caption strings for the major kinds, using injected labels.
 - Existing `event-legibility.*`, seat-vanish, convert-spent, and spectate
-  timing suites stay green; extend event-legibility for the move-333 cut case
-  once that log is replayed through the P107 resolver.
+  timing suites stay green.
 
 Stryker on the new modules (and on any changed lines of `present.ts`,
 `conversionPlayback.ts`, `stepPlaybackGapMs`). Report the score with and

@@ -92,6 +92,7 @@ flowchart TD
 
 ## Scaling
 
+This spec owns scaling of effect budgets and spectated gaps by playback speed.
 A spectated step's overlays have every offset, duration and cell delay scaled by
 the effective speed. The human's own steps (not spectated) play at 1×.
 
@@ -142,7 +143,8 @@ once: no sleep, no camera hook, and no new effects. Each move still goes
 through the same commit, so the log and the final state are identical to an
 unskipped burst. When the burst ends, a `burst` skip clears; a `toMyTurn` skip
 stays on while the seat to move is still spectated and the match has no
-winner.
+winner. Pruning the FX queue, a hard cut of the camera to the end, and a
+"Skipped N moves" note are not part of this delivery.
 
 ## Catch-up
 
@@ -150,7 +152,8 @@ When an online drain starts, the queued moves are replayed (pure `apply`) and
 their spectated gaps summed at speed, stopping as soon as the sum passes the
 threshold. Past it, the drain plays at the effective speed (≥ 2×) and the Skip
 offer reads `Skip to my turn`. It ends with the drain. Local playback never
-catches up. Reduced motion never skips by itself.
+catches up. Reduced motion never skips by itself. An 8 s budget per spectated
+seat-turn, and compressing only tier-3 gaps, are not part of this delivery.
 
 ## Invariants
 
@@ -169,6 +172,6 @@ catches up. Reduced motion never skips by itself.
 
 ## Counts
 
-- Scenarios: 16 core, 16 edge.
+- Scenarios: 17 core, 16 edge.
 - Invariants: 12.
 - No SPEC.md change. No §11 gap.

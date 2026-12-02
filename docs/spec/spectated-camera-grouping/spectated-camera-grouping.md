@@ -280,8 +280,9 @@ duration nobody asked to change.
 **D14 — one merged tween per group boundary.** P48's ease-out and ease-in are
 summed into a single duration so the pan reads as one gesture rather than two.
 The reading rhythm is untouched: `gapMs`, `holdMs` and `seatHoldMs` keep their
-P48 values and their P48 meanings, and `fx/timing.ts` budgets are still not
-scaled. P48's D6 (reduced motion zeroes tweens only), D7 (the gap follows the
+P48 values and their P48 meanings. Playback-speed scaling of effect budgets
+and spectated gaps is [event-pacing](../event-pacing/event-pacing.md). P48's D6
+(reduced motion zeroes tweens only), D7 (the gap follows the
 seat, the camera follows the toggle) and D8 (a hard cut is `0` ms) survive
 verbatim.
 

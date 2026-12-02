@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { InviteSeat, PlayerId } from '@conquarrow/contracts';
+import type { GameEvent, InviteSeat, PlayerId } from '@conquarrow/contracts';
 import { resolveEvents } from '@conquarrow/rules-core';
 import { spectatedConversion } from '../src/conversionPlayback';
 import { captionOverlays, captionText, seatNames } from '../src/fx/caption';
@@ -26,6 +26,7 @@ import { createViewport } from '../src/viewport';
 import {
   A,
   B,
+  C,
   closureStep,
   convertStep,
   cutStep,
@@ -69,6 +70,46 @@ describe('caption sentences', () => {
     };
     expect(resolveEvents(two).filter((e) => e.kind === 'unitsConverted')).toHaveLength(2);
     expect(textOf(two)).toBe("5 of B's heads went to A");
+  });
+
+  it('A mixed conversion batch counts only the named pair', () => {
+    const one = convertStep();
+    const fromB = tile(0, 1, 0);
+    const fromC = tile(0, 1, 3);
+    const cHome = tile(8, 0, 0);
+    const mixed = {
+      ...one,
+      before: state({
+        groups: [[tile(4, 0, 0), A, 1], [fromB, B, 3], [fromC, C, 2]],
+        territory: [[fromB, A], [fromC, A], [tile(7, 0, 0), B], [cHome, C]],
+      }),
+      after: state({
+        groups: [[tile(4, 0, 1), A, 1], [fromB, A, 3], [fromC, A, 2]],
+        territory: [[fromB, A], [fromC, A], [tile(7, 0, 0), B], [cHome, C]],
+      }),
+    };
+    const converted = resolveEvents(mixed).filter((e) => e.kind === 'unitsConverted');
+    expect(converted.map((e) => [e.from, e.to, e.heads])).toEqual([
+      [B, A, 3],
+      [C, A, 2],
+    ]);
+    expect(textOf(mixed)).toBe("3 of B's heads went to A");
+  });
+
+  it('locks the to guard: same from, different to is not summed', () => {
+    const batch: readonly GameEvent[] = [
+      { kind: 'unitsConverted', arrow: tile(0, 1, 0), from: B, to: A, heads: 3 },
+      { kind: 'unitsConverted', arrow: tile(0, 1, 3), from: B, to: C, heads: 2 },
+    ];
+    expect(captionText(batch, seatNames([A, B, C], letters))).toBe("3 of B's heads went to A");
+  });
+
+  it('locks the kind guard: a turnPassed sharing the named from and to adds no heads', () => {
+    const batch: readonly GameEvent[] = [
+      { kind: 'unitsConverted', arrow: tile(0, 1, 0), from: B, to: A, heads: 3 },
+      { kind: 'turnPassed', from: B, to: A },
+    ];
+    expect(captionText(batch, seatNames([A, B, C], letters))).toBe("3 of B's heads went to A");
   });
 
   it('a seat other than you is out', () => {

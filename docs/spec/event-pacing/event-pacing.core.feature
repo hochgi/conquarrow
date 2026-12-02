@@ -80,14 +80,20 @@ Feature: Major events read at 1×, and a burst can be sped up or skipped
       Then the caption reads "A cut B's trail"
 
     Scenario: A closure is captioned with its size
-      Given a step whose events include A closing a loop that claims 7 tiles
+      Given a step whose events include A closing a loop that claims 5 tiles
       When the batch is captioned
-      Then the caption reads "A closed a loop: 7 tiles"
+      Then the caption reads "A closed a loop: 5 tiles"
 
     Scenario: A caption uses the seat labels
       Given the label of A is "you" and the label of B is "Ada"
       When A cuts B's trail
       Then the caption reads "You cut Ada's trail"
+
+    Scenario: A mixed conversion batch counts only the named pair
+      Given a batch whose first unitsConverted is 3 heads from B to A
+      And a later unitsConverted in that batch is 2 heads from C to A
+      When the batch is captioned
+      Then the caption reads "3 of B's heads went to A"
 
   Rule: A burst can be skipped
 
