@@ -543,7 +543,7 @@ export const App = (): ReactElement => {
   const catchUpRef = useRef<CatchUp>(NO_CATCH_UP);
   const [catchUp, setCatchUp] = useState<CatchUp>(NO_CATCH_UP);
   /** P111: the in-replay Skip; read by playback, pressed from the stage. */
-  const [skipControl] = useState(createSkipControl);
+  const skipControl = useRef(createSkipControl()).current;
   /** P111: what `presentPlayback` reads; assigned each render once spectatedIn exists. */
   const playbackFx = useRef<PlaybackFxRefs | undefined>(undefined);
   /** P103: a local AI seat's planned moves are being applied (not planned). */
@@ -1042,7 +1042,7 @@ export const App = (): ReactElement => {
       h.adapter().noteDisplayed(batch.to);
       reportDivergence(h, batch.to, stateRef.current);
     },
-    [commitApplied, playGroup, spectatedIn, tween, skipControl],
+    [commitApplied, playGroup, spectatedIn, tween],
   );
 
   // P49. Drain the queue in arrival order, skipping nothing. Local input is
@@ -1085,7 +1085,7 @@ export const App = (): ReactElement => {
         refresh();
       }
     })();
-  }, [gen, playBatch, refresh, skipControl]);
+  }, [gen, playBatch, refresh]);
 
   // P104 D4: a poll or a resume healed a held Send — say what happened, once.
   // Stryker disable all -- no DOM harness for App; takeHealOutcome is read-once and tested in send-self-heal.scenarios, the wiring by a source scan.
@@ -1420,7 +1420,7 @@ export const App = (): ReactElement => {
     return () => {
       botEpoch.current += 1;
     };
-  }, [botChair, commitApplied, playGroup, skipControl]);
+  }, [botChair, commitApplied, playGroup]);
 
   const arrows = useMemo(
     () => (state === undefined ? [] : cullArrows(geometry, viewport)),

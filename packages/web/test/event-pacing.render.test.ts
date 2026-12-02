@@ -14,11 +14,11 @@ import { BOARD_BG, EMPTY_FILL, styleFor } from '../src/colors';
 import { EventCaption } from '../src/EventCaption';
 import { BoardFx } from '../src/fx/BoardFx';
 import { captionOverlays } from '../src/fx/caption';
-import { presentSteps } from '../src/fx/present';
+import { presentSteps, type FxOverlay } from '../src/fx/present';
 import { emptyQueue, enqueue } from '../src/fx/queue';
 import { SkipButton } from '../src/SkipButton';
 import { createViewport } from '../src/viewport';
-import { A, B, closureStep, cutStep, geometry, letters } from './event-pacing.support';
+import { A, B, closureStep, cutStep, geometry, labels, letters } from './event-pacing.support';
 
 const css = readFileSync(join(__dirname, '../src/styles.css'), 'utf8');
 
@@ -27,10 +27,11 @@ describe('caption', () => {
     expect(renderToStaticMarkup(createElement(EventCaption, { items: emptyQueue() }))).toBe('');
     const first = captionOverlays([cutStep(A, B)], letters, { seq: 1, speed: 1 });
     const second = captionOverlays([cutStep(B, A)], letters, { seq: 9, speed: 2 });
-    const items = enqueue(enqueue(emptyQueue(), first, 0), second, 10);
+    const third = captionOverlays([cutStep(A, B)], labels({ A: 'Ada' }), { seq: 17, speed: 2 });
+    const items = enqueue(enqueue(enqueue(emptyQueue(), first, 0), second, 10), third, 20);
     const html = renderToStaticMarkup(createElement(EventCaption, { items }));
-    expect(html).toContain("B cut A&#x27;s trail");
-    expect(html).not.toContain("A cut B");
+    expect(html).toContain('Ada cut B&#x27;s trail');
+    expect(html).not.toContain('B cut A');
     expect(html).toContain('role="status"');
     expect(html).toContain('class="fx-caption"');
     expect(html).toContain('animation-duration:800ms');
@@ -88,6 +89,27 @@ describe('territory hold', () => {
     expect(html).toContain(`fill="${styleFor(B).fill}"`);
     expect(html).toContain(`fill="${styleFor(A).trailFill}"`);
     expect(html).toContain('animation-duration:280ms');
+  });
+
+  it('each cell starts at the hold’s offset plus its own delay', () => {
+    const [hold] = presentSteps([closureStep()], { geometry, seq: 0 }).filter(
+      (o): o is Extract<FxOverlay, { kind: 'territoryHold' }> => o.kind === 'territoryHold',
+    );
+    if (hold === undefined) throw new Error('no hold');
+    // The closure's own cells share one delay; stagger them so the sum is told from a difference.
+    const shifted = { ...hold, offsetMs: 30, cells: hold.cells.map((c, i) => ({ ...c, delayMs: i * 26 })) };
+    const html = renderToStaticMarkup(
+      createElement(BoardFx, {
+        geometry,
+        layout: makeLayout(),
+        viewport: createViewport(800, 600, { x: 0, y: 0 }, 48),
+        items: enqueue(emptyQueue(), [shifted], 0),
+      }),
+    );
+    expect(shifted.cells.length).toBeGreaterThan(1);
+    const delays = shifted.cells.map((c) => `animation-delay:${String(30 + c.delayMs)}ms`);
+    for (const d of delays) expect(html).toContain(d);
+    expect(html.match(/animation-delay:/g)).toHaveLength(shifted.cells.length);
   });
 
   it('ends on hidden, and reduced motion drops it', () => {

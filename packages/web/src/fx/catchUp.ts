@@ -45,22 +45,18 @@ export interface CatchUpArgs {
  * state, or a move the rules refuse, never catches up — the replay then runs
  * exactly as before.
  */
-/** One estimated apply; a move the rules refuse ends the estimate. */
-const tryApply = (rules: RulesPort, at: GameState, move: Move): GameState | undefined => {
-  try {
-    return rules.apply(at, move);
-  } catch {
-    return undefined;
-  }
-};
-
 export const catchUpFor = (args: CatchUpArgs): CatchUp => {
   if (args.start === undefined) return NO_CATCH_UP;
   let at = args.start;
   let total = 0;
   for (const move of args.moves) {
-    const after = tryApply(args.rules, at, move);
-    if (after === undefined) return NO_CATCH_UP;
+    let after: GameState;
+    try {
+      after = args.rules.apply(at, move);
+    } catch {
+      // An estimate only: a move the rules refuse leaves the replay at the chosen speed.
+      return NO_CATCH_UP;
+    }
     total += spectatedStepGapMs({
       step: { before: at, after, move },
       geometry: args.geometry,
