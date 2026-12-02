@@ -10,10 +10,10 @@ import type { SkipMode, SkipOffer } from './fx/skip';
 
 export const SkipButton = ({
   offer,
-  onSkip,
+  onSkipReplay,
 }: {
   readonly offer: SkipOffer | undefined;
-  readonly onSkip: (mode: SkipMode) => void;
+  readonly onSkipReplay: (mode: SkipMode) => void;
 }): ReactElement | null => {
   if (offer === undefined) return null;
   return (
@@ -21,7 +21,7 @@ export const SkipButton = ({
       type="button"
       className="skip-replay"
       onClick={() => {
-        onSkip(offer.mode);
+        onSkipReplay(offer.mode);
       }}
     >
       {offer.label}

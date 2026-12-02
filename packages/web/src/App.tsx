@@ -2524,7 +2524,7 @@ export const App = (): ReactElement => {
         <EventCaption items={fx} />
         <SkipButton
           offer={skipOffer({ replaying: replayPlaying, localPlayback, catchUp })}
-          onSkip={skipControl.request}
+          onSkipReplay={skipControl.request}
         />
         {tutorial === undefined ? null : (
           <>

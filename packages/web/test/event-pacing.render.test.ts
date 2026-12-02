@@ -44,12 +44,12 @@ describe('caption', () => {
 
 describe('skip', () => {
   it('renders nothing without an offer', () => {
-    expect(renderToStaticMarkup(createElement(SkipButton, { offer: undefined, onSkip: () => undefined }))).toBe('');
+    expect(renderToStaticMarkup(createElement(SkipButton, { offer: undefined, onSkipReplay: () => undefined }))).toBe('');
   });
 
   it('renders the offer label and reports its mode on click', () => {
     const asked: string[] = [];
-    const props = { offer: { label: 'Skip to my turn', mode: 'toMyTurn' as const }, onSkip: (m: string) => asked.push(m) };
+    const props = { offer: { label: 'Skip to my turn', mode: 'toMyTurn' as const }, onSkipReplay: (m: string) => asked.push(m) };
     const html = renderToStaticMarkup(createElement(SkipButton, props));
     expect(html).toContain('Skip to my turn');
     expect(html).toContain('class="skip-replay"');
