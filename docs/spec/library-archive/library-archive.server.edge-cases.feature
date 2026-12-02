@@ -55,9 +55,9 @@ Feature: The archive rule's boundaries
       Then the undated game is archived
 
     Scenario: An unparseable activity time counts as undated
-      Given Alice has 10 recent finished games and one whose lastActivityAt is "not a date"
-      When Alice gets /my-games
-      Then it is archived
+      Given a finished row outside the newest keepRecent whose lastActivityAt is "not a date"
+      When the rows are marked
+      Then it is archived (the server only writes ISO times, so this guards a hand-edited meta)
 
     Scenario: An activity time in the future is not old
       Given Alice has 10 recent finished games and one last active 5 days from now

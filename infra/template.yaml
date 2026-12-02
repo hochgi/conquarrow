@@ -41,6 +41,15 @@ Parameters:
     Default: ''
     Description: Comma-separated Google OAuth client ids (ID token aud). Empty rejects all bearers.
 
+  LibraryKeepRecent:
+    Type: String
+    Default: ''
+    Description: P112. How many of a player's newest finished games My games always shows. Blank keeps the code's default (10). A non-negative integer.
+  LibraryArchiveDays:
+    Type: String
+    Default: ''
+    Description: P112. Finished games with activity within this many days are always shown. Blank keeps the code's default (30). A non-negative integer.
+
 Conditions:
   HasHttpCert: !Not [!Equals [!Ref HttpCertificateArn, '']]
   HasWsCert: !Not [!Equals [!Ref WsCertificateArn, '']]
@@ -193,6 +202,8 @@ Resources:
           MATCH_BUCKET: !Ref MatchBucket
           MATCH_PREFIX: conquarrow/
           GOOGLE_CLIENT_IDS: !Ref GoogleClientIds
+          LIBRARY_KEEP_RECENT: !Ref LibraryKeepRecent
+          LIBRARY_ARCHIVE_DAYS: !Ref LibraryArchiveDays
       Policies:
         - Statement:
             - Effect: Allow

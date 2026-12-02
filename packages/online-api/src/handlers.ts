@@ -33,6 +33,7 @@ import {
   notFound,
   unprocessable,
 } from './json-result';
+import { DEFAULT_ARCHIVE_POLICY } from './library-archive';
 import {
   withSeatNames,
   libraryFirstPage,
@@ -461,7 +462,12 @@ export const handleMyGames = async (
   await upsertCallerProfile(deps.s3, user);
   const query = parseLibraryQuery(request.query);
   if (query === 'invalid') return unprocessable();
-  const library = await listLibrary(deps.s3, user.userHash);
+  const library = await listLibrary(
+    deps.s3,
+    user.userHash,
+    deps.archive ?? DEFAULT_ARCHIVE_POLICY,
+    deps.clock(),
+  );
   if (query !== undefined) return jsonResult(200, libraryPage(library, query));
   const lobbies = await openLobbyTokens(deps.s3, user.userHash);
   return jsonResult(200, { lobbies, ...libraryFirstPage(library) });

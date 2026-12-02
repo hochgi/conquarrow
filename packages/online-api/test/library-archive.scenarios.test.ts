@@ -33,8 +33,9 @@ describe('SCENARIOS.md 1 — the lobby read splits Finished from Archived', () =
     // The 11th is outside the newest 10 but within 30 days; the 12th is neither.
     const res = await getMyGames(api, ALICE.bearer);
 
-    expect(rowKeys(res)).toEqual(ids.slice(0, 11));
     expect(countsOf(res)).toMatchObject({ finished: 11, archived: 1 });
+    const finished = await getMyGamesWith(api, ALICE.bearer, { section: 'finished', limit: '50' });
+    expect(rowKeys(finished)).toEqual(ids.slice(0, 11));
   });
 
   it('alt it is hidden: it is in Hidden only', async () => {

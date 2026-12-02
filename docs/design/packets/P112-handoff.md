@@ -25,7 +25,7 @@ No PR, no merge, no deploy. PR text -> `/workspace/conquarrow-notes/pr-p112.md` 
 
 ## Status
 - [x] packet, spec (md, 4 features, SCENARIOS), index row, backlog
-- [ ] red tests (server core/edge/scenarios/pins; web core/edge/scenarios)
-- [ ] green: contracts, online-api, web, infra
+- [x] red tests (server core/edge/scenarios; web core/edge/scenarios) — written red first, run red locally (not pushed red: pre-push verify)
+- [x] green: contracts, online-api (library-archive.ts, listing, entry-env, http), web (parse, pages, shell-ui, Lobby, App), infra; `pnpm verify` green
 - [ ] gates: verify, test:mutation:changed, test:mutation:online-api
 - [ ] self-review, PR text

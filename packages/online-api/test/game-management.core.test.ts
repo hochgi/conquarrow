@@ -399,7 +399,7 @@ describe('The library lists games by section and activity (D7, D8)', () => {
       'waiting',
       'finished',
     ]);
-    expect(countsOf(res)).toEqual({ 'your-turn': 1, waiting: 2, finished: 1, hidden: 0 });
+    expect(countsOf(res)).toEqual({ 'your-turn': 1, waiting: 2, finished: 1, hidden: 0, archived: 0 });
   });
 
   it('Finished rows are paged', async () => {

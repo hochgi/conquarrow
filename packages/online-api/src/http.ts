@@ -39,6 +39,7 @@ export const handler: (event: unknown) => Promise<OnlineHttpResult> = createHttp
   }),
   s3: createS3Store(config.matchBucket),
   clock,
+  archive: config.archive,
   randomBytes: (size) => randomBytes(size),
   heuristic: pagesHeuristic,
   log: (line) => {

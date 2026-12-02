@@ -75,7 +75,9 @@ Consequences, each pinned by a test:
 
 ### D3 — the listing
 
-`LibraryList` gains `archived`; `LibraryCounts` gains `archived`.
+`LibraryList` gains `archived`; `LibraryCounts` gains `archived`;
+`StartedGameRow` gains `archived: boolean` (true exactly for the rows D2 archives;
+a hidden row is never `archived`). The web reads a missing or non-`true` value as false.
 
 - `GET /my-games` answers `{lobbies, games, counts}` as in P96 D8, with
   Archived rows **not** in `games` and **not** in `counts.finished`;

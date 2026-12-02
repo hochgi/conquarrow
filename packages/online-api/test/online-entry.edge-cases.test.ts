@@ -271,7 +271,11 @@ describe('online-entry — edge cases', () => {
 
   describe('Rule: sparse env degrades to no client IDs, an empty bucket and no notifier', () => {
     it('An empty env', () => {
-      expect(readEntryEnv({})).toStrictEqual({ googleClientIds: [], matchBucket: '' });
+      expect(readEntryEnv({})).toStrictEqual({
+        archive: { keepRecent: 10, archiveDays: 30 },
+        googleClientIds: [],
+        matchBucket: '',
+      });
     });
 
     it('Client IDs are trimmed and blanks dropped', () => {
@@ -280,6 +284,7 @@ describe('online-entry — edge cases', () => {
 
     it('An empty WS endpoint means no notifier', () => {
       expect(readEntryEnv({ WS_MANAGEMENT_ENDPOINT: '' })).toStrictEqual({
+        archive: { keepRecent: 10, archiveDays: 30 },
         googleClientIds: [],
         matchBucket: '',
       });

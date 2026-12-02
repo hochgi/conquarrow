@@ -78,6 +78,16 @@ describe('A finished game that is neither recent nor within the days is archived
     expect(rowKeys(res).slice(0, 2).toSorted()).toEqual([mine, theirs].toSorted());
     expect(countsOf(res)).toMatchObject({ 'your-turn': 1, waiting: 1, finished: 10, archived: 0 });
   });
+
+  it('A game still being played is not archived even by the strictest policy', async () => {
+    const { api, s3 } = harness({ keepRecent: 0, archiveDays: 0 });
+    const mine = plant(s3, { gameNumber: '000101', winner: false, lastActivityAt: daysAgo(90) });
+
+    const res = await getMyGames(api, ALICE.bearer);
+
+    expect(rowKeys(res)).toEqual([mine]);
+    expect(countsOf(res)).toMatchObject({ 'your-turn': 1, finished: 0, archived: 0 });
+  });
 });
 
 describe('The Archived list is paged and opens games (D3)', () => {
@@ -120,12 +130,27 @@ describe('The Archived list is paged and opens games (D3)', () => {
 describe('Hide and archive are independent (D2)', () => {
   it('A hidden game is in Hidden only', async () => {
     const { api, s3 } = harness();
-    const ids = plantFinishedAges(s3, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const ids = plantFinishedAges(s3, [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
     hide(s3, A(), ids[4] ?? '');
 
     const res = await getMyGames(api, ALICE.bearer);
 
+    // The hidden game takes none of the 10 places, so the 11th is still recent.
     expect(countsOf(res)).toMatchObject({ finished: 10, archived: 0, hidden: 1 });
+  });
+
+  it('A hidden game that would be archived is still only hidden', async () => {
+    const { api, s3 } = harness();
+    const ids = plantFinishedAges(s3, [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]);
+    hide(s3, A(), ids[11] ?? '');
+
+    const res = await getMyGames(api, ALICE.bearer);
+    const archived = await getMyGamesWith(api, ALICE.bearer, { section: 'archived' });
+
+    expect(countsOf(res)).toMatchObject({ finished: 10, archived: 1, hidden: 1 });
+    expect(rowKeys(archived)).toEqual([ids[10]]);
+    const hidden = await getMyGamesWith(api, ALICE.bearer, { section: 'hidden' });
+    expect(rowsOf(hidden).map((row) => row['archived'])).toEqual([false]);
   });
 
   it('Unhiding returns an old game to Archived', async () => {

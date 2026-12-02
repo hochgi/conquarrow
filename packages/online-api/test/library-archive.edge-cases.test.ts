@@ -5,11 +5,11 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ARCHIVE_POLICY } from '../src/library-archive';
+import { DEFAULT_ARCHIVE_POLICY, markArchived } from '../src/library-archive';
 import { readEntryEnv } from '../src/entry-env';
 import { ALICE, ALICE_CONN, expectStatus, getMyGames, makeHarness, wsConnect } from './support';
 import { countsOf, getMyGamesWith, iso, rowKeys } from './game-management.support';
-import { DAY, NOW, daysAgo, plant, plantFinishedAges } from './library-archive.support';
+import { DAY, NOW, daysAgo, finishedRow, plant, plantFinishedAges } from './library-archive.support';
 
 const clock = (): number => NOW;
 const harness = (archive?: { keepRecent: number; archiveDays: number }) =>
@@ -95,14 +95,13 @@ describe('Dates (D2)', () => {
     expect(rowKeys(archived)).toEqual([undated]);
   });
 
-  it('An unparseable activity time counts as undated', async () => {
-    const { api, s3 } = harness();
-    plantFinishedAges(s3, TEN_NEW);
-    const odd = plant(s3, { gameNumber: '000011', lastActivityAt: 'not a date' });
+  it('An unparseable activity time counts as undated', () => {
+    const row = { ...finishedRow('000001'), lastActivityAt: 'not a date' };
+    const recent = finishedRow('000002', daysAgo(1));
 
-    const archived = await getMyGamesWith(api, ALICE.bearer, { section: 'archived' });
+    const marked = markArchived([recent, row], { keepRecent: 1, archiveDays: 30 }, NOW);
 
-    expect(rowKeys(archived)).toEqual([odd]);
+    expect(marked.map((each) => each.archived)).toEqual([false, true]);
   });
 
   it('An activity time in the future is not old', async () => {

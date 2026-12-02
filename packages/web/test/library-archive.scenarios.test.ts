@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ALICE, GAME_ONE, GROUP_HASH, apiCalls, makePagesHarness } from './online-web.support';
-import { HIDE_PATH, archivedRows, counts, libraryScript, okScript, pageScript } from './online-game-management.support';
+import { HIDE_PATH, archivedRows, counts, libraryRow, libraryScript, okScript, pageScript } from './online-game-management.support';
 
 const sections = (h: ReturnType<typeof makePagesHarness>): readonly (string | null)[] =>
   apiCalls(h, 'GET', '/my-games').map((call) => new URL(call.url).searchParams.get('section'));
@@ -21,6 +21,7 @@ describe('SCENARIOS.md 3 — the lobby loads and hides from Archived', () => {
         pageScript('archived', 0, 3, archivedRows(0, 3)),
         okScript(HIDE_PATH, { hidden: true }),
         libraryScript([], counts({ archived: 2, hidden: 1 })),
+        pageScript('hidden', 0, 1, [libraryRow({ gameNumber: '000001', hidden: true })]),
         pageScript('archived', 0, 2, archivedRows(1, 3)),
       ],
     });
@@ -30,7 +31,7 @@ describe('SCENARIOS.md 3 — the lobby loads and hides from Archived', () => {
 
     await h.adapter.hideGame(GROUP_HASH, GAME_ONE, true);
 
-    expect(sections(h)).toEqual([null, 'archived', null, 'archived']);
+    expect(sections(h)).toEqual([null, 'archived', null, 'hidden', 'archived']);
     expect(h.adapter.archivedGames().map((row) => row.gameNumber)).toEqual(['000002', '000003']);
   });
 
@@ -41,6 +42,7 @@ describe('SCENARIOS.md 3 — the lobby loads and hides from Archived', () => {
         libraryScript([], counts({ archived: 3 })),
         okScript(HIDE_PATH, { hidden: true }),
         libraryScript([], counts({ archived: 2, hidden: 1 })),
+        pageScript('hidden', 0, 1, [libraryRow({ gameNumber: '000001', hidden: true })]),
       ],
     });
     await h.adapter.boot();

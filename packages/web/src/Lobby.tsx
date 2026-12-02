@@ -66,6 +66,8 @@ export interface LobbyOnline {
   /** P96 D11: the sectioned library, and the hidden rows loaded so far. */
   readonly library: MyGamesBody | undefined;
   readonly hiddenGames: readonly StartedGameRow[];
+  /** P112 D5: the archived rows loaded so far. */
+  readonly archivedGames: readonly StartedGameRow[];
   readonly onOpenGame: (groupHash: string, gameNumber: string) => void;
   readonly onLoadMore: (list: LibraryList) => void;
   readonly onRename: (groupHash: string, gameNumber: string, name: string) => Promise<boolean>;
@@ -759,7 +761,7 @@ const LibraryNoticeBody = ({
   }
   if (notice === 'empty') return <p className="lobby-byok-note">{NO_GAMES_COPY}</p>;
   if (notice !== 'list' || online.library === undefined) return null;
-  const sections = librarySections(online.library, online.hiddenGames);
+  const sections = librarySections(online.library, online.hiddenGames, online.archivedGames);
   return (
     <div className="lobby-library">
       {sections.map((section) => (

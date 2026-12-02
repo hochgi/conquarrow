@@ -223,6 +223,7 @@ const SECTION_TITLES: Readonly<Record<LibraryList, string>> = {
   'your-turn': 'Your turn',
   waiting: 'Waiting',
   finished: 'Finished',
+  archived: 'Archived',
   hidden: 'Hidden',
 };
 
@@ -235,23 +236,32 @@ const sectionView = (
   title: SECTION_TITLES[list],
   count,
   rows,
-  collapsedByDefault: list === 'finished' || list === 'hidden',
+  collapsedByDefault: list === 'finished' || list === 'archived' || list === 'hidden',
   more: count > rows.length,
 });
 
-/** P96 D11: the library's sections, Hidden only when its count is nonzero. */
+/**
+ * P96 D11, P112 D5: the library's sections; Archived (after Finished) and
+ * Hidden (last) only when their counts are nonzero. Archived and hidden rows
+ * are loaded on tap, so they come in as their own lists.
+ */
 export const librarySections = (
   library: MyGamesBody,
   hidden: readonly StartedGameRow[],
+  archived: readonly StartedGameRow[],
 ): readonly LibrarySectionView[] => {
-  const sections = (['your-turn', 'waiting', 'finished'] as const).map((list) =>
+  const listed = (['your-turn', 'waiting', 'finished'] as const).map((list) =>
     sectionView(
       list,
       library.counts[list],
-      library.games.filter((row) => !row.hidden && row.section === list),
+      library.games.filter((row) => !row.hidden && !row.archived && row.section === list),
     ),
   );
-  return library.counts.hidden > 0 ? [...sections, sectionView('hidden', library.counts.hidden, hidden)] : sections;
+  return [
+    ...listed,
+    ...(library.counts.archived > 0 ? [sectionView('archived', library.counts.archived, archived)] : []),
+    ...(library.counts.hidden > 0 ? [sectionView('hidden', library.counts.hidden, hidden)] : []),
+  ];
 };
 
 /** P96 D11: `Turn {turns+1}` while playing, `{turns} turns` once finished. */

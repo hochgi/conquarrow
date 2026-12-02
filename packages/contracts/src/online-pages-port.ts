@@ -215,7 +215,7 @@ export interface OnlinePagesPort {
   exportGame(): Promise<string | undefined>;
   /** P96 D5: POST delete with the exact confirm, then refresh the library. True on 200. */
   deleteGame(groupHash: GroupHash, gameNumber: GameNumber): Promise<boolean>;
-  /** P96 D9: POST hide, then refresh the library (and the hidden list once loaded). True on 200. */
+  /** P96 D9: POST hide, then refresh the library (and the hidden and archived lists once loaded). True on 200. */
   hideGame(groupHash: GroupHash, gameNumber: GameNumber, hidden: boolean): Promise<boolean>;
   /** P96 D6: POST the name, then refresh the library and the board on screen. True on 200. */
   renameGame(groupHash: GroupHash, gameNumber: GameNumber, name: string): Promise<boolean>;
@@ -223,6 +223,8 @@ export interface OnlinePagesPort {
   loadMoreGames(list: LibraryList): Promise<void>;
   /** P96 D12: the caller's hidden rows loaded so far. */
   hiddenGames(): readonly StartedGameRow[];
+  /** P112 D5: the archived rows loaded so far (by `loadMoreGames('archived')`). */
+  archivedGames(): readonly StartedGameRow[];
   /** P96 D12: the game the hash named was deleted (a 404, or a library wake). */
   gameDeleted(): boolean;
   signOut(): void;

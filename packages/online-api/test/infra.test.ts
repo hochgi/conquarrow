@@ -45,6 +45,16 @@ describe('online-infra — core', () => {
     expect(workflow).toContain('branches: [main]');
   });
 
+  it('the function that lists My games takes the archive policy from optional parameters (P112)', () => {
+    const block = template.slice(template.indexOf('  OnlineFunction:'), template.indexOf('  WsApi:'));
+    expect(block).toContain('Path: /my-games');
+    expect(block).toContain('LIBRARY_KEEP_RECENT: !Ref LibraryKeepRecent');
+    expect(block).toContain('LIBRARY_ARCHIVE_DAYS: !Ref LibraryArchiveDays');
+    for (const name of ['LibraryKeepRecent', 'LibraryArchiveDays']) {
+      expect(template).toMatch(new RegExp(`  ${name}:\\n    Type: String\\n    Default: ''\\n`));
+    }
+  });
+
   it('docs-only paths are not in the API deploy path filter', () => {
     expect(workflow).toContain('paths:');
     expect(workflow).not.toContain('SPEC.md');

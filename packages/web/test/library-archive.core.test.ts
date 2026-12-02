@@ -100,6 +100,7 @@ describe('The lobby has an Archived section (D3, D5)', () => {
         pageScript('archived', 0, 3, archivedRows(0, 3)),
         okScript(HIDE_PATH, { hidden: true }),
         libraryScript([], counts({ archived: 2, hidden: 1 })),
+        pageScript('hidden', 0, 1, [libraryRow({ gameNumber: '000001', hidden: true })]),
         pageScript('archived', 0, 2, archivedRows(1, 3)),
       ],
     });
@@ -111,6 +112,7 @@ describe('The lobby has an Archived section (D3, D5)', () => {
 
     expect(numbersOf(h.adapter.archivedGames())).toEqual(numbersOf(archivedRows(1, 3)));
     expect(h.adapter.myGames()?.counts).toMatchObject({ archived: 2, hidden: 1 });
+    expect(h.adapter.hiddenGames()).toHaveLength(1);
   });
 
   it('An archived row reads like a finished row', () => {

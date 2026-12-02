@@ -135,6 +135,8 @@ interface AdapterState {
   inviteName: string;
   /** P96 D9: hidden rows loaded so far, in listing order. */
   hidden: readonly StartedGameRow[];
+  /** P112 D5: archived rows loaded so far, in listing order. */
+  archived: readonly StartedGameRow[];
   /** P96 D12: the game the hash named was deleted. */
   deleted: boolean;
 }
@@ -167,6 +169,7 @@ const emptyState = (): AdapterState => ({
   heldCreate: false,
   inviteName: '',
   hidden: [],
+  archived: [],
   deleted: false,
 });
 
@@ -308,6 +311,7 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     state.libraryFailed = false;
     state.heldCreate = false;
     state.hidden = [];
+    state.archived = [];
     state.deleted = false;
     clearInviteScope();
   };
@@ -1110,11 +1114,18 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     }
   };
 
+  /** A deleted game leaves the hidden and archived rows held. */
+  const dropHeld = (groupHash: GroupHash, gameNumber: GameNumber): void => {
+    const other = (row: StartedGameRow): boolean => row.groupHash !== groupHash || row.gameNumber !== gameNumber;
+    state.hidden = state.hidden.filter(other);
+    state.archived = state.archived.filter(other);
+  };
+
   const deleteGame = async (groupHash: GroupHash, gameNumber: GameNumber): Promise<boolean> => {
     const done = await manage(groupHash, gameNumber, 'delete', { confirm: DELETE_GAME_CONFIRM });
     if (!done) return false;
     if (onScreen(groupHash, gameNumber)) clearDeletedGame();
-    state.hidden = state.hidden.filter((row) => row.groupHash !== groupHash || row.gameNumber !== gameNumber);
+    dropHeld(groupHash, gameNumber);
     await refreshLibrary();
     return true;
   };
@@ -1123,9 +1134,12 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     const done = await manage(groupHash, gameNumber, 'hide', { hidden });
     if (!done) return false;
     const reloadHidden = state.hidden.length > 0 || hidden;
+    const reloadArchived = state.archived.length > 0;
     state.hidden = [];
+    state.archived = [];
     await refreshLibrary();
     if (reloadHidden && (state.library?.counts.hidden ?? 0) > 0) await loadMoreGames('hidden');
+    if (reloadArchived && (state.library?.counts.archived ?? 0) > 0) await loadMoreGames('archived');
     return true;
   };
 
@@ -1148,7 +1162,9 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     if (!onlineReady() || token() === undefined) return;
     const library = state.library;
     const held =
-      list === 'hidden' ? state.hidden : (library?.games ?? []).filter((row) => row.section === list);
+      list === 'hidden' || list === 'archived'
+        ? state[list]
+        : (library?.games ?? []).filter((row) => row.section === list);
     const query = `section=${list}&offset=${String(held.length)}&limit=${String(FINISHED_PAGE)}`;
     const res = await request('GET', `/my-games?${query}`);
     if (onUnauthorized(res.status) || res.status !== 200) return;
@@ -1156,9 +1172,9 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     if (page === undefined || page.section !== list) return;
     const fresh = (rows: readonly StartedGameRow[]): readonly StartedGameRow[] =>
       page.games.filter((row) => !rows.some((have) => sameRow(have, row)));
-    if (list === 'hidden') {
-      state.hidden = [...state.hidden, ...fresh(state.hidden)];
-      if (library !== undefined) state.library = { ...library, counts: { ...library.counts, hidden: page.total } };
+    if (list === 'hidden' || list === 'archived') {
+      state[list] = [...state[list], ...fresh(state[list])];
+      if (library !== undefined) state.library = { ...library, counts: { ...library.counts, [list]: page.total } };
       return;
     }
     if (library === undefined) return;
@@ -1174,7 +1190,7 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     const { groupHash, gameNumber } = payload;
     if (payload.change === 'deleted') {
       if (onScreen(groupHash, gameNumber)) clearDeletedGame();
-      state.hidden = state.hidden.filter((row) => row.groupHash !== groupHash || row.gameNumber !== gameNumber);
+      dropHeld(groupHash, gameNumber);
     } else if (onScreen(groupHash, gameNumber) && !state.submitting) {
       await getGame(groupHash, gameNumber);
     }
@@ -1193,6 +1209,7 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     renameGame,
     loadMoreGames,
     hiddenGames: () => state.hidden,
+    archivedGames: () => state.archived,
     gameDeleted: () => state.deleted,
     receiveLibraryChanged,
     selectMode: (mode) => {

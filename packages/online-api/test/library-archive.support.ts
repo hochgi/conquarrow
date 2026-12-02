@@ -5,6 +5,7 @@
  * @see docs/spec/library-archive/library-archive.md
  */
 
+import type { StartedGameRow } from '@conquarrow/contracts';
 import { aliceHash, bobHash, openingMatch } from './support';
 import { heuristicSeat, human } from './remote-agent-mcp.support';
 import { hiddenKey, iso, plantLibraryGame, type PlantedGame } from './game-management.support';
@@ -89,3 +90,17 @@ export const archivedPlayedGame = async (): Promise<{
   now = NOW;
   return { api, groupHash };
 };
+
+/** A finished, unhidden, unarchived row for the pure `markArchived`. */
+export const finishedRow = (gameNumber: string, lastActivityAt?: string): StartedGameRow => ({
+  groupHash: aliceBobGroupHash(),
+  gameNumber,
+  status: 'won',
+  section: 'finished',
+  seats: [],
+  seatIndex: 0,
+  owner: false,
+  hidden: false,
+  archived: false,
+  ...(lastActivityAt === undefined ? {} : { lastActivityAt }),
+});

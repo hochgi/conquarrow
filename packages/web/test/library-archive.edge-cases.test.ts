@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { parseLibraryPage, parseMyGames } from '../src/online-parse';
-import { ALICE, GAME_ONE, GROUP_HASH, makePagesHarness } from './online-web.support';
+import { ALICE, GAME_ONE, GROUP_HASH, makePagesHarness, type ScriptedFetch } from './online-web.support';
 import {
   DELETE_PATH,
   archivedRows,
@@ -18,7 +18,7 @@ import {
   pageScript,
 } from './online-game-management.support';
 
-const loaded = async (rows = archivedRows(0, 3), extra: readonly Parameters<typeof makePagesHarness>[0]['fetchScript'][number][] = []) => {
+const loaded = async (rows = archivedRows(0, 3), extra: readonly ScriptedFetch[] = []) => {
   const h = makePagesHarness({
     sessionToken: ALICE.bearer,
     fetchScript: [

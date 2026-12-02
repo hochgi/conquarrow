@@ -207,6 +207,7 @@ describe('online-entry — core', () => {
           WS_MANAGEMENT_ENDPOINT: 'https://ws.example/prod',
         }),
       ).toStrictEqual({
+        archive: { keepRecent: 10, archiveDays: 30 },
         googleClientIds: ['web.apps.googleusercontent.com', 'cli.apps.googleusercontent.com'],
         matchBucket: 'match-bucket',
         wsManagementEndpoint: 'https://ws.example/prod',
