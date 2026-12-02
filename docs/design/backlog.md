@@ -136,8 +136,8 @@ detailed form of an item; this file is the short list and the order.
   2026-11-16: conversions, battles and encirclements play faster than a
   human can follow, now that every seat replays (P94). Pace them.
   Design: [P111](packets/P111-event-animations.md) on branch
-  `p111-event-animations`, awaiting Gilad's review (four open questions).
-  Do not implement until he OKs it.
+  `p111-event-animations`. Design approved 2026-12-02; implemented and
+  **awaiting Gilad's review** (manual phone check pending; no PR yet).
 - **Seat choice (Gilad, 2026-11-26) — P106.** The creator is not pinned to
   seat A; every online seat offers `Player (you)`, `Player`, `Agent (yours)`,
   `Agent` and `AI`; create needs `Player (you)` picked (once); `Agent (yours)`

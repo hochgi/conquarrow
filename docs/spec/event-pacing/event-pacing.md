@@ -124,6 +124,8 @@ Possessive: `you` → `your`, otherwise `<label>'s`. The first letter is upper
 case. Two seats with the same label are told apart as `<label> (<letter>)`
 (two `AI` seats read `AI (B)` and `AI (C)`). Duration is `caption` scaled; tier 2.
 The HUD shows the newest live caption; it fades out at the end of its duration.
+The caption is chrome: the won-celebration never waits for it (`dueMs` skips
+`caption` items), so a deciding move's banner is due exactly when it was before.
 
 ## Skip
 

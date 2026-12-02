@@ -19,6 +19,8 @@ import {
   type SeatLabelHost,
   type SeatLabelRefs,
 } from '../src/fx/playbackFx';
+import { celebrationWaitMs } from '../src/fx/celebration';
+import { emptyQueue, enqueue } from '../src/fx/queue';
 import { createSkipControl, skipOffer } from '../src/fx/skip';
 import { createViewport } from '../src/viewport';
 import {
@@ -206,6 +208,20 @@ describe('overlay identity', () => {
       60,
       true,
     ]);
+  });
+});
+
+describe('the celebration ignores the caption', () => {
+  it('a deciding move with a caption waits exactly as long as without one', () => {
+    const s = closureStep();
+    const effects = presentSteps([s], { geometry, seq: 0 });
+    const caption = captionOverlays([s], letters, { seq: 99, speed: 1 });
+    expect(caption).toHaveLength(1);
+    const wait = (overlays: typeof effects): number =>
+      celebrationWaitMs({ decidedAt: 0, now: 0, queue: enqueue(emptyQueue(), overlays, 0) });
+    expect(wait([...effects, ...caption])).toBe(wait(effects));
+    expect(wait(effects)).toBeGreaterThan(0);
+    expect(wait(caption)).toBe(0);
   });
 });
 

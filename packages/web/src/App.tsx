@@ -1080,8 +1080,9 @@ export const App = (): ReactElement => {
           setReplayPlaying(false);
           catchUpRef.current = NO_CATCH_UP;
           setCatchUp(NO_CATCH_UP);
-          skipControl.settle(stateRef.current, playbackFx.current);
         }
+        // Cancelled or not, a pressed Skip must not outlive the playback it was for.
+        skipControl.settle(stateRef.current, playbackFx.current);
         refresh();
       }
     })();
