@@ -1136,9 +1136,13 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     if (onScreen(groupHash, gameNumber)) clearDeletedGame();
     const reloadArchived = state.archived.length > 0;
     dropHeld(groupHash, gameNumber);
-    if (reloadArchived) state.archived = [];
+    if (!reloadArchived) {
+      await refreshLibrary();
+      return true;
+    }
+    state.archived = [];
     await refreshLibrary();
-    if (reloadArchived && (state.library?.counts.archived ?? 0) > 0) await loadMoreGames('archived');
+    if ((state.library?.counts.archived ?? 0) > 0) await loadMoreGames('archived');
     return true;
   };
 

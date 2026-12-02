@@ -37,6 +37,11 @@ const loaded = async (rows = archivedRows(0, 3), extra: readonly ScriptedFetch[]
 const sectionsAsked = (h: Awaited<ReturnType<typeof loaded>>): readonly (string | null)[] =>
   apiCalls(h, 'GET', '/my-games').map((call) => new URL(call.url).searchParams.get('section'));
 
+const archivedOffsets = (h: Awaited<ReturnType<typeof loaded>>): readonly (string | null)[] =>
+  apiCalls(h, 'GET', '/my-games')
+    .filter((call) => new URL(call.url).searchParams.get('section') === 'archived')
+    .map((call) => new URL(call.url).searchParams.get('offset'));
+
 const numbers = (h: Awaited<ReturnType<typeof loaded>>): readonly string[] =>
   h.adapter.archivedGames().map((row) => row.gameNumber);
 
@@ -107,7 +112,61 @@ describe('Archived section edges', () => {
 
     expect(numbers(h)).toEqual(['000002', '000003']);
     expect(sectionsAsked(h)).toEqual([null, 'archived', null, 'archived']);
+    expect(archivedOffsets(h)).toEqual(['0', '0']);
     expect(h.adapter.myGames()?.counts.archived).toBe(2);
+  });
+
+  it('A delete does not load archived rows that were never opened', async () => {
+    const h = makePagesHarness({
+      sessionToken: ALICE.bearer,
+      fetchScript: [
+        libraryScript([], counts({ archived: 3 })),
+        okScript(DELETE_PATH, { deleted: true }),
+        libraryScript([], counts({ archived: 2 })),
+        pageScript('archived', 0, 2, archivedRows(1, 3)),
+      ],
+    });
+    await h.adapter.boot();
+    await h.adapter.refreshLibrary();
+
+    expect(await h.adapter.deleteGame(GROUP_HASH, GAME_ONE)).toBe(true);
+
+    expect(h.adapter.archivedGames()).toEqual([]);
+    expect(sectionsAsked(h)).toEqual([null, null]);
+  });
+
+  it('A delete that empties the archive asks for no archived page', async () => {
+    const h = await loaded(archivedRows(0, 1), [
+      okScript(DELETE_PATH, { deleted: true }),
+      libraryScript([], counts({ archived: 0 })),
+      pageScript('archived', 0, 0, []),
+    ]);
+
+    expect(await h.adapter.deleteGame(GROUP_HASH, GAME_ONE)).toBe(true);
+
+    expect(h.adapter.archivedGames()).toEqual([]);
+    expect(sectionsAsked(h)).toEqual([null, 'archived', null]);
+  });
+
+  it('A failed library refresh after a delete does not throw or page archived', async () => {
+    const h = makePagesHarness({
+      sessionToken: ALICE.bearer,
+      fetchScript: [
+        pageScript('archived', 0, 3, archivedRows(0, 3)),
+        okScript(DELETE_PATH, { deleted: true }),
+        { method: 'GET', path: '/my-games', status: 500, body: {} },
+        pageScript('archived', 0, 2, archivedRows(1, 3)),
+      ],
+    });
+    await h.adapter.boot();
+    await h.adapter.loadMoreGames('archived');
+    expect(h.adapter.myGames()).toBeUndefined();
+    expect(h.adapter.archivedGames()).toHaveLength(3);
+
+    expect(await h.adapter.deleteGame(GROUP_HASH, GAME_ONE)).toBe(true);
+
+    expect(h.adapter.archivedGames()).toEqual([]);
+    expect(sectionsAsked(h)).toEqual(['archived', null]);
   });
 
   it('A library wake that deleted a game removes it from the archived rows held', async () => {
