@@ -229,13 +229,14 @@ detailed form of an item; this file is the short list and the order.
   P101 ships the thinking indicator. P102 greys a lost seat in the in-game
   seat line and draws the game-over standings. No board input on an agent
   seat is already the server's 403 `agent-seat` (P95 D3).
-- **Auto-archive finished games** ([P96](packets/P96-game-management.md)
-  D10, not built). Proposed: a finished game whose `lastActivityAt` is older
-  than a set age leaves the default Finished page for an Archived list, per
-  user, the way hide does. The age is a product call.
-- **Leave or resign mid-game** (P96). Needs a SPEC rule first: what happens
-  to the seat (passes forever, becomes a heuristic, or loses at once). Until
-  then a member can only hide a finished game, and the owner can delete.
+- **Auto-archive finished games** shipped in
+  [P112](packets/P112-library-archive.md). **Leave or resign mid-game is
+  won't-do** (Gilad, 2026-12-02): the game is async, like chess by mail, so a
+  player can leave and come back on any day; no SPEC rule is needed. Do not
+  re-propose it.
+- **Star a match** (future idea, P112). A starred match is always shown in
+  the lobby, whatever its age, and is never archived. Needs a per-user pointer
+  like hide, a star action on a row, and a rule for how it ranks.
 - **Rename an open invite** (P96 deferred). The name is set at create and
   renamed only after Start.
 - **Playtest R1 (P95) and R2 (P96) together.** Neither was played after
