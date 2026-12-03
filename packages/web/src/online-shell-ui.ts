@@ -133,7 +133,7 @@ export const createPlanNote = (problem: OnlinePlanProblem | undefined): string |
 export type LibraryNotice = 'hidden' | 'failed' | 'unset' | 'empty' | 'list';
 
 const libraryCountsEmpty = (library: MyGamesBody): boolean =>
-  (['your-turn', 'waiting', 'finished', 'hidden'] as const).every(
+  (['your-turn', 'waiting', 'finished', 'hidden', 'archived'] as const).every(
     (list) => library.counts[list] === 0,
   );
 
