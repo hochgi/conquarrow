@@ -7,7 +7,7 @@ Participants are the seams the tests probe: **App** (the lobby's caller),
 Each diagram below, including every `alt`, is a component test in
 `packages/online-api/test/library-archive.scenarios.test.ts` (1, 2; API is the
 component, Store the leaf) and `packages/web/test/library-archive.scenarios.test.ts`
-(3; Pages is the component, the injected `fetch` the leaf).
+(3; the host is the component, `PagesApi.send` the leaf).
 
 ## 1. The lobby read splits Finished from Archived
 

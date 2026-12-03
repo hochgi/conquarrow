@@ -5,7 +5,13 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { librarySections, libraryRowTitle, libraryTurnLine, libraryWinnerLine } from '../src/online-shell-ui';
+import {
+  libraryNotice,
+  libraryRowTitle,
+  librarySections,
+  libraryTurnLine,
+  libraryWinnerLine,
+} from '../src/online-shell-ui';
 import { parseMyGames } from '../src/online-parse';
 import { ALICE, GAME_ONE, GROUP_HASH, apiCalls, makePagesHarness } from './online-web.support';
 import {
@@ -25,6 +31,29 @@ const archivedUrls = (h: ReturnType<typeof makePagesHarness>): readonly URL[] =>
 
 const numbersOf = (rows: readonly { readonly gameNumber: string }[]): readonly string[] =>
   rows.map((row) => row.gameNumber);
+
+describe('An archived-only library is not the empty notice (D1, D5)', () => {
+  it('lists Archived when archived is the only non-zero count', () => {
+    const library = { lobbies: [], games: [], counts: counts({ archived: 4 }) };
+
+    const sections = librarySections(library, [], []);
+    const archived = sections.find((section) => section.list === 'archived');
+
+    // libraryNotice is `list` when any section count is not 0 (session-expired.md).
+    // Archived is a section count; D5 shows it when counts.archived is not 0.
+    expect({
+      notice: libraryNotice(true, library, false),
+      list: archived?.list,
+      title: archived?.title,
+      count: archived?.count,
+    }).toEqual({
+      notice: 'list',
+      list: 'archived',
+      title: 'Archived',
+      count: 4,
+    });
+  });
+});
 
 describe('The lobby has an Archived section (D3, D5)', () => {
   it('The counts carry archived', () => {
