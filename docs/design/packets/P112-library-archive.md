@@ -5,7 +5,7 @@
 > `packages/web` (the lobby), `infra/template.yaml` (two optional parameters).
 > No SPEC.md edit, no new route.
 >
-> **Status:** awaiting review (no PR yet). Decisions by Gilad 2026-12-02.
+> **Status:** shipped in PR #148. Decisions by Gilad 2026-12-02.
 > **Depends on:** P45, P46, P96, P98. **Issue:**
 > [#126](https://github.com/hochgi/conquarrow/issues/126).
 > **Spec:** [library-archive](../../spec/library-archive/library-archive.md) ·

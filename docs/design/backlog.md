@@ -229,11 +229,19 @@ detailed form of an item; this file is the short list and the order.
   P101 ships the thinking indicator. P102 greys a lost seat in the in-game
   seat line and draws the game-over standings. No board input on an agent
   seat is already the server's 403 `agent-seat` (P95 D3).
-- **Auto-archive finished games** shipped in
-  [P112](packets/P112-library-archive.md). **Leave or resign mid-game is
-  won't-do** (Gilad, 2026-12-02): the game is async, like chess by mail, so a
-  player can leave and come back on any day; no SPEC rule is needed. Do not
-  re-propose it.
+- **Leave or resign mid-game is won't-do** (Gilad, 2026-12-02, P112): the
+  game is async, like chess by mail, so a player can leave and come back on
+  any day; no SPEC rule is needed. Do not re-propose it.
+- **Check P112 on a phone.** [P112](packets/P112-library-archive.md)
+  (PR #148). CI does not render the lobby. Archived sits between Finished
+  and Hidden, collapsed, only when the count is not 0. Show, then Show more,
+  pages it. A row opens for replay and still shows the seat chips. Hide
+  works. With only archived games the lobby shows Archived, not "No games yet".
+- **P112 review residuals, not blockers.** An unhide of a held archived row
+  is not asserted (D5 / invariant 10; the tests only call `hideGame(..., true)`).
+  An archived game's `GET …/log` is not asserted (invariant 9; open and export
+  are). `docs/spec/game-management/game-management.md` D11 still says My games
+  lists three sections; D5 is the rule the code follows.
 - **Star a match** (future idea, P112). A starred match is always shown in
   the lobby, whatever its age, and is never archived. Needs a per-user pointer
   like hide, a star action on a row, and a rule for how it ranks.

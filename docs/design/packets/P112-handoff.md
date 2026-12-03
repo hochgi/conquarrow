@@ -8,7 +8,7 @@ Issue #126 / packet `docs/design/packets/P112-library-archive.md`, spec
 `docs/spec/library-archive/`. Branch `p112-game-archive` from `upstream/main`
 `ce6e3ae`. Push after every commit: `git push upstream p112-game-archive`
 (pre-push runs `pnpm verify`; never `--no-verify`). `export COREPACK_HOME=/home/box/.cache/corepack`.
-No PR, no merge, no deploy. PR text -> `/workspace/conquarrow-notes/pr-p112.md` (awaiting review).
+Review passed. Shipping in PR #148.
 
 ## Gilad's decisions
 - Lobby always shows the last 10 finished games + every game with activity in past 30 days; both configurable (not hardcoded).
@@ -29,7 +29,7 @@ No PR, no merge, no deploy. PR text -> `/workspace/conquarrow-notes/pr-p112.md` 
 - [x] green: contracts, online-api (`library-archive.ts`, listing, entry-env, http), web (parse, pages, shell-ui, Lobby, App), infra
 - [x] gates: `pnpm verify` green (pre-push). `test:mutation:changed` 100% (213/213, 40 config-ignored; 84.2% if those count as misses). Full-literal extra run at `b97bf98` 96.80% (7 string-literal survivors; title now pinned). `test:mutation:online-api` 80.75% (3133/3880; 60.6% with 1290 ignored); `library-archive.ts` 100% (39/39). No new suppressions.
 - [x] self-review: delete now reloads archived (D5); section title pinned; P96 D10 points at P112. A delete *wake* still only drops the one row (listed as a default).
-- [x] PR text at `/workspace/conquarrow-notes/pr-p112.md`, awaiting review.
+- [x] review passed. Shipping in PR #148. Phone check and the review residuals are on the backlog.
 
 ## Commits (on `p112-game-archive`)
 - `669e1af` spec and packet
