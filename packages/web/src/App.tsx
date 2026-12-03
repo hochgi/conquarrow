@@ -2047,6 +2047,7 @@ export const App = (): ReactElement => {
                 lobbyFull: host.adapter().lobbyFull(),
                 library: host.adapter().myGames(),
                 hiddenGames: host.adapter().hiddenGames(),
+                archivedGames: host.adapter().archivedGames(),
                 onOpenGame: (groupHash, gameNumber) => {
                   void host.openMyGame(groupHash, gameNumber).then(refresh);
                 },

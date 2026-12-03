@@ -82,7 +82,7 @@ describe('Edges of the web library and export', () => {
     };
     const hidden = [libraryRow({ gameNumber: '000009', hidden: true })];
 
-    const sections = librarySections(library, hidden);
+    const sections = librarySections(library, hidden, []);
 
     expect(sections.map((s) => [s.list, s.title, s.count, s.collapsedByDefault, s.more])).toEqual([
       ['your-turn', 'Your turn', 1, false, false],
@@ -92,7 +92,7 @@ describe('Edges of the web library and export', () => {
     ]);
     expect(sections[3]?.rows.map((row) => row.gameNumber)).toEqual(['000009']);
     expect(
-      librarySections({ ...library, counts: counts({ 'your-turn': 1, waiting: 1, finished: 1 }) }, []).map(
+      librarySections({ ...library, counts: counts({ 'your-turn': 1, waiting: 1, finished: 1 }) }, [], []).map(
         (s) => s.list,
       ),
     ).toEqual(['your-turn', 'waiting', 'finished']);

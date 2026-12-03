@@ -238,7 +238,7 @@ describe('Session socket', () => {
     expect(h.adapter.myGames()).toEqual({
       lobbies: [],
       games: [],
-      counts: { 'your-turn': 0, waiting: 0, finished: 0, hidden: 0 },
+      counts: { 'your-turn': 0, waiting: 0, finished: 0, hidden: 0, archived: 0 },
     });
 
     h.adapter.signOut();

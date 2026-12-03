@@ -262,6 +262,7 @@ const parseGameRow = (raw: unknown): StartedGameRow | undefined => {
     ...optionalRowFields(rec, seats.length),
     owner: rec['owner'] === true,
     hidden: rec['hidden'] === true,
+    archived: rec['archived'] === true,
   };
   return row;
 };
@@ -299,22 +300,30 @@ const optionalRowFields = (
   };
 };
 
-const LISTS: readonly LibraryList[] = ['your-turn', 'waiting', 'finished', 'hidden'];
+const LISTS: readonly LibraryList[] = ['your-turn', 'waiting', 'finished', 'hidden', 'archived'];
 
 const countOf = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
+
+/** P96 D8, P112 D3: hidden rows are only in `hidden`, archived rows only in `archived`. */
+const rowIsIn = (row: StartedGameRow, list: LibraryList): boolean => {
+  if (list === 'hidden') return row.hidden;
+  if (list === 'archived') return row.archived && !row.hidden;
+  return !row.hidden && !row.archived && row.section === list;
+};
 
 /** P96 D8: the server's counts; a body without them (pre-P96) counts its own rows. */
 const parseCounts = (raw: unknown, games: readonly StartedGameRow[]): LibraryCounts => {
   const rec = asRecord(raw);
   const counted = (list: LibraryList): number =>
     countOf(rec?.[list]) ??
-    games.filter((row) => (list === 'hidden' ? row.hidden : !row.hidden && row.section === list)).length;
+    games.filter((row) => rowIsIn(row, list)).length;
   return {
     'your-turn': counted('your-turn'),
     waiting: counted('waiting'),
     finished: counted('finished'),
     hidden: counted('hidden'),
+    archived: counted('archived'),
   };
 };
 

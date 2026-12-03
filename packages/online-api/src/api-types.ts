@@ -1,4 +1,5 @@
 import type { GameState, Move, WsPayload } from '@conquarrow/contracts';
+import type { ArchivePolicy } from './library-archive';
 
 export type GoogleRejectReason = 'missing' | 'expired' | 'invalid';
 
@@ -62,4 +63,6 @@ export interface OnlineApiDeps {
   readonly postToConnection?: PostToConnection;
   /** P95 D7: one JSON line per HTTP response and per wake (payload sizes). */
   readonly log?: (line: string) => void;
+  /** P112 D1: the archive policy; absent reads as `DEFAULT_ARCHIVE_POLICY`. */
+  readonly archive?: ArchivePolicy;
 }

@@ -357,7 +357,7 @@ describe('online-web invariants', () => {
     expect(h.adapter.myGames()).toEqual({
       lobbies: [],
       games: [own],
-      counts: { 'your-turn': 0, waiting: 1, finished: 0, hidden: 0 },
+      counts: { 'your-turn': 0, waiting: 1, finished: 0, hidden: 0, archived: 0 },
     });
     expect(h.adapter.myGames()?.games.some((row) => row.groupHash === OTHER_GROUP_HASH)).toBe(
       false,

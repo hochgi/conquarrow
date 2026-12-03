@@ -193,9 +193,11 @@ mid-game is a game rule (who plays it, does it lose), and SPEC.md has none.
 
 ### D10 — auto-archive
 
-Not built. Finished is collapsed and paged (D8, D11), which keeps the list
-short without the server hiding a game nobody asked it to hide. A rule like
-"finished more than N days ago" is a backlog item.
+Built in [library-archive](../library-archive/library-archive.md) (P112). A
+finished, non-hidden game that is not among the caller's newest
+`keepRecent` (default 10) and is older than `archiveDays` (default 30) is
+listed under Archived, not Finished. Leaving mid-game is won't-do (the game
+is async, like chess by mail).
 
 ### D11 — the lobby
 

@@ -217,7 +217,7 @@ export const oneGameLibrary = (): ScriptedFetch =>
         status: 'your-turn',
       }),
     ],
-    counts: { 'your-turn': 1, waiting: 0, finished: 0, hidden: 0 },
+    counts: { 'your-turn': 1, waiting: 0, finished: 0, hidden: 0, archived: 0 },
   });
 
 export const createdInvite = (token = INVITE_TOKEN): ScriptedFetch =>

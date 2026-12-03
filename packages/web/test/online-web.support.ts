@@ -594,6 +594,7 @@ export const withLibraryIdentity = (row: {
     section: sectionOfStatus(row.status),
     owner: false,
     hidden: false,
+    archived: false,
   };
   if (row.startedAt !== undefined) {
     return { ...listed, startedAt: row.startedAt };

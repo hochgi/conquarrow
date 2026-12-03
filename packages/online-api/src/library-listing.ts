@@ -28,6 +28,7 @@ import {
 } from '@conquarrow/contracts';
 import { makeTiling } from '@conquarrow/geometry-tiling';
 import { isLost } from '@conquarrow/rules-core';
+import { markArchived, type ArchivePolicy } from './library-archive';
 import type { ObjectStore } from './api-types';
 import { parsePersistedEnvelope } from './game-snapshot';
 import { compareStrings } from './hashing';
@@ -283,6 +284,7 @@ const listedRowOf = async (
     ...turnFieldsOf(summary, listedSeats),
     owner: owner === userHash,
     hidden: hidden.has(pointerId(pointer.groupHash, pointer.gameNumber)),
+    archived: false,
   };
 };
 
@@ -315,10 +317,15 @@ const hiddenIds = async (s3: ObjectStore, userHash: string): Promise<ReadonlySet
   return ids;
 };
 
-/** Every row of the caller's library, hidden ones included, in listing order. */
+/**
+ * Every row of the caller's library, hidden and archived ones included, in
+ * listing order (P112 D2: archived by `policy` at `now`).
+ */
 export const listLibrary = async (
   s3: ObjectStore,
   userHash: string,
+  policy: ArchivePolicy,
+  now: number,
 ): Promise<readonly StartedGameRow[]> => {
   const pointers = await listGamePointers(s3, userHash);
   const hidden = await hiddenIds(s3, userHash);
@@ -327,13 +334,15 @@ export const listLibrary = async (
   for (const pointer of pointers) {
     games.push(await listedRowOf(s3, userHash, pointer, names, hidden));
   }
-  return games.toSorted(compareLibraryRows);
+  return markArchived(games.toSorted(compareLibraryRows), policy, now);
 };
 
-const rowsOfList = (rows: readonly StartedGameRow[], list: LibraryList): readonly StartedGameRow[] =>
-  list === 'hidden'
-    ? rows.filter((row) => row.hidden)
-    : rows.filter((row) => !row.hidden && row.section === list);
+/** P96 D8, P112 D3: hidden rows are only in `hidden`, archived rows only in `archived`. */
+const rowsOfList = (rows: readonly StartedGameRow[], list: LibraryList): readonly StartedGameRow[] => {
+  if (list === 'hidden') return rows.filter((row) => row.hidden);
+  if (list === 'archived') return rows.filter((row) => row.archived);
+  return rows.filter((row) => !row.hidden && !row.archived && row.section === list);
+};
 
 /** P96 D8: the default `/my-games` games and counts. */
 export const libraryFirstPage = (
@@ -349,6 +358,7 @@ export const libraryFirstPage = (
       waiting: waiting.length,
       finished: finishedRows.length,
       hidden: rowsOfList(rows, 'hidden').length,
+      archived: rowsOfList(rows, 'archived').length,
     },
   };
 };
@@ -359,7 +369,7 @@ export interface LibraryQuery {
   readonly limit: number;
 }
 
-const LISTS: readonly string[] = ['your-turn', 'waiting', 'finished', 'hidden'];
+const LISTS: readonly string[] = ['your-turn', 'waiting', 'finished', 'hidden', 'archived'];
 
 const intParam = (raw: string | undefined, fallback: number, min: number, max: number): number | undefined => {
   if (raw === undefined) return fallback;

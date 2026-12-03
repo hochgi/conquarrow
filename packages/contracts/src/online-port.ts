@@ -97,8 +97,11 @@ export interface LibrarySeat {
 /** P96 D8: where a library row is listed. */
 export type LibrarySection = 'your-turn' | 'waiting' | 'finished';
 
-/** P96 D8: a list `GET /my-games?section=` can page — a section, or the caller's hidden games. */
-export type LibraryList = LibrarySection | 'hidden';
+/**
+ * P96 D8: a list `GET /my-games?section=` can page — a section, the caller's
+ * hidden games, or (P112) their archived finished games.
+ */
+export type LibraryList = LibrarySection | 'hidden' | 'archived';
 
 export interface StartedGameRow {
   readonly groupHash: GroupHash;
@@ -124,14 +127,25 @@ export interface StartedGameRow {
   readonly owner: boolean;
   /** P96 D9: the caller has hidden the game. */
   readonly hidden: boolean;
+  /**
+   * P112 D2: a finished game, not hidden, outside the caller's newest finished
+   * games and older than the archive age. Listed under `archived`, not `finished`.
+   */
+  readonly archived: boolean;
 }
 
-/** P96 D8: rows per list; hidden games are counted only under `hidden`. */
+/**
+ * P96 D8: rows per list; hidden games are counted only under `hidden`, and
+ * (P112) archived games only under `archived`, not under `finished`.
+ */
 export type LibraryCounts = Readonly<Record<LibraryList, number>>;
 
 export interface MyGamesBody {
   readonly lobbies: readonly OpenLobbyRow[];
-  /** Every your-turn and waiting row, and the first `FINISHED_PAGE` finished rows (P96 D8). */
+  /**
+   * Every your-turn and waiting row, and the first `FINISHED_PAGE` finished rows
+   * (P96 D8). No archived row is here (P112 D3).
+   */
   readonly games: readonly StartedGameRow[];
   readonly counts: LibraryCounts;
 }

@@ -310,7 +310,7 @@ describe('Sections leave hidden rows out (D11)', () => {
       games: [libraryRow({ gameNumber: GAME_ONE, hidden: true }), libraryRow({ gameNumber: GAME_TWO })],
       counts: counts({ finished: 1 }),
     };
-    expect(librarySections(library, []).map((s) => s.rows.map((row) => row.gameNumber))).toEqual([[], [], [GAME_TWO]]);
+    expect(librarySections(library, [], []).map((s) => s.rows.map((row) => row.gameNumber))).toEqual([[], [], [GAME_TWO]]);
   });
 });
 
@@ -365,10 +365,10 @@ describe('The parsers drop what they cannot read (D4, D6, D8)', () => {
   it('Counts fall back per list to counting rows', () => {
     const parsed = parseMyGames({
       lobbies: [],
-      games: [row({}), row({ gameNumber: GAME_TWO, hidden: true }), row({ gameNumber: '000003', section: 'waiting', status: 'waiting' })],
+      games: [row({}), row({ gameNumber: GAME_TWO, hidden: true }), row({ gameNumber: '000003', section: 'waiting', status: 'waiting' }), row({ gameNumber: '000004', archived: true }), row({ gameNumber: '000005', archived: true, hidden: true })],
       counts: { finished: 7, waiting: -1 },
     });
-    expect(parsed?.counts).toEqual({ 'your-turn': 0, waiting: 1, finished: 7, hidden: 1 });
+    expect(parsed?.counts).toEqual({ 'your-turn': 0, waiting: 1, finished: 7, hidden: 2, archived: 1 });
   });
 
   it('A page needs a known section, counts and readable rows', () => {
