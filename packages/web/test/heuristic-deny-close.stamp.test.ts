@@ -66,6 +66,12 @@ describe('E20 a P113 save without denyClose still parses and keeps its stamp', (
     expect(parsed.log.heuristic).toEqual(STAMP);
     expect(parsed.log.heuristic).not.toHaveProperty('denyClose');
   });
+
+  it('E20 createMatchLog copies a stamp that has no denyClose', () => {
+    const log = started(STAMP);
+    expect(log.heuristic).toEqual(STAMP);
+    expect(log.heuristic).not.toHaveProperty('denyClose');
+  });
 });
 
 describe('E21 a dirty denyClose is dropped, the rest of the stamp is kept', () => {
@@ -95,6 +101,31 @@ describe('E21 a dirty denyClose is dropped, the rest of the stamp is kept', () =
       rivalry: { leaderPull: 2, shareForce: 1, attackOdds: true },
     });
     expect(parsed.log.heuristic).not.toHaveProperty('denyClose');
+  });
+
+  it('E21 a string delayOnly drops only denyClose', () => {
+    const log = openLog({
+      config: TWO,
+      seats: [
+        { player: A, kind: 'human' },
+        { player: B, kind: 'heuristic' },
+      ],
+      vsBot: true,
+      botMode: 'heuristic',
+      botSeat: B,
+      stamp: false,
+    });
+    const body = JSON.parse(serializeMatchLog(log)) as Record<string, unknown>;
+    body['heuristic'] = {
+      impl: 'beam-v1',
+      rivalry: { leaderPull: 2, shareForce: 1, attackOdds: true },
+      denyClose: { weight: 0.5, delayOnly: '0.25' },
+    };
+    const parsed = parseResumeLog(JSON.stringify(body));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.log.heuristic?.denyClose).toBeUndefined();
+    expect(parsed.log.heuristic?.rivalry).toEqual({ leaderPull: 2, shareForce: 1, attackOdds: true });
   });
 });
 

@@ -40,7 +40,12 @@ const compareArrows = (a: ArrowId, b: ArrowId): number => compareIds(String(a), 
 /** Groups of `player` standing on `player`'s own non-empty trail, arrow-id order. */
 const tipsOf = (state: GameState, player: PlayerId): readonly ArrowId[] => {
   const trail = state.trails.get(player);
-  if (trail === undefined || trail.size === 0) return [];
+  if (
+    trail === undefined ||
+    // Stryker disable next-line ConditionalExpression: an empty trail adds no tip, so the loop still returns []
+    trail.size === 0
+  )
+    return [];
   const tips: ArrowId[] = [];
   for (const [arrow, group] of state.groups) {
     if (group.owner === player && trail.has(arrow)) tips.push(arrow);
@@ -96,7 +101,9 @@ const pendingOf = (
   tip: ArrowId,
 ): PendingClose | undefined => {
   const group = ctx.state.groups.get(tip);
-  if (group === undefined || group.heads < 1) return undefined;
+  // Stryker disable next-line ConditionalExpression: tipsOf only yields an arrow that has a group, so `if (false)` still reaches the heads check. `if (true)` drops every pending close, the same outcome as `!==`, which the tip list kills. Stryker cannot disable one replacement of this mutator.
+  if (group === undefined) return undefined;
+  if (group.heads < 1) return undefined;
   const allowance = speed(group.heads);
   const home = homewardPath(geometry, ctx.state, ctx.enemy, tip, allowance);
   if (home.distance > allowance) return undefined;
@@ -118,7 +125,9 @@ export const pendingCloses = (
   enemy: PlayerId,
 ): readonly PendingClose[] => {
   const trail = state.trails.get(enemy);
-  if (trail === undefined || trail.size === 0) return [];
+  if (trail === undefined) return [];
+  // Stryker disable next-line ConditionalExpression: an empty trail has no pending close; tipsOf returns [] either way
+  if (trail.size === 0) return [];
   const ctx: ClaimCtx = { state, enemy, trail, borders: spawnerBorders(geometry, state) };
   const out: PendingClose[] = [];
   for (const tip of tipsOf(state, enemy)) {
@@ -161,8 +170,7 @@ const hasFollowUp = (
   after: GameState,
   me: PlayerId,
   enemy: PlayerId,
-): boolean =>
-  tipsOf(after, enemy).length === 0 || raceAgainst(geometry, after, me, enemy) !== undefined;
+): boolean => tipsOf(after, enemy).length === 0 || raceAgainst(geometry, after, me, enemy) !== undefined;
 
 /**
  * Relief for enemies already known to threaten at the origin. Enemies absent
@@ -232,6 +240,7 @@ export const denyCloseCredit = (
 ): number => {
   if (config.weight === 0) return 0;
   const threats = closeThreatsOf(geometry, origin, me);
+  // Stryker disable next-line ConditionalExpression: an empty threat map makes creditOf return 0 without reading after, so `if (false)` is the same credit. `if (true)` drops every credit, the same outcome as `!==`, which a non-zero credit kills. Stryker cannot disable one replacement of this mutator.
   if (threats.size === 0) return 0;
   return creditOf({ geometry, origin, after, me, threats, config, rivalry });
 };

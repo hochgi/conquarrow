@@ -172,6 +172,18 @@ describe('E9 weight 0 is the pre-P114 seat', () => {
       }
     });
   }, 60_000);
+
+  it('E9 weight 0 returns 0 without reading after', () => {
+    const state = denyBoard('G1');
+    const unread = new Proxy(played(state, stepOf('-2,4,0', '-1,4,0', 1)), {
+      get(): never {
+        throw new Error('weight 0 read after');
+      },
+    });
+    expect(
+      denyCloseCredit(geometry, state, unread, state.activePlayer, { weight: 0, delayOnly: 0.25 }),
+    ).toBe(0);
+  });
 });
 
 describe('E10 delayOnly 0 removes the value of a bare delay only', () => {
@@ -302,6 +314,18 @@ describe("E17 a denial survives every mission's step filter", () => {
         mission,
       ).toBe(true);
     }
+  });
+
+  it('E17 a step that is not a denial is not kept for a cut mission', () => {
+    const state = denyBoard('G1');
+    const other = rules.legalMoves(state).find(
+      (move) => move.kind === 'step' && !sameStep(move, '-2,4,0', '-1,4,0', 1),
+    );
+    if (other === undefined || other.kind !== 'step') throw new Error('setup: G1 has no other step');
+    const after = rules.apply(state, other);
+    const origin = findings(state).map((f) => ({ kind: f.kind, move: f.move }));
+    const base = specMissionContext(state, state.activePlayer, origin);
+    expect(onMissionStep({ ...base, missions: ['cut'] }, state, other, after, origin)).toBe(false);
   });
 });
 

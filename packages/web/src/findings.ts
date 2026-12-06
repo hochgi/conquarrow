@@ -412,6 +412,7 @@ type DenyScan = {
 };
 
 const denyCloseFinding = (scan: DenyScan, move: StepMove, after: GameState): Finding | undefined => {
+  // Stryker disable next-line ConditionalExpression: an empty threat map yields no relief, so `if (false)` still returns undefined. `if (true)` emits no deny_close, the same outcome as `!==`, which a denial finding kills. Stryker cannot disable one replacement of this mutator.
   if (scan.threats.size === 0) return undefined;
   const reliefs = closeReliefOf(scan.geometry, after, scan.me, scan.threats);
   if (!isDenial(reliefs)) return undefined;

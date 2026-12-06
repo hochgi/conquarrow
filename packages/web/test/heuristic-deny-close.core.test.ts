@@ -186,4 +186,12 @@ describe("C12 the beam plays Gilad's denial when the follow-up is there", () => 
     const plan = chooseTurnBeam(geometry, rules, state, state.activePlayer);
     expect(planText(plan)).toContain('-2,4,0→-1,4,0×1');
   }, 60_000);
+
+  it('C12 G11 adds the delay credit, so the beam contains the attack', () => {
+    // Weight 0 (credit 0) does not play this attack. +93.75 does. Subtraction would not.
+    const state = denyBoard('G11');
+    expect(planText(chooseTurnBeam(geometry, rules, state, state.activePlayer))).toContain(
+      '-2,4,0→-1,4,0×1',
+    );
+  }, 60_000);
 });

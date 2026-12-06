@@ -20,12 +20,14 @@ import {
   pendingCloses,
 } from '../src/botDenyClose';
 import { chooseTurnBeam } from '../src/botSearch';
+import { raceAgainst } from '../src/botTempo';
 import { collectFindings } from '../src/findings';
 import { chooseMove } from '../src/opponent';
 import {
   BOARD_IDS,
   arrow,
   denyBoard,
+  g1SecondTip,
   geometry,
   moveText,
   planText,
@@ -146,6 +148,67 @@ describe('I4 a seat with no live tip is no threat', () => {
     expect(closeThreat(geometry, emptyTrail, seatOf(emptyTrail, 0))).toBe(0);
     expect(closeThreat(geometry, noGroup, seatOf(noGroup, 0))).toBe(0);
   });
+
+  it('I4 an absent trail after a denial is still no tip, so the follow-up holds', () => {
+    const origin = denyBoard('G1');
+    const attacked = played(origin, stepOf('-2,4,0', '-1,4,0', 1));
+    const enemy = seatOf(origin, 0);
+    const noTrail: GameState = {
+      ...attacked,
+      trails: new Map([...attacked.trails].filter(([player]) => player !== enemy)),
+    };
+    const row = closeRelief(geometry, origin, noTrail, origin.activePlayer)[0];
+    expect(row?.followUp).toBe(true);
+    expect(closeThreat(geometry, noTrail, enemy)).toBe(0);
+  });
+
+  it('I4 a non-empty trail with no group is no tip, so the follow-up holds without a race', () => {
+    const origin = denyBoard('G1');
+    const enemy = seatOf(origin, 0);
+    const noGroup: GameState = {
+      ...origin,
+      groups: new Map([...origin.groups].filter(([, group]) => group.owner !== enemy)),
+    };
+    expect(noGroup.trails.get(enemy)?.size).toBeGreaterThan(0);
+    expect(raceAgainst(geometry, noGroup, origin.activePlayer, enemy)).toBeUndefined();
+    expect(closeRelief(geometry, origin, noGroup, origin.activePlayer)[0]).toEqual({
+      enemy,
+      before: 750,
+      after: 0,
+      delta: 750,
+      followUp: true,
+    });
+  });
+
+  it('I4 a zero-head group on the trail is not a pending close', () => {
+    const origin = denyBoard('G1');
+    const enemy = seatOf(origin, 0);
+    const groups = new Map(origin.groups);
+    groups.set(arrow('-1,5,2'), { owner: enemy, heads: 0, spent: 0 });
+    const tips = pendingCloses(geometry, { ...origin, groups }, enemy).map((row) => String(row.tip));
+    expect(tips).toEqual([String(arrow('-1,4,0'))]);
+  });
+
+  it('I4 only a group of the enemy standing on its own trail is a tip', () => {
+    const origin = denyBoard('G1');
+    const enemy = seatOf(origin, 0);
+    const groups = new Map(origin.groups);
+    groups.set(arrow('-3,0,0'), { owner: enemy, heads: 8, spent: 0 });
+    groups.set(arrow('-1,6,2'), { owner: origin.activePlayer, heads: 3, spent: 0 });
+    const tips = pendingCloses(geometry, { ...origin, groups }, enemy).map((row) => String(row.tip));
+    expect(tips).toEqual([String(arrow('-1,4,0'))]);
+  });
+
+  it('I4 a trail arrow the enemy already owns is not in the claimed set', () => {
+    const origin = denyBoard('G1');
+    const enemy = seatOf(origin, 0);
+    const territory = new Map(origin.territory);
+    territory.set(arrow('-1,7,2'), enemy);
+    const state: GameState = { ...origin, territory };
+    const threat = closeThreat(geometry, state, enemy);
+    expect(threat).toBe(specThreat(state, enemy));
+    expect(threat).toBeLessThan(750);
+  });
 });
 
 describe('I5 other seats’ groups do not change an enemy threat', () => {
@@ -237,6 +300,56 @@ describe('I9 map insertion order does not change a score', () => {
     expect(specPendingCloses(copies[1] ?? origin, seatOf(origin, 2)).map((row) => row.loot)).toEqual(
       specPendingCloses(origin, seatOf(origin, 2)).map((row) => row.loot),
     );
+  });
+
+  it('I9 pending closes stay in arrow-id order when groups were inserted reversed', () => {
+    const origin = denyBoard('G1');
+    const enemy = seatOf(origin, 0);
+    const groups = new Map([
+      [arrow('-1,5,2'), { owner: enemy, heads: 8, spent: 0 as const }],
+      ...[...origin.groups].toReversed(),
+    ]);
+    expect(pendingCloses(geometry, { ...origin, groups }, enemy).map((row) => String(row.tip))).toEqual([
+      String(arrow('-1,4,0')),
+      String(arrow('-1,5,2')),
+    ]);
+  });
+
+  it('I9 pending closes stay in strict arrow-id order', () => {
+    // V8's toSorted still orders distinct ids when the comparator is not strict. Arrow-id order is.
+    const origin = g1SecondTip();
+    const enemy = seatOf(origin, 0);
+    const original = Array.prototype.toSorted;
+    const strict: typeof Array.prototype.toSorted = function (compare) {
+      if (compare !== undefined) {
+        const items: readonly unknown[] = Array.from(this as readonly unknown[]);
+        for (const item of items) {
+          if (compare(item, item) !== 0) throw new Error('arrow-id order must report an id equal to itself');
+        }
+        for (let i = 0; i < items.length; i += 1) {
+          for (let j = i + 1; j < items.length; j += 1) {
+            const forward: unknown = compare(items[i], items[j]);
+            const back: unknown = compare(items[j], items[i]);
+            if (typeof forward !== 'number' || typeof back !== 'number') {
+              throw new Error('arrow-id order must return a number');
+            }
+            if (Math.sign(forward) !== -Math.sign(back)) {
+              throw new Error('arrow-id order must be antisymmetric');
+            }
+          }
+        }
+      }
+      return original.call(this, compare) as unknown[];
+    };
+    Array.prototype.toSorted = strict;
+    try {
+      expect(pendingCloses(geometry, origin, enemy).map((row) => String(row.tip))).toEqual([
+        String(arrow('-1,4,0')),
+        String(arrow('-1,5,2')),
+      ]);
+    } finally {
+      Array.prototype.toSorted = original;
+    }
   });
 });
 
