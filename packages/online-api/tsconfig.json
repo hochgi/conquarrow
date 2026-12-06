@@ -20,6 +20,7 @@
     "../web/src/botFinish.ts",
     "../web/src/botNeverIdle.ts",
     "../web/src/botTempo.ts",
+    "../web/src/botDenyClose.ts",
     "../web/src/byokBot.ts",
     "../web/src/byokConfig.ts",
     "../web/src/targets.ts"

@@ -43,7 +43,8 @@ export type FindingKind =
   | 'close'
   | 'close_path'
   | 'attack'
-  | 'merge_pair';
+  | 'merge_pair'
+  | 'deny_close';
 
 export interface Finding {
   readonly kind: FindingKind;

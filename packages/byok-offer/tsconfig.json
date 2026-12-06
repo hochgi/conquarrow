@@ -18,7 +18,8 @@
     "../web/src/botMission.ts",
     "../web/src/botFinish.ts",
     "../web/src/botNeverIdle.ts",
-    "../web/src/botTempo.ts"
+    "../web/src/botTempo.ts",
+    "../web/src/botDenyClose.ts"
   ],
   "references": [
     { "path": "../contracts" },

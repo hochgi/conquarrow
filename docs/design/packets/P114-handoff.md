@@ -12,7 +12,9 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
 - [x] Phase 1 — spec author (this branch): overview, core/edge features, SCENARIOS.md, packet doc, index row,
       baseline sim on main (seeds 1–6) and `scripts/p114-sim.ts`. **Status: awaiting review** (Gilad's 2026-12-06
       answers on D6/D8/D9 unblock phase 2; formal review of the rest is still pending).
-- [ ] Phase 2 — red (test-author).
+- [x] Phase 2 — red (test-author). Suite compiles; failures are missing behaviour
+      (`P114: not implemented`, missing `deny_close` / tags / stamp, or the pre-P114
+      chooser). **Status of the spec stays awaiting review.**
 - [ ] Phase 3 — green (coder).
 - [ ] Phase 4 — verify, mutation, simulator gate, PR.
 
@@ -25,8 +27,9 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
 - Packet: `docs/design/packets/P114-deny-close.md`. Baseline: `docs/design/packets/data/P114-baseline.md`.
 
 ## Resume in OpenCode
-Next stage: **phase 2 (red, @test-author)**. Gilad's 2026-12-06 answers on the three product questions unblock
-phase 2; the spec status stays **awaiting review** (formal acceptance of the rest is still pending).
+Next stage: **phase 3 (green, @coder)**. Phase 2 is red for missing behaviour. The spec status stays
+**awaiting review** (formal acceptance of the rest is still pending). Do not retune `BOT_DENY_CLOSE`.
+If B1/C12 stays red after every finding and credit scenario is green, record both plans' scores here and stop.
 
 ```sh
 cd /workspace/conquarrow && git fetch upstream && git checkout p114-deny-close-spec && git pull
@@ -65,6 +68,30 @@ denied by attack 13 · deniable by one attack 15 · closed next 394. Mean lead r
 
 Gate: S0 `off` = baseline exactly; S1 denied-by-attack (`on`) > 13; S2 converted ≤ 110; S3 lead r10/r20/r40 ≤
 1.49 / 1.79 / 3.05; S4 mixA+mixB strength ratio ≥ 0.95; S5 secs on/off ≤ 1.15.
+
+## Phase 2 result (red)
+
+Fixture oracle (`assertFixtureOracle`) reproduces every Fixtures-table number on the literal boards, including
+G7 within 1e-4 (551.552063…, 100.825467…, 652.377531…) and the E19 sweep (relief exactly at h = 2, 4, 8, 16).
+Pre-P114 `chooseMove` / `chooseTurnBeam` on G1, B1, G8, G11 match the table. C12 is red because B1's beam is
+still `-2,4,0→-1,4,2×2, -1,4,2→-1,3,0×2, endTurn`.
+
+Green on purpose (already true, must stay true): E18 (apply counts), E20–E21 (a save without a numeric
+`denyClose` keeps the rest), I1 chooser identity under `weight: 0`, I12 (the skeleton does not mention
+`RulesPort`), SCENARIOS.md 1 `none`. Web has no fast-check; invariants 5/9/11 sweep the named ranges
+exhaustively. I1 does not re-run the P85/P110 beam suites — those pins are phase 3 step 9, with `weight: 0`.
+
+`botDenyClose.ts` is on the byok-offer and online-api `include` lists so the offer test typechecks. That is
+plan step 7's include, done now; no production wiring.
+
+### Spec gap (diagram 1 delay vs the offer's `cut` tag)
+
+SCENARIOS.md 1 delay says the rows `-2,5,0 → -1,5,0` ×1 and ×2 "tags include cut and delays_close:A".
+The offer's `cut` tag means the exit lies on an enemy trail (`prompt.ts` `cutOrNearTrailTags`). Those exits
+are `-1,5,0`, which is not on A's trail, so the rows are `tags=homeward,near_trail:A` today. Findings still
+classify the step as `cut` (`isCutMove`). The Fixtures table only requires `delays_close:A`. The delay test
+asserts that tag and does not require the offer `cut` tag — a correct phase 3 (append deny tags, do not
+retcon `cut`) would otherwise stay red. Reviewer: confirm the diagram's `cut` is loose language.
 
 ## Resolved 2026-12-06 (Gilad: leave weights tunable and refine as we playtest)
 No open product questions remain. The three that were held for Gilad are now decisions (see the spec D6, D8, D9):

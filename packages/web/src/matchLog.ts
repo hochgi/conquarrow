@@ -162,6 +162,14 @@ export interface HeuristicRivalry {
 export interface HeuristicStamp {
   readonly impl: HeuristicImpl;
   readonly rivalry: HeuristicRivalry;
+  /**
+   * P114 D13. Absent on a save from before this packet. A reader keeps it only
+   * when both fields are numbers, and otherwise drops only this field.
+   */
+  readonly denyClose?: {
+    readonly weight: number;
+    readonly delayOnly: number;
+  };
 }
 
 export interface MatchLog {

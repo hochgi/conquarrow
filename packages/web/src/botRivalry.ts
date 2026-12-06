@@ -29,6 +29,17 @@ export type BotRivalry = {
 
 export const BOT_RIVALRY: BotRivalry = { leaderPull: 2, shareForce: 1, attackOdds: true };
 
+/**
+ * P114 D6. Provisional starting values, tunable config, never hardcoded in the
+ * reading. `weight: 0` is the pre-P114 seat, bit for bit.
+ */
+export type BotDenyClose = {
+  readonly weight: number;
+  readonly delayOnly: number;
+};
+
+export const BOT_DENY_CLOSE: BotDenyClose = { weight: 0.5, delayOnly: 0.25 };
+
 /** The own-side weights of `evaluate`; material reuses them, no new constant. */
 export const MATERIAL_WEIGHTS = { heads: 120, territory: 25, shares: 100 } as const;
 

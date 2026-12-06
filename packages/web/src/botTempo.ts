@@ -340,6 +340,12 @@ const wonRace = (
 };
 
 /**
+ * P114: the existing won race, exported under the name the deny-close reading
+ * calls. `interceptOf` keeps calling {@link wonRace}. No behaviour change.
+ */
+export const raceAgainst = wonRace;
+
+/**
  * `undefined`, or the won race of decision 4 at the turn's start state.
  * Enemies in ascending PlayerId; among won races the fewest my-turns; ties
  * keep the lower PlayerId.
