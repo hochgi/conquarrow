@@ -126,7 +126,7 @@ export const pendingCloses = (
 ): readonly PendingClose[] => {
   const trail = state.trails.get(enemy);
   if (trail === undefined) return [];
-  // Stryker disable next-line ConditionalExpression: an empty trail has no pending close; tipsOf returns [] either way
+  // Stryker disable next-line ConditionalExpression: an empty trail has no pending close; tipsOf returns [] either way. `if (true)` returns [] for every trail, the same outcome as the `!==` mutant, which C1's pendingCloses assertions kill. Stryker cannot disable one replacement of this mutator.
   if (trail.size === 0) return [];
   const ctx: ClaimCtx = { state, enemy, trail, borders: spawnerBorders(geometry, state) };
   const out: PendingClose[] = [];
