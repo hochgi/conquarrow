@@ -25,7 +25,8 @@ import {
   turnsToClose,
 } from './botClose';
 import { distanceToTerritory, grainDistance, homewardPath } from './botEvaluate';
-import { BOT_RIVALRY, leaderWeights, materialOf, shareValues } from './botRivalry';
+import { closeReliefOf, closeThreatsOf, denyCloseCredit, isDenial } from './botDenyClose';
+import { BOT_DENY_CLOSE, BOT_RIVALRY, leaderWeights, materialOf, shareValues } from './botRivalry';
 import {
   isSidewaysDirt,
   originTerritoryOf,
@@ -43,7 +44,8 @@ export type FindingKind =
   | 'close'
   | 'close_path'
   | 'attack'
-  | 'merge_pair';
+  | 'merge_pair'
+  | 'deny_close';
 
 export interface Finding {
   readonly kind: FindingKind;
@@ -401,6 +403,31 @@ const compareFindings = (a: Finding, b: Finding): number => {
 
 const scoreOf = (reward: number, cost: number): number => reward * 100 - cost * 10;
 
+/** Origin threats computed once per `collectFindings` call (D8 / D11). */
+type DenyScan = {
+  readonly geometry: GeometryPort;
+  readonly state: GameState;
+  readonly me: PlayerId;
+  readonly threats: ReadonlyMap<PlayerId, number>;
+};
+
+const denyCloseFinding = (scan: DenyScan, move: StepMove, after: GameState): Finding | undefined => {
+  // Stryker disable next-line ConditionalExpression: an empty threat map yields no relief, so `if (false)` still returns undefined. `if (true)` emits no deny_close, the same outcome as `!==`, which a denial finding kills. Stryker cannot disable one replacement of this mutator.
+  if (scan.threats.size === 0) return undefined;
+  const reliefs = closeReliefOf(scan.geometry, after, scan.me, scan.threats);
+  if (!isDenial(reliefs)) return undefined;
+  const reward = denyCloseCredit(scan.geometry, scan.state, after, scan.me);
+  return {
+    kind: 'deny_close',
+    from: move.from,
+    goal: move.exit,
+    cost: 1,
+    reward,
+    score: scoreOf(reward, 1),
+    move,
+  };
+};
+
 const territoryOf = (state: GameState, player: PlayerId): number => {
   let n = 0;
   for (const owner of state.territory.values()) if (owner === player) n += 1;
@@ -755,6 +782,11 @@ export const collectFindings = (
   const openShares = openSpawnerBorders(geometry, state);
   const found: Finding[] = [];
   const seenMove = new Set<string>();
+  // D8 / D11: one origin reading, before the step loop, and only when the term is on.
+  const denyScan: DenyScan | undefined =
+    BOT_DENY_CLOSE.weight > 0
+      ? { geometry, state, me, threats: closeThreatsOf(geometry, state, me) }
+      : undefined;
   // P110: cut and attack rewards scale with the victim's leader weight.
   const weights = leaderWeights(state, me, materialOf(state, shareValues(geometry, state)));
 
@@ -800,6 +832,10 @@ export const collectFindings = (
         score: scoreOf(reward, cost),
         move,
       });
+    }
+    if (denyScan !== undefined) {
+      const denial = denyCloseFinding(denyScan, move, after);
+      if (denial !== undefined) push(denial);
     }
     const dest = state.groups.get(move.exit);
     // P110: the fight is deterministic, so its odds are exact. An attack is a
@@ -906,6 +942,7 @@ export const bestFindingMove = (
     'close',
     'claim_share',
     'cut',
+    'deny_close',
     'intercept',
     'attack',
     'close_path',
