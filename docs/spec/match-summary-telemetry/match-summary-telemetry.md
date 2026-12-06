@@ -32,13 +32,15 @@ summary from moves alone.
 | **summary** | `MatchSummary` counters on the adapter match log |
 | **batch** | the `moves` list passed to one `appendMovesWithSummary` |
 | **close (proxy)** | some player's territory *count* increased in the batch |
-| **cut (proxy)** | some player's trail *size* decreased and that player did **not** gain territory in the same batch |
+| **cut** | the `trailCuts` count the caller passes — the number of `trailCut` events in the batch. The trail-shrink proxy is superseded by P113. |
 | **firstCloseAt** | index into `log.moves` of the first move of the first closing batch |
 | **over** | `victory.kind === 'over'` (P29); equivalently `state.winner` is set |
 | **line** | `formatMatchSummary` output, shown only when over |
 
-These proxies are **not** SPEC §7 closure or §6 cut. A conversion that nets
-tiles is a close here. Claiming your own trail on a landing is not a cut here.
+The close proxy is **not** SPEC §7 closure. A conversion that nets tiles is
+a close here. The cut counter is no longer a trail-size proxy: P113 counts
+`trailCut` events. Claiming your own trail is not a `trailCut`, so it does
+not increment `cuts`.
 
 ## Fold (normative)
 
@@ -49,31 +51,23 @@ gainers(before, after) =
   { p in before.players ∪ after.players
     | territoryCount(after, p) > territoryCount(before, p) }
 
-trailSize(state, player) = state.trails.get(player)?.size ?? 0
-
-cutVictims(before, after) =
-  { p | trailSize(after, p) < trailSize(before, p)
-        and p not in gainers
-        and p still has a piece in after }
-```
-
-A **piece** is a group that player owns, a trail arrow, or a territory arrow.
-P39: a vanished seat's trail drop is not a cut. A living player's still is.
-
-foldMatchSummary(summary, moves, before, after, movesLoggedBefore):
+foldMatchSummary(summary, moves, before, after, movesLoggedBefore, trailCuts):
   if moves is empty: return summary
   steps    += count of kind step
   endTurns += count of kind endTurn
   if gainers nonempty: closes += 1
-  if cutVictims nonempty: cuts += 1
+  cuts     += trailCuts
   if gainers nonempty and firstCloseAt is unset:
     firstCloseAt = movesLoggedBefore
   return summary
 ```
 
+P113 superseded the trail-shrink proxy (one per batch, living non-gainer).
+`cuts` adds the `trailCuts` argument: the number of `trailCut` log events
+in the batch. `closes` is unchanged. Trail size is not read.
+
 Count territory with **one scan** of each state's `territory` map (not
-`players × territory`). Trail sizes read the per-player sets; missing set
-is 0.
+`players × territory`).
 
 `appendMovesWithSummary` appends `moves` and replaces `summary` with the
 fold. `appendMoves` appends and does **not** fold.
@@ -103,7 +97,9 @@ App passes `matchSummaryLine(victory.kind === 'over', log.summary)`.
 - `createMatchLog` sets `summary` to zeros (`firstCloseAt` unset).
 - `loadLastMatchLog`: parse failure → `undefined`; parsed object with
   missing `summary` → same object with `emptyMatchSummary()`.
-- `serializeMatchLog` / download include `summary`.
+- `serializeMatchLog` includes the stored `summary`. The Download log file
+  is the P113 export: its `summary.cuts` is recomputed from `trailCut`
+  events, and the other summary fields are the stored ones.
 
 ## App wiring (normative)
 
@@ -113,8 +109,8 @@ not render `App restore incomplete`.
 ```
 record(moves, next, before?, byokDelta?, byokSeat?):
   if moves empty: return
-  if before defined: appendMovesWithSummary
-  else: append moves, leave summary as-is
+  if before defined: appendMovesWithSummary (P113: pass trailCuts and the clock)
+  else: append moves, leave summary as-is (P113: still stamp the clock onto loggedAt)
   withWinner; optional withByokStats; saveMatchLog
 
 commitApplied → record(..., before = stateRef.current)
@@ -142,19 +138,20 @@ flowchart TD
   or the move list.
 - When no player's territory count increases, the system shall not
   increment `closes` or set `firstCloseAt`.
-- When a player's trail shrinks and that player's territory count
+- ~~When a player's trail shrinks and that player's territory count
   increased in the same batch, the system shall not treat that shrink as a
-  cut.
+  cut.~~ — **superseded by P113.** `cuts` adds the `trailCuts` argument.
+  A trail shrink is not itself a cut. See
+  `docs/spec/local-match-export/local-match-export.md` D8.
 - ~~When a player's trail shrinks and that player's territory count did not
-  increase, the system shall increment `cuts`.~~ — **superseded by P39:** only
-  while that player still holds a piece after the batch. A vanished seat's
-  trail drop is not a cut. See `docs/spec/seat-vanish-fx/seat-vanish-fx.md`.
+  increase, the system shall increment `cuts`.~~ — superseded by P39, then
+  **superseded again by P113.** The trail-shrink proxy is not the counter.
 - When `firstCloseAt` is already set, a later close shall not change it.
 - When `victory.kind` is not `over`, `matchSummaryLine` shall be undefined.
 - When `victory.kind` is `over` and a summary exists, `matchSummaryLine`
   shall equal `formatMatchSummary`.
-- Equal `(summary, moves, before, after, movesLoggedBefore)` shall yield
-  equal folded summaries.
+- Equal `(summary, moves, before, after, movesLoggedBefore, trailCuts)` shall
+  yield equal folded summaries.
 - `foldMatchSummary` shall not call `Date.now` or `Math.random`.
 - The rules engine shall be unchanged: no edit to `packages/rules-core`.
 - Loading a stored log that lacks `summary` shall yield empty counters and
@@ -165,7 +162,8 @@ flowchart TD
 - What a closure or a cut *is* in the rules — P05b / P06.
 - Win banner / shine — P29.
 - Match-log seats / BYOK stats — already shipped.
-- Reconstructing counters from a moves-only file.
+- Reconstructing `closes` from a moves-only file. P113 recomputes `cuts`
+  from `trailCut` events at export.
 
 ## Scenario count
 

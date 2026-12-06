@@ -43,6 +43,7 @@ Feature: Match summary telemetry — counters and the over line
       And cuts is 0
       And firstCloseAt is the movesLoggedBefore index
 
+    @superseded-P113 # cuts count trailCut events, not a trail shrink (local-match-export D8)
     Scenario: Enemy trail shrink without that player gaining territory is a cut
       Given player B's trail is smaller after than before
       And no player's territory count increased

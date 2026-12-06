@@ -16,3 +16,10 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/**
+ * Vite `define` (P113 D4). The config sets it from `git rev-parse`. Vitest
+ * defines the same sha. A failed git read, or a missing define, is absent, and
+ * `buildStampFrom` falls back to `"dev"`.
+ */
+declare const __CONQUARROW_BUILD__: string | undefined;

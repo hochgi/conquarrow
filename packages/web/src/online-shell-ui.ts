@@ -17,7 +17,9 @@ import {
   type PagesLobbyMode,
   type PlannedSeatKind,
 } from '@conquarrow/contracts';
+import { BUILD_STAMP } from './buildStamp';
 import { styleFor } from './colors';
+import { heuristicStamp } from './localExport';
 import { createMatchLog, type MatchLog, type SeatDriverLog } from './matchLog';
 import { seatPlayerId, type SeatPlan } from './seatPlan';
 
@@ -205,6 +207,8 @@ export const logFromOnlineBoard = (
     seats: seatLogs,
     humanSeat: human,
     botSeat: bot,
+    build: BUILD_STAMP,
+    heuristic: heuristicStamp(),
   });
 };
 

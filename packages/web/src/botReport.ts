@@ -10,6 +10,8 @@ import type {
   PlayerId,
   RulesPort,
 } from '@conquarrow/contracts';
+import { logEventsOf } from '@conquarrow/rules-core';
+import { trailCutsOf } from './localExport';
 import { foldMatchSummary, emptyMatchSummary } from './matchLog';
 import {
   chooseTurnBeam,
@@ -122,8 +124,11 @@ export const selfPlayMetrics = (
         if (move.count > 1) countGt1 += 1;
       }
       const before = state;
-      state = args.rules.apply(state, move);
-      summary = foldMatchSummary(summary, [move], before, state, logged);
+      const after = args.rules.apply(state, move);
+      summary = foldMatchSummary(summary, [move], before, after, logged, {
+        trailCuts: trailCutsOf(logEventsOf(args.geometry, { before, after, move })),
+      });
+      state = after;
       logged += 1;
       if (move.kind === 'endTurn') endTurns += 1;
     }

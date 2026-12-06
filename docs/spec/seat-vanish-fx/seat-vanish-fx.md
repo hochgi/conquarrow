@@ -2,7 +2,8 @@
 
 **Packet:** [P39 — Flicker-then-fade when a seat vanishes](../../design/packets/P39-seat-vanish-fx.md)
 **SPEC:** §9 (vanish still *clears*), §6.1 (evaporation stays cut-only), §11 item 45 (**resolved: presentation, not a new trigger**).
-**Layer:** `packages/web` event / present / BoardFx / sound, and the P32 cut proxy.
+**Layer:** `packages/web` event / present / BoardFx / sound. The playtest
+cut counter is P113's `trailCuts` argument, not a trail-size proxy.
 **Features:** [core](./seat-vanish-fx.core.feature) · [edge cases](./seat-vanish-fx.edge-cases.feature)
 
 ## Purpose
@@ -146,22 +147,17 @@ Do not retune any other `FX_MS` / `FX_OFFSET_MS` value.
 Falling, longer than `cutSnap` (sawtooth 740 → 180 over 130 ms). Ordinary
 movement stays silent. `AUDIBLE_KINDS` gains this one kind.
 
-## P32 cut proxy (normative)
+## Playtest cut count (normative)
 
-Supersedes `docs/spec/match-summary-telemetry/match-summary-telemetry.md`
-invariant *"When a player's trail shrinks and that player's territory count did
-not increase, the system shall increment `cuts`"*:
-
-```
-vanished(before, after, p) = hadPieces(before, p) and not hadPieces(after, p)
-
-cutVictims(before, after) =
-  { p | trailSize(after, p) < trailSize(before, p)
-        and p not in gainers
-        and not vanished(before, after, p) }
-```
-
-A living player's trail shrink is still a cut. A vanished player's is not.
+P113 superseded the trail-shrink proxy this section used to state. A trail
+getting smaller does not itself increment `cuts`, whether or not the seat
+vanished. `foldMatchSummary` adds the `trailCuts` it is given — the number
+of `trailCut` events in the batch
+([local-match-export D8](../local-match-export/local-match-export.md#d8--the-cut-count-matches-a-replay-of-the-file)).
+A vanished seat emits no `trailCut` (invariant 2), so a caller that passes
+that count still adds 0 for the vanish. Invariant 12 stays: omitting the
+count, or passing 0, does not increment `cuts` for the vanished seat's
+trail drop.
 
 ## Flow
 

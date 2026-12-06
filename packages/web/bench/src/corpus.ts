@@ -3,8 +3,9 @@
  *
  * A log is `{version, config, seats, moves, summary}` (`matchLog.ts`). Replay
  * folds `foldMatchSummary` once per move — the app's bot path logs one move per
- * apply — and must land on the log's own `summary` exactly; if it does not, the
- * loader is wrong (or the log predates a rules change), and the test says so.
+ * apply — passing that move's `trailCut` count, and must land on the log's own
+ * `summary` exactly; if it does not, the loader is wrong (or the log predates a
+ * rules change), and the test says so.
  *
  * A **position** is the state before a seat's first step of a turn: the opening,
  * and the state after every `endTurn`, while nobody has won and the seat to move
@@ -17,9 +18,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { GameState, MatchConfig, Move, PlayerId } from '@conquarrow/contracts';
 import { makeMatch } from '@conquarrow/geometry-tiling';
+import { logEventsOf } from '@conquarrow/rules-core';
 import { hasLegalStep } from '../../src/autoEndTurn';
+import { trailCutsOf } from '../../src/localExport';
 import { emptyMatchSummary, foldMatchSummary, type MatchSummary } from '../../src/matchLog';
-import { rules } from './board';
+import { geometry, rules } from './board';
 import { parseMove } from '../../src/moves';
 
 const benchDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -128,7 +131,9 @@ const walk = (log: CorpusLog, visit: (state: GameState, index: number) => void):
   visit(state, 0);
   for (const [index, move] of log.moves.entries()) {
     const after = rules.apply(state, move);
-    summary = foldMatchSummary(summary, [move], state, after, index);
+    summary = foldMatchSummary(summary, [move], state, after, index, {
+      trailCuts: trailCutsOf(logEventsOf(geometry, { before: state, after, move })),
+    });
     state = after;
     if (move.kind === 'endTurn') visit(state, index + 1);
   }

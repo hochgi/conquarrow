@@ -73,12 +73,19 @@ import {
   lobbyLibraryDue,
   logFromOnlineBoard,
 } from './online-shell-ui';
+import { BUILD_STAMP } from './buildStamp';
+import {
+  downloadMatchLog,
+  heuristicStamp,
+  recordCuts,
+  savedDownloadText,
+} from './localExport';
 import type { ByokRunStats, MatchLog, SeatDriverLog } from './matchLog';
 import {
+  appendMoves,
   appendMovesWithSummary,
   createMatchLog,
   downloadJsonText,
-  downloadMatchLog,
   matchSummaryLine,
   saveMatchLog,
   withByokStats,
@@ -88,9 +95,7 @@ import {
   LOCAL_RESUME_MODE,
   browserResumeBacking,
   createResumeStore,
-  downloadRawText,
   liveResumeMode,
-  parseResumeLog,
   persistResume,
   replayResumeLog,
   resumeOffer,
@@ -770,12 +775,16 @@ export const App = (): ReactElement => {
       byokSeat?: PlayerId,
     ): void => {
       if (moves.length === 0) return;
+      // Stryker disable next-line all -- no DOM harness; the leaf clock is Date.now (D10). The tested seam is the injected clock.
+      const clock = () => Date.now();
       setLog((prev) => {
         if (prev === undefined) return prev;
+        // Stryker disable next-line all -- no DOM harness; recordCuts holds the decision and is tested.
+        const cuts = beforeState !== undefined ? recordCuts(geometry, rules, beforeState, moves) : 0;
         const base =
           beforeState !== undefined
-            ? appendMovesWithSummary(prev, moves, beforeState, nextState)
-            : { ...prev, moves: [...prev.moves, ...moves] };
+            ? appendMovesWithSummary(prev, moves, beforeState, nextState, clock, cuts)
+            : appendMoves(prev, moves, clock);
         let updated = withWinner(base, nextState.winner);
         if (byokDelta !== undefined) updated = withByokStats(updated, byokDelta, byokSeat);
         saveMatchLog(updated);
@@ -1818,6 +1827,8 @@ export const App = (): ReactElement => {
       seats: seatLogs,
       humanSeat: human,
       botSeat: undefined,
+      build: BUILD_STAMP,
+      heuristic: heuristicStamp(),
     });
     saveMatchLog(nextLog);
     setLog(nextLog);
@@ -1879,12 +1890,9 @@ export const App = (): ReactElement => {
   const downloadSaved = (): void => {
     const raw = resumeStore.readRaw();
     if (raw === undefined) return;
-    const parsed = parseResumeLog(raw);
-    if (parsed.ok) {
-      downloadMatchLog(parsed.log);
-      return;
-    }
-    downloadRawText('conquarrow-resume.json', raw);
+    // Stryker disable next-line all -- no DOM harness; the leaf clock is Date.now (D9). The tested seam is the injected clock.
+    const chosen = savedDownloadText(raw, { geometry, rules, clock: () => Date.now() });
+    downloadJsonText(chosen.text, chosen.filename);
   };
 
   const resumeSaved = (): void => {
@@ -1956,6 +1964,8 @@ export const App = (): ReactElement => {
       seats: seatLogs,
       humanSeat: human,
       botSeat: bots[0],
+      build: BUILD_STAMP,
+      heuristic: heuristicStamp(),
     });
     saveMatchLog(nextLog);
     persistResume(resumeStore, nextLog, LOCAL_RESUME_MODE);

@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # E12 diffs against main. A PR checkout is the head only.
+      - run: git fetch --no-tags --depth=1 origin main:main
       - uses: pnpm/action-setup@v4
         with:
           version: 11.9.0

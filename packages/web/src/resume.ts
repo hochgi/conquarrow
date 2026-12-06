@@ -16,7 +16,7 @@ import {
   emptyMatchSummary,
   serializeMatchLog,
 } from './matchLog';
-import type { ByokRunStats, MatchLog, MatchSummary, SeatDriverLog } from './matchLog';
+import type { ByokRunStats, HeuristicStamp, MatchLog, MatchSummary, SeatDriverLog } from './matchLog';
 import { parseMove } from './moves';
 import { driverSeat, emptyByokFields } from './seatPlan';
 import type { DriverSeatConfig, SeatKind, SeatPlan } from './seatPlan';
@@ -234,6 +234,36 @@ const readSummary = (raw: unknown): MatchSummary => {
   };
 };
 
+const isRecord = (raw: unknown): raw is Record<string, unknown> =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw);
+
+/** A string with a non-whitespace character. Blank and non-strings are omitted. */
+const readBuild = (raw: unknown): string | undefined =>
+  typeof raw === 'string' && raw.trim().length > 0 ? raw : undefined;
+
+const isHeuristicImpl = (value: unknown): value is HeuristicStamp['impl'] =>
+  value === 'beam-v1' || value === 'greedy-v1';
+
+/** Kept only when impl and the three rivalry fields have their written types. */
+const readHeuristic = (raw: unknown): HeuristicStamp | undefined => {
+  if (!isRecord(raw) || !isHeuristicImpl(raw['impl'])) return undefined;
+  const rivalry = raw['rivalry'];
+  if (!isRecord(rivalry)) return undefined;
+  const leaderPull = rivalry['leaderPull'];
+  const shareForce = rivalry['shareForce'];
+  const attackOdds = rivalry['attackOdds'];
+  if (typeof leaderPull !== 'number' || typeof shareForce !== 'number' || typeof attackOdds !== 'boolean') {
+    return undefined;
+  }
+  return { impl: raw['impl'], rivalry: { leaderPull, shareForce, attackOdds } };
+};
+
+/** An array is kept. An entry that is not a non-empty string becomes a hole. */
+const readLoggedAt = (raw: unknown): readonly (string | undefined)[] | undefined => {
+  if (!Array.isArray(raw)) return undefined;
+  return raw.map((entry) => (typeof entry === 'string' && entry.length > 0 ? entry : undefined));
+};
+
 const readOptionalPlayer = (raw: unknown, where: string): PlayerId | undefined => {
   if (raw === undefined || raw === null) return undefined;
   if (typeof raw !== 'string' || raw.length === 0) throw new Error(`${where} is not a string`);
@@ -247,10 +277,16 @@ const readMatchLog = (raw: unknown): MatchLog => {
   if (!isBotMode(botMode)) throw new Error('resume save bot mode is unknown');
   const vsBot = rec['vsBot'];
   if (typeof vsBot !== 'boolean') throw new Error('resume save vsBot is not a boolean');
+  const build = readBuild(rec['build']);
+  const heuristic = readHeuristic(rec['heuristic']);
+  const loggedAt = readLoggedAt(rec['loggedAt']);
   return {
     version: MATCH_LOG_VERSION,
     config: readConfig(rec['config']),
     startedAt: stringField(rec, 'startedAt', 'resume save'),
+    ...(build === undefined ? {} : { build }),
+    ...(heuristic === undefined ? {} : { heuristic }),
+    ...(loggedAt === undefined ? {} : { loggedAt }),
     vsBot,
     botMode,
     seats: readSeats(rec['seats']),

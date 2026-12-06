@@ -79,6 +79,12 @@ detailed form of an item; this file is the short list and the order.
 - **Tune P110's `BOT_RIVALRY`.** `leaderPull 2` is a first guess; the 3-seed A/B (packet
   P110 *Result*) moved leader-directed damage 36.7% → 53.3% but the r40 lead only on two seeds of
   three. Re-measure after Gilad's next 6-seat game; consider a weight read from the search root.
+  The download now stamps the weights the match started with ([P113](packets/P113-local-match-export.md)).
+- **A local bot burst shares one timestamp.** P113 stamps `at` when the batch is logged.
+  A synchronous heuristic turn does not show per-move pace. Online does, because the server
+  clocks each apply.
+- **A local BYOK download has no reply line.** Offer indices are not stored. The seat's
+  kind, model, and `byokStats` are the record. Source: P113.
 - **Snowball rules levers (Gilad's call).** Conversion yield, catch-up income, `SPAWNER_BANDS`
   in `MatchConfig` (2026-11-25 match analysis, proposals 5–7).
 - **The heuristic seat does not flank.** P92/P93 issue review 2026-11-16.
