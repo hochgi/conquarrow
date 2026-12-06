@@ -17,7 +17,10 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
       chooser). **Status of the spec stays awaiting review.**
 - [x] Phase 3 — green (coder). `pnpm verify` exits 0 (9671 passed, 1 skipped). C12 (B1) green.
       No weight tuning, no suppressions, no existing-test edits. Spec status stays **awaiting review**.
-- [x] Phase 4 — verify, mutation, simulator gate (all pass; see *Phase 4 result*). PR pending Phase 5 review.
+- [x] Phase 4 — verify, mutation, simulator gate (all pass; see *Phase 4 result*).
+- [x] Phase 5 — review: ship-ready, no must-fix kickbacks; all 5 suppressions accepted. Three text-only
+      should-fixes applied before merge (SCENARIOS delay wording, one suppression comment clause, stale
+      spec header). Spec status stays **awaiting review** until Gilad accepts.
 
 ## Read first
 - Spec: `docs/spec/heuristic-deny-close/heuristic-deny-close.md` — Terms, D1–D15, *Module surface*, *Fixtures*

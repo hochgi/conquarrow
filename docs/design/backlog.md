@@ -80,6 +80,10 @@ detailed form of an item; this file is the short list and the order.
   P110 *Result*) moved leader-directed damage 36.7% → 53.3% but the r40 lead only on two seeds of
   three. Re-measure after Gilad's next 6-seat game; consider a weight read from the search root.
   The download now stamps the weights the match started with ([P113](packets/P113-local-match-export.md)).
+- **Tune P114's `BOT_DENY_CLOSE`.** `{weight: 0.5, delayOnly: 0.25}` are provisional starting values
+  (Gilad, 2026-12-06), refined via playtests over time by editing only that config object — the P113
+  export stamps the weights a match started with (`denyClose`). Revisit then: pure delays as findings
+  (currently beam-credit only) and `cut` ranked above `deny_close` in `chooseMove`.
 - **A local bot burst shares one timestamp.** P113 stamps `at` when the batch is logged.
   A synchronous heuristic turn does not show per-move pace. Online does, because the server
   clocks each apply.
