@@ -320,9 +320,9 @@ describe('I9 map insertion order does not change a score', () => {
     const origin = g1SecondTip();
     const enemy = seatOf(origin, 0);
     const original = Array.prototype.toSorted;
-    const strict: typeof Array.prototype.toSorted = function (compare) {
+    const strict: typeof Array.prototype.toSorted = function (this: readonly unknown[], compare) {
       if (compare !== undefined) {
-        const items: readonly unknown[] = Array.from(this as readonly unknown[]);
+        const items: readonly unknown[] = Array.from(this);
         for (const item of items) {
           if (compare(item, item) !== 0) throw new Error('arrow-id order must report an id equal to itself');
         }
