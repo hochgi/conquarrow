@@ -20,8 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # E12 diffs against main. A PR checkout is the head only.
-      - run: git fetch --no-tags --depth=1 origin main:main
+      # E12 diffs against main. A PR checkout is the head only, and on a
+      # push to main (e.g. a fork sync) that branch is checked out, so
+      # fetching into `main:main` is refused. Fetch the remote-tracking
+      # ref instead; E12 tries `main`, then `origin/main`.
+      - run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - uses: pnpm/action-setup@v4
         with:
           version: 11.9.0
