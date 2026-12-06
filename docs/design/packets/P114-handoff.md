@@ -10,7 +10,8 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
 
 ## State
 - [x] Phase 1 — spec author (this branch): overview, core/edge features, SCENARIOS.md, packet doc, index row,
-      baseline sim on main (seeds 1–6) and `scripts/p114-sim.ts`. **Status: awaiting review** by Gilad.
+      baseline sim on main (seeds 1–6) and `scripts/p114-sim.ts`. **Status: awaiting review** (Gilad's 2026-12-06
+      answers on D6/D8/D9 unblock phase 2; formal review of the rest is still pending).
 - [ ] Phase 2 — red (test-author).
 - [ ] Phase 3 — green (coder).
 - [ ] Phase 4 — verify, mutation, simulator gate, PR.
@@ -24,7 +25,8 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
 - Packet: `docs/design/packets/P114-deny-close.md`. Baseline: `docs/design/packets/data/P114-baseline.md`.
 
 ## Resume in OpenCode
-Next stage: **phase 2 (red, @test-author)**, after Gilad accepts the spec (or answers the open questions below).
+Next stage: **phase 2 (red, @test-author)**. Gilad's 2026-12-06 answers on the three product questions unblock
+phase 2; the spec status stays **awaiting review** (formal acceptance of the rest is still pending).
 
 ```sh
 cd /workspace/conquarrow && git fetch upstream && git checkout p114-deny-close-spec && git pull
@@ -64,11 +66,14 @@ denied by attack 13 · deniable by one attack 15 · closed next 394. Mean lead r
 Gate: S0 `off` = baseline exactly; S1 denied-by-attack (`on`) > 13; S2 converted ≤ 110; S3 lead r10/r20/r40 ≤
 1.49 / 1.79 / 3.05; S4 mixA+mixB strength ratio ≥ 0.95; S5 secs on/off ≤ 1.15.
 
-## Open questions for Gilad
-1. Defaults `weight 0.5`, `delayOnly 0.25` — acceptable starting point? (Weight 0 is the old seat.)
-2. A pure delay (no follow-up) is only beam credit, never a greedy/agent finding. Agree?
-3. In `chooseMove` a cut outranks a denial (G6: the cut is played though the attack denies a bigger close). Keep,
-   or rank `deny_close` above `cut`?
+## Resolved 2026-12-06 (Gilad: leave weights tunable and refine as we playtest)
+No open product questions remain. The three that were held for Gilad are now decisions (see the spec D6, D8, D9):
+1. `BOT_DENY_CLOSE = { weight: 0.5, delayOnly: 0.25 }` are provisional starting values, explicitly tunable config
+   (never hardcoded in the logic), to be refined via playtests over time. Phases 2–4 do not retune them.
+2. A pure delay (no follow-up) stays beam-credit only, never a greedy or agent finding — the spec default for now,
+   revisited in playtests.
+3. Keep `cut` ranked above `deny_close` in `chooseMove` (G6 unchanged) — the spec default for now, revisited in
+   playtests.
 
 ## Probes (not in repo)
 `/workspace/conquarrow-notes/analysis/p114/` — fixture probes and outputs (`fixtures-literal.out`,

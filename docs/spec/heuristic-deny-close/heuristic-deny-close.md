@@ -1,7 +1,8 @@
 # heuristic-deny-close — the heuristic seat values stopping an enemy close
 
 > **Status: awaiting review** (P114). Spec only. Phase 1 of `/spec-to-ship` is done; phases 2–5 have not run.
-> Nothing here is merged and no heuristic code has changed.
+> Nothing here is merged and no heuristic code has changed. Gilad's 2026-12-06 answers on the three product
+> questions (D6, D8, D9 below) unblock phase 2; formal review of the rest of the spec is still pending.
 
 **Packet:** [P114 — The heuristic seat values denying an enemy close](../../design/packets/P114-deny-close.md)
 **Issue:** [#149](https://github.com/hochgi/conquarrow/issues/149) "[12] Heuristic: value attacks that deny an enemy close (don't gate losing attacks)".
@@ -131,7 +132,10 @@ flowchart TD
   enemy's next-turn close is credited at the rate P85 credits my own pending sortie. `delayOnly 0.25` halves it
   again for a bare delay. They are bot weights, not balance values: no force, radius, density, speed, combat
   number, or `dominationN` appears anywhere in this packet. `weight: 0` is the pre-P114 seat **bit for bit**
-  (invariant 1; sim gate S0). The phases after this one do not retune either value; see *Simulator gate*.
+  (invariant 1; sim gate S0). **2026-12-06 (Gilad):** `{ weight: 0.5, delayOnly: 0.25 }` are provisional starting
+  values. They stay in this config object, never hardcoded in the logic, and are refined via playtests over time.
+  Phases 2–4 of this packet do not retune them (see *Simulator gate*); a later playtest retune edits only
+  `BOT_DENY_CLOSE`.
 - **D7 The live beam adds the credit to the terminal.** `botSearch.ts:liveCredit(search, state)` returns
   `liveSortieCredit(…) + denyCloseCredit(search.geometry, search.origin, state, search.me)`, memoised in the
   existing `creditMemo`. Every site that adds `liveCredit` today (incomplete ranking, finalist scoring, the
@@ -144,10 +148,13 @@ flowchart TD
   `{ kind: 'deny_close', from, goal: exit, cost: 1, reward: C(state, after, me), score: scoreOf(reward, 1), move }`.
   The existing `push` dedups by move key, so a step already pushed as `close` or `cut` stays that kind, and a
   winning attack that denies becomes `deny_close` instead of `attack`. A delay gets no finding: the greedy chooser
-  and the agents' baseline only spend a head when the denial can be cashed in. `attackOdds` is untouched: a losing
-  attack is still not an `attack` finding.
+  and the agents' baseline only spend a head when the denial can be cashed in. **2026-12-06 (Gilad):** a pure delay
+  (no follow-up) stays beam-credit only, never a greedy or agent finding — the spec default for now, to be
+  revisited in playtests. `attackOdds` is untouched: a losing attack is still not an `attack` finding.
 - **D9 Priority.** `bestFindingMove`'s order becomes `close, claim_share, cut, deny_close, intercept, attack,
   close_path, approach_spawner, merge_pair`. A close, a share, or a cut is still taken first (fixtures G6, G8).
+  **2026-12-06 (Gilad):** keep `cut` ranked above `deny_close` in `chooseMove` (G6 unchanged) — the spec default
+  for now, to be revisited in playtests.
 - **D10 Missions keep a denial.** `botMission.ts:onMissionStep` returns `true` for a step that matches a
   `deny_close` parent finding (by `from` and `exit`, the existing `findingMatches`), before the mission loop, for
   every mission. No `MissionKind` is added and no gate (`gateCut`, `gateIntercept`, `gateBank`, kite, staging,
@@ -176,7 +183,8 @@ flowchart TD
   same for `botRivalry.ts`).
 - **D15 Out of scope.** Interior-fill estimates; a threat two or more turns away; blocking a landing by standing on
   it; any change to `attackOdds`, `leaderPull`, the reply budget, or P85 caps; conversion exposure of my own lump
-  (backlog, P110 D8); retuning `BOT_DENY_CLOSE` (only Gilad changes a default, after the sim gate is read).
+  (backlog, P110 D8); changing the D6 defaults during phases 2–4 (they are provisional and are refined later via
+  playtest, by editing only `BOT_DENY_CLOSE`).
 
 ## Module surface (what phase 2 compiles against)
 

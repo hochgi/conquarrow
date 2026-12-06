@@ -4,7 +4,8 @@
 > seats and the BYOK fallback) weighs a step, plus two offer row tags for agents.
 > No SPEC.md edit. No contracts, rules-core, protocol or AWS change.
 
-**Status:** spec **awaiting review** (spec-author stage done; phases 2–4 not started). **Depends on:** P54, P55,
+**Status:** spec **awaiting review** (spec-author stage done; Gilad's 2026-12-06 answers on weights, delay findings
+and ranking unblock phase 2; formal review of the rest is still pending). **Depends on:** P54, P55,
 P85, P108, P110, P113. **Issue:** [#149](https://github.com/hochgi/conquarrow/issues/149).
 **Spec:** [heuristic-deny-close](../../spec/heuristic-deny-close/heuristic-deny-close.md),
 [core](../../spec/heuristic-deny-close/heuristic-deny-close.core.feature),
@@ -28,9 +29,12 @@ See the spec, D1–D15. In short:
 2. Full value only with a *follow-up* (the tip is gone, or I win P85's race to its trail); otherwise it is a
    *delay* worth `delayOnly` of it. Credit `C = weight × Σ_E w(E) × Δ(E) × f(E)`, `w` = P110 leader weight.
 3. Weights `BOT_DENY_CLOSE = { weight: 0.5, delayOnly: 0.25 }` in `botRivalry.ts`, next to `BOT_RIVALRY`.
-   `weight: 0` is the pre-P114 seat, bit for bit.
-4. The beam adds `C` in `liveCredit`; findings gain `deny_close` (denials only, ranked after close, claim_share,
-   cut); missions never filter a denial out.
+   These are provisional starting values, explicitly tunable config (never hardcoded in the logic), to be
+   refined via playtests over time (Gilad, 2026-12-06). `weight: 0` is the pre-P114 seat, bit for bit.
+4. The beam adds `C` in `liveCredit`; findings gain `deny_close` (denials only). A pure delay stays beam-credit
+   only, never a greedy or agent finding (spec default for now, revisit in playtests). In the greedy chooser a
+   cut stays ranked above `deny_close` (spec default, G6 unchanged, revisit in playtests). Missions never filter
+   a denial out.
 5. Losing attacks are never gated: P114 adds value, it removes nothing.
 6. Offer rows tag `denies_close:<seat>` / `delays_close:<seat>`, identically for MCP and BYOK agents.
 7. The P113 local export stamp gains `denyClose`.
