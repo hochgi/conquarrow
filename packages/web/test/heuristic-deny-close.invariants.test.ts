@@ -284,9 +284,22 @@ describe('I11 the reading does not special-case a power of two', () => {
   });
 });
 
+/**
+ * Stryker's instrumenter writes `cover.apply(null, arguments)` and `stryCov_*`
+ * helpers into the file this scan reads. Drop only that scaffolding so
+ * `\.apply` still rejects a real call, not the harness.
+ */
+const withoutStrykerScaffold = (src: string): string =>
+  src
+    .replace(/\bcover\s*\.\s*apply\s*\([^)]*\)/g, '')
+    .replace(/\bstryCov\w*\s*(?:\.\s*apply\s*\([^)]*\))?/g, '')
+    .split('\n')
+    .filter((line) => !/\bstryCov\w*\b|\bcover\s*\.\s*apply\b/.test(line))
+    .join('\n');
+
 describe('I12 the deny readings do not apply a move', () => {
   it('I12 botDenyClose does not reference RulesPort, apply, or legalMoves', () => {
-    const src = srcOfDeny();
+    const src = withoutStrykerScaffold(srcOfDeny());
     expect(src).not.toMatch(/RulesPort/);
     expect(src).not.toMatch(/\.apply\b/);
     expect(src).not.toMatch(/legalMoves/);
