@@ -323,13 +323,29 @@ export const recordSource = (app: string): string => {
   return app.slice(start, end);
 };
 
+/** A checkout of the PR head has no local `main`. CI fetches it; try the remotes too. */
+const diffBase = (): string => {
+  for (const ref of ['main', 'origin/main', 'hochgi/main', 'upstream/main']) {
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', ref], {
+        cwd: repoRoot,
+        stdio: 'ignore',
+      });
+      return ref;
+    } catch {
+      // The next ref may exist.
+    }
+  }
+  throw new Error('setup: no main ref to diff against');
+};
+
 export const changedPaths = (): readonly string[] => {
   const listed = (args: readonly string[]): readonly string[] =>
     execFileSync('git', [...args], { cwd: repoRoot, encoding: 'utf8' })
       .split('\n')
       .filter((line) => line.length > 0);
   return [
-    ...listed(['diff', '--name-only', 'main']),
+    ...listed(['diff', '--name-only', diffBase()]),
     ...listed(['ls-files', '--others', '--exclude-standard']),
   ];
 };
