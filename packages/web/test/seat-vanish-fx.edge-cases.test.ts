@@ -128,10 +128,10 @@ describe('Playtest cuts stay honest', () => {
     expect(foldOf(pair).cuts).toBe(0);
   });
 
-  it("A living victim's trail drop still increments cuts", () => {
+  it("A living victim's trail drop does not itself increment cuts", () => {
     const pair = livingBTrailDrop();
     expect(hadPieces(pair.after, B)).toBe(true);
-    expect(foldOf(pair).cuts).toBe(1);
+    expect(foldOf(pair).cuts).toBe(0);
   });
 });
 

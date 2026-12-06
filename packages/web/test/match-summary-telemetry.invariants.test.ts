@@ -143,35 +143,19 @@ describe('match-summary-telemetry invariants', () => {
     }
   });
 
-  it("When a player's trail shrinks and that player's territory count did not increase, the system shall increment cuts.", () => {
-    const cases = [
-      {
-        label: 'B trail shrinks, nobody gains',
-        before: gameState({ trails: [[B, [ARROW_0, ARROW_1]]] }),
-        after: gameState({ trails: [[B, [ARROW_1]]] }),
-        closes: 0,
-      },
-      {
-        label: 'B trail evaporates while A closes',
-        before: gameState({ trails: [[B, [ARROW_0, ARROW_1]]] }),
-        after: gameState({
-          territory: [[ARROW_2, A]],
-          trails: [[B, []]],
-        }),
-        closes: 1,
-      },
-      {
-        label: 'missing trail after is size 0',
-        before: gameState({ trails: [[A, [ARROW_0]]] }),
-        after: gameState(),
-        closes: 0,
-      },
-    ] as const;
-    for (const row of cases) {
-      const folded = foldMatchSummary(zeros(), [oneStep()], row.before, row.after, 0);
-      expect(folded.cuts, row.label).toBe(1);
-      expect(folded.closes, row.label).toBe(row.closes);
-    }
+  it('When trailCuts is given, the system shall add that count to cuts, and a trail shrink shall not.', () => {
+    const shrink = {
+      before: gameState({ trails: [[B, [ARROW_0, ARROW_1]]] }),
+      after: gameState({ trails: [[B, [ARROW_1]]] }),
+    };
+    expect(foldMatchSummary(zeros(), [oneStep()], shrink.before, shrink.after, 0, { trailCuts: 0 }).cuts).toBe(
+      0,
+    );
+    expect(foldMatchSummary(zeros(), [oneStep()], gameState(), gameState(), 0, { trailCuts: 2 }).cuts).toBe(2);
+    const both = foldMatchSummary(summaryOf({ cuts: 1 }), [oneStep()], shrink.before, shrink.after, 0, {
+      trailCuts: 3,
+    });
+    expect(both.cuts).toBe(4);
   });
 
   it('When firstCloseAt is already set, a later close shall not change it.', () => {
@@ -209,7 +193,7 @@ describe('match-summary-telemetry invariants', () => {
     expect(matchSummaryLine(true, undefined)).toBeUndefined();
   });
 
-  it('Equal (summary, moves, before, after, movesLoggedBefore) shall yield equal folded summaries.', () => {
+  it('Equal (summary, moves, before, after, movesLoggedBefore, trailCuts) shall yield equal folded summaries.', () => {
     const start = summaryOf({ steps: 1, endTurns: 1 });
     const moves = [oneStep(), oneStep(), oneEndTurn()];
     const leftBefore = gameState({
@@ -248,12 +232,12 @@ describe('match-summary-telemetry invariants', () => {
       ],
       trails: [[B, [ARROW_1]]],
     });
-    const first = foldMatchSummary(start, moves, leftBefore, leftAfter, 6);
-    const second = foldMatchSummary(start, moves, rightBefore, rightAfter, 6);
+    const first = foldMatchSummary(start, moves, leftBefore, leftAfter, 6, { trailCuts: 2 });
+    const second = foldMatchSummary(start, moves, rightBefore, rightAfter, 6, { trailCuts: 2 });
     expect(first).toEqual(second);
 
-    const replayLeft = foldMatchSummary(first, [oneStep()], leftAfter, leftAfter, 9);
-    const replayRight = foldMatchSummary(second, [oneStep()], rightAfter, rightAfter, 9);
+    const replayLeft = foldMatchSummary(first, [oneStep()], leftAfter, leftAfter, 9, { trailCuts: 1 });
+    const replayRight = foldMatchSummary(second, [oneStep()], rightAfter, rightAfter, 9, { trailCuts: 1 });
     expect(replayLeft).toEqual(replayRight);
   });
 

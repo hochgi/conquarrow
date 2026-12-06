@@ -42,9 +42,8 @@ export interface SeatDriverLog {
 
 /**
  * Lightweight playtest counters. Folded on each logged apply; never rules-core.
- * Close = some player's territory count grew. Cut = some living player's trail
- * shrank and that same player did not gain territory in the batch. A vanished
- * seat's trail drop is not a cut.
+ * Close = some player's territory count grew. Cut = the `trailCuts` count the
+ * caller passes (P113) — the number of `trailCut` events, not a trail-size proxy.
  */
 export interface MatchSummary {
   readonly steps: number;
@@ -87,56 +86,22 @@ const territoryGainers = (before: GameState, after: GameState): ReadonlySet<Play
   return gainers;
 };
 
-const trailSize = (state: GameState, player: PlayerId): number =>
-  state.trails.get(player)?.size ?? 0;
-
-const groupMap = (game: GameState): GameState['groups'] | undefined =>
-  (game as { readonly groups?: GameState['groups'] }).groups;
-
 /**
- * Same formula as the event layer. A missing groups map (P32 territory/trail
- * stubs) means that player owns no group here — and is *not* treated as vanished,
- * because the stub cannot tell a living cut from a seat leaving.
+ * Count of `trailCut` events the caller already replayed (P113). The fold adds
+ * this number; it does not inspect trails.
  */
-const hadPieces = (game: GameState, player: PlayerId): boolean => {
-  const groups = groupMap(game);
-  if (groups !== undefined) {
-    for (const group of groups.values()) if (group.owner === player) return true;
-  }
-  if ((game.trails.get(player)?.size ?? 0) > 0) return true;
-  for (const owner of game.territory.values()) if (owner === player) return true;
-  return false;
-};
+export interface CountedCuts {
+  readonly trailCuts?: number;
+}
 
-const vanishedOnStep = (before: GameState, after: GameState, player: PlayerId): boolean => {
-  if (groupMap(before) === undefined || groupMap(after) === undefined) return false;
-  return hadPieces(before, player) && !hadPieces(after, player);
-};
-
-/** Trail shrank for a living player who did not also gain territory. */
-const hasCutVictim = (
-  before: GameState,
-  after: GameState,
-  gainers: ReadonlySet<PlayerId>,
-): boolean => {
-  const players = new Set<PlayerId>(before.trails.keys());
-  for (const player of after.trails.keys()) players.add(player);
-  for (const player of players) {
-    if (trailSize(after, player) >= trailSize(before, player)) continue;
-    if (gainers.has(player)) continue;
-    if (vanishedOnStep(before, after, player)) continue;
-    return true;
-  }
-  return false;
-};
-
-/** Pure fold of one applied batch into running counters. */
+/** Pure fold of one applied batch into running counters. Cuts add `trailCuts`. */
 export const foldMatchSummary = (
   summary: MatchSummary,
   moves: readonly Move[],
   before: GameState,
   after: GameState,
   movesLoggedBefore: number,
+  cuts?: CountedCuts,
 ): MatchSummary => {
   if (moves.length === 0) return summary;
   let steps = summary.steps;
@@ -151,17 +116,15 @@ export const foldMatchSummary = (
         break;
     }
   }
-  const gainers = territoryGainers(before, after);
-  const closed = gainers.size > 0;
-  const cut = hasCutVictim(before, after, gainers);
+  const closed = territoryGainers(before, after).size > 0;
   const closes = summary.closes + (closed ? 1 : 0);
-  const cuts = summary.cuts + (cut ? 1 : 0);
+  const nextCuts = summary.cuts + (cuts?.trailCuts ?? 0);
   let firstCloseAt = summary.firstCloseAt;
   if (closed && firstCloseAt === undefined) {
     // Index of the first move in this batch within the full log.
     firstCloseAt = movesLoggedBefore;
   }
-  return { steps, endTurns, closes, cuts, firstCloseAt };
+  return { steps, endTurns, closes, cuts: nextCuts, firstCloseAt };
 };
 
 /** One-line HUD / review string. */
@@ -185,11 +148,36 @@ export const matchSummaryLine = (
 ): string | undefined =>
   over && summary !== undefined ? formatMatchSummary(summary) : undefined;
 
+/** Which chooser the stamp records. `beam-v1` is what `playBotTurn` uses. */
+export type HeuristicImpl = 'beam-v1' | 'greedy-v1';
+
+/** The three rivalry weights, copied at match creation so a later edit cannot move them. */
+export interface HeuristicRivalry {
+  readonly leaderPull: number;
+  readonly shareForce: number;
+  readonly attackOdds: boolean;
+}
+
+/** Build-time heuristic settings stored on the match log (P113 D4). */
+export interface HeuristicStamp {
+  readonly impl: HeuristicImpl;
+  readonly rivalry: HeuristicRivalry;
+}
+
 export interface MatchLog {
   readonly version: typeof MATCH_LOG_VERSION;
   readonly config: MatchConfig;
   /** ISO timestamp from the adapter clock — review metadata only. */
   readonly startedAt: string;
+  /** Build the match was started with. Absent on a save from before P113, and when the stamp was empty. */
+  readonly build?: string;
+  /** Heuristic settings the match was started with. Absent when the save recorded none. */
+  readonly heuristic?: HeuristicStamp;
+  /**
+   * One ISO time per logged move, in order. A hole (missing or not a non-empty
+   * string) is a move with no `at`. Absent on a save from before P113.
+   */
+  readonly loggedAt?: readonly (string | undefined)[];
   /** True when at least one seat is non-human. */
   readonly vsBot: boolean;
   readonly botMode: BotMode;
@@ -206,6 +194,45 @@ export interface MatchLog {
   readonly summary: MatchSummary;
 }
 
+/** A blank build is omitted. A present stamp is a new rivalry object. */
+const storedStamp = (
+  build: string | undefined,
+  heuristic: HeuristicStamp | undefined,
+): { readonly build?: string; readonly heuristic?: HeuristicStamp } => {
+  const kept = build !== undefined && build.trim().length > 0 ? build : undefined;
+  const copied =
+    heuristic === undefined
+      ? undefined
+      : {
+          impl: heuristic.impl,
+          rivalry: {
+            leaderPull: heuristic.rivalry.leaderPull,
+            shareForce: heuristic.rivalry.shareForce,
+            attackOdds: heuristic.rivalry.attackOdds,
+          },
+        };
+  return {
+    ...(kept === undefined ? {} : { build: kept }),
+    ...(copied === undefined ? {} : { heuristic: copied }),
+  };
+};
+
+/** One ISO time per move. The caller has already rejected an empty batch. */
+const stampedAt = (count: number, clock: () => number): readonly string[] => {
+  const times: string[] = [];
+  for (let i = 0; i < count; i += 1) times.push(new Date(clock()).toISOString());
+  return times;
+};
+
+const withTimes = (
+  log: MatchLog,
+  moves: readonly Move[],
+  clock: (() => number) | undefined,
+): MatchLog => {
+  if (clock === undefined) return log;
+  return { ...log, loggedAt: [...(log.loggedAt ?? []), ...stampedAt(moves.length, clock)] };
+};
+
 export const createMatchLog = (args: {
   readonly config: MatchConfig;
   readonly vsBot: boolean;
@@ -214,12 +241,17 @@ export const createMatchLog = (args: {
   readonly humanSeat: PlayerId;
   readonly botSeat: PlayerId | undefined;
   readonly startedAt?: string;
+  /** Stored at creation. Empty is omitted. */
+  readonly build?: string;
+  /** Stored at creation, as a copy of the three rivalry fields. */
+  readonly heuristic?: HeuristicStamp;
 }): MatchLog => {
   const anyByok = args.seats.some((s) => s.kind === 'byok');
   return {
     version: MATCH_LOG_VERSION,
     config: args.config,
     startedAt: args.startedAt ?? new Date().toISOString(),
+    ...storedStamp(args.build, args.heuristic),
     vsBot: args.vsBot,
     botMode: args.botMode,
     seats: args.seats,
@@ -233,27 +265,29 @@ export const createMatchLog = (args: {
   };
 };
 
-export const appendMoves = (log: MatchLog, moves: readonly Move[]): MatchLog => {
+export const appendMoves = (
+  log: MatchLog,
+  moves: readonly Move[],
+  clock?: () => number,
+): MatchLog => {
   if (moves.length === 0) return log;
-  return { ...log, moves: [...log.moves, ...moves] };
+  return withTimes({ ...log, moves: [...log.moves, ...moves] }, moves, clock);
 };
 
-/** Append moves and fold summary from before→after. */
+/** Append moves, stamp times, and fold summary from before→after. */
 export const appendMovesWithSummary = (
   log: MatchLog,
   moves: readonly Move[],
   before: GameState,
   after: GameState,
+  clock?: () => number,
+  trailCuts?: number,
 ): MatchLog => {
   if (moves.length === 0) return log;
-  const summary = foldMatchSummary(
-    log.summary,
-    moves,
-    before,
-    after,
-    log.moves.length,
-  );
-  return { ...log, moves: [...log.moves, ...moves], summary };
+  const summary = foldMatchSummary(log.summary, moves, before, after, log.moves.length, {
+    trailCuts: trailCuts ?? 0,
+  });
+  return { ...appendMoves(log, moves, clock), summary };
 };
 
 const EMPTY_BYOK_STATS: ByokRunStats = {
@@ -339,9 +373,4 @@ export const downloadJsonText = (text: string, filename: string): void => {
   URL.revokeObjectURL(url);
 };
 
-export const downloadMatchLog = (log: MatchLog, filename?: string): void => {
-  downloadJsonText(
-    serializeMatchLog(log),
-    filename ?? `conquarrow-match-${log.startedAt.replaceAll(':', '').replaceAll('.', '-')}.json`,
-  );
-};
+

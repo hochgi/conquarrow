@@ -10,7 +10,9 @@
 import { ZERO } from '@conquarrow/contracts';
 import type { GameState, Move, PlayerId, Rational } from '@conquarrow/contracts';
 import { makeMatch } from '@conquarrow/geometry-tiling';
+import { logEventsOf } from '@conquarrow/rules-core';
 import { clearByokPlans, type LlmBotTurn } from '../../src/byokBot';
+import { trailCutsOf } from '../../src/localExport';
 import { emptyMatchSummary, foldMatchSummary, type MatchSummary } from '../../src/matchLog';
 import { playBotTurn } from '../../src/opponent';
 import { clearTargetLocks } from '../../src/targets';
@@ -160,7 +162,9 @@ const foldTurn = (tally: Tally, start: GameState, moves: readonly Move[], chair:
   for (const move of moves) {
     if (at.winner !== undefined) break;
     const after = rules.apply(at, move);
-    tally.summary = foldMatchSummary(tally.summary, [move], at, after, tally.moves.length);
+    tally.summary = foldMatchSummary(tally.summary, [move], at, after, tally.moves.length, {
+      trailCuts: trailCutsOf(logEventsOf(geometry, { before: at, after, move })),
+    });
     if (at.activePlayer === chair && landOf(after, chair) > landOf(at, chair)) tally.closes += 1;
     if (move.kind === 'endTurn' && after.activePlayer === after.players[0]) tally.rounds += 1;
     tally.moves.push(move);

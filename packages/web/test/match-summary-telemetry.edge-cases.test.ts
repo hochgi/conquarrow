@@ -48,7 +48,8 @@ describe('Match summary telemetry — close vs cut, load, seams', () => {
     expect(folded.cuts).toBe(0);
   });
 
-  it('Close and enemy cut in one batch count both', () => {
+  it('A close counts, and a trail shrink does not add a cut', () => {
+    // P113: the shrink is not a cut. closes stay the territory proxy.
     const before = gameState({
       trails: [[B, [ARROW_0, ARROW_1]]],
     });
@@ -56,9 +57,9 @@ describe('Match summary telemetry — close vs cut, load, seams', () => {
       territory: [[ARROW_2, A]],
       trails: [[B, [ARROW_1]]],
     });
-    const folded = foldMatchSummary(zeros(), [oneStep()], before, after, 0);
+    const folded = foldMatchSummary(zeros(), [oneStep()], before, after, 0, { trailCuts: 0 });
     expect(folded.closes).toBe(1);
-    expect(folded.cuts).toBe(1);
+    expect(folded.cuts).toBe(0);
   });
 
   it('Owner-swap that grows B is a close', () => {

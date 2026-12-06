@@ -13,6 +13,7 @@ Feature: Match summary telemetry — close vs cut, load, seams
 
   Rule: The cut proxy ignores the closer's own trail
 
+    @superseded-P113 # a trail promotion is not a trailCut; the fold no longer reads trail size (local-match-export D8)
     Scenario: Own-trail claim on close is not a cut
       Given player A's territory count increased
       And player A's trail is smaller after than before
@@ -21,6 +22,7 @@ Feature: Match summary telemetry — close vs cut, load, seams
       Then closes is 1
       And cuts is 0
 
+    @superseded-P113 # a batch counts the trailCuts it is given, not one cut per trail shrink (local-match-export D8)
     Scenario: Close and enemy cut in one batch count both
       Given player A's territory count increased
       And player B's trail is smaller after than before

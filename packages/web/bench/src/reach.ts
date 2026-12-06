@@ -25,7 +25,10 @@
 
 import type { ArrowId, GameState, MatchConfig, Move, PlayerId, RulesPort } from '@conquarrow/contracts';
 import { makeMatch } from '@conquarrow/geometry-tiling';
+import { logEventsOf } from '@conquarrow/rules-core';
+import { trailCutsOf } from '../../src/localExport';
 import { emptyMatchSummary, foldMatchSummary, type MatchSummary } from '../../src/matchLog';
+import { geometry } from './board';
 
 export const LOSS_CAUSES = ['combat', 'encirclement', 'evaporation', 'vanished'] as const;
 export type LossCause = (typeof LOSS_CAUSES)[number];
@@ -274,7 +277,9 @@ export const foldReach = (
 ): void => {
   const reading = readStep(rules, before, move, after);
   const at: Moment = { move: tally.moves, turn: tally.endTurns };
-  tally.summary = foldMatchSummary(tally.summary, [move], before, after, tally.moves);
+  tally.summary = foldMatchSummary(tally.summary, [move], before, after, tally.moves, {
+    trailCuts: trailCutsOf(logEventsOf(geometry, { before, after, move })),
+  });
   for (const cause of LOSS_CAUSES) tally.losses[cause] += reading.losses[cause];
   tally.births += reading.births;
   if (reading.attack) tally.attacks += 1;

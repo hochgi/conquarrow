@@ -73,11 +73,12 @@ describe('Match summary telemetry — counters and the over line', () => {
     expect(folded.firstCloseAt).toBe(loggedBefore);
   });
 
-  it('Enemy trail shrink without that player gaining territory is a cut', () => {
+  it('A trail shrink is not itself a cut', () => {
+    // P113: cuts add the trailCuts argument. A shrink with none stays 0.
     const before = gameState({ trails: [[B, [ARROW_0, ARROW_1]]] });
     const after = gameState({ trails: [[B, [ARROW_1]]] });
-    const folded = foldMatchSummary(zeros(), [oneStep()], before, after, 0);
-    expect(folded.cuts).toBe(1);
+    const folded = foldMatchSummary(zeros(), [oneStep()], before, after, 0, { trailCuts: 0 });
+    expect(folded.cuts).toBe(0);
     expect(folded.closes).toBe(0);
     expect(folded.firstCloseAt).toBeUndefined();
   });

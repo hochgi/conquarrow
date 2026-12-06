@@ -1,10 +1,27 @@
+import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
 
+/** Same stamp `packages/web/vite.config.ts` injects, so `BUILD_STAMP` is observable. */
+const gitBuild = (): string => {
+  try {
+    const sha = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    }).trim();
+    return sha.length > 0 ? sha : 'dev';
+  } catch {
+    return 'dev';
+  }
+};
+
 export default defineConfig({
+  define: {
+    __CONQUARROW_BUILD__: JSON.stringify(gitBuild()),
+  },
   resolve: {
     alias: { docs: resolve(repoRoot, 'docs') },
   },

@@ -71,12 +71,13 @@ Feature: Flicker-then-fade when a seat vanishes — the boundaries
       When foldMatchSummary runs on that batch
       Then cuts stays 0
 
-    Scenario: A living victim's trail drop still increments cuts
+    Scenario: A living victim's trail drop does not itself increment cuts
       Given B's trail is smaller after than before
       And B still holds pieces
       And no player's territory count increased
+      And trailCuts is not passed
       When foldMatchSummary runs on that batch
-      Then cuts is 1
+      Then cuts stays 0
 
   Rule: The celebration still waits, and now sees the vanish
 

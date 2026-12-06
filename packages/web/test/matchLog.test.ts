@@ -97,7 +97,7 @@ describe('matchLog', () => {
       territory: new Map([[a0, A]]),
       trails: new Map([[B, new Set([a1])]]),
     });
-    const s2 = foldMatchSummary(s1, moves, afterClose, afterCut, 1);
+    const s2 = foldMatchSummary(s1, moves, afterClose, afterCut, 1, { trailCuts: 1 });
     expect(s2.cuts).toBe(1);
     expect(s2.closes).toBe(1);
     expect(s2.firstCloseAt).toBe(0);
