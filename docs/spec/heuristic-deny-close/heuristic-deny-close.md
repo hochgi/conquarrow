@@ -1,8 +1,9 @@
 # heuristic-deny-close — the heuristic seat values stopping an enemy close
 
-> **Status: awaiting review** (P114). Spec only. Phase 1 of `/spec-to-ship` is done; phases 2–5 have not run.
-> Nothing here is merged and no heuristic code has changed. Gilad's 2026-12-06 answers on the three product
-> questions (D6, D8, D9 below) unblock phase 2; formal review of the rest of the spec is still pending.
+> **Status: awaiting review** (P114). Phases 1–5 of `/spec-to-ship` have run on this branch (spec, red suite,
+> implementation, verify + mutation + simulator gate, review — see the packet's *Result* and the handoff).
+> Nothing here is merged yet. Gilad's 2026-12-06 answers on the three product questions (D6, D8, D9 below)
+> are recorded; formal acceptance of the spec is still pending.
 
 **Packet:** [P114 — The heuristic seat values denying an enemy close](../../design/packets/P114-deny-close.md)
 **Issue:** [#149](https://github.com/hochgi/conquarrow/issues/149) "[12] Heuristic: value attacks that deny an enemy close (don't gate losing attacks)".

@@ -33,7 +33,7 @@ sequenceDiagram
   alt denial
     Door-->>Agent: row -2,5,0 → -1,5,2 ×1 tags include denies_close:A
   else delay
-    Door-->>Agent: rows -2,5,0 → -1,5,0 ×1 and ×2 tags include cut and delays_close:A
+    Door-->>Agent: rows -2,5,0 → -1,5,0 ×1 and ×2 tags include delays_close:A
   else none
     Door-->>Agent: every other row has neither denies_close nor delays_close
   end
