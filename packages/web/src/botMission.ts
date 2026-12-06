@@ -486,6 +486,8 @@ export const onMissionStep = (
   child: GameState,
   parentFindings: readonly OriginFinding[] = [],
 ): boolean => {
+  // D10: a denial is kept for every mission, before the mission loop.
+  if (findingMatches(parentFindings, ['deny_close'], step)) return true;
   for (const mission of ctx.missions) {
     if (mission === 'bank' && onBankStep(ctx, parent, step, child, parentFindings)) return true;
     if (mission === 'cut' && findingMatches(parentFindings, ['cut', 'attack'], step)) return true;

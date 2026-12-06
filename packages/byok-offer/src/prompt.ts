@@ -25,10 +25,15 @@ import { makeTiling } from '@conquarrow/geometry-tiling';
 import { compareArrows, compareVertices, makeRules } from '@conquarrow/rules-core';
 import { chooseMove, closeUrgency, distanceToTerritory } from '../../web/src/opponent';
 import { edgeDistance } from '../../web/src/botEvaluate';
+import { closeRelief, closeReliefTags } from '../../web/src/botDenyClose';
 import type { ReplyEntry } from './parse';
 import { aboutHeadLines, aboutHistoryLines, type OfferAbout } from './about';
 
 const MAX_LISTED_ARROWS = 24;
+
+/** D12. A board fact, appended to the LEGAL_MOVES legend. Independent of BOT_DENY_CLOSE. */
+const DENY_CLOSE_LEGEND =
+  ' denies_close:<seat>: that seat could close next turn and cannot after this step, and you can reach its trail before it closes later; delays_close:<seat>: it cannot close next turn after this step, but you cannot reach its trail before it closes later.';
 
 /** P108 D6: every index of one reply refers to the same offer. */
 export const BATCH_RULE =
@@ -520,7 +525,12 @@ const annotateStep = (
   const trailAfter = after.trails.get(me)?.size ?? 0;
   const course = courseFacts(geometry, state, me, move, targets);
   const join = spawnerJoin(geometry, state, after, me, move.exit);
-  const tags = [...gainTags(geometry, state, after, me), ...join.tags, ...course.tags];
+  const tags = [
+    ...gainTags(geometry, state, after, me),
+    ...join.tags,
+    ...course.tags,
+    ...closeReliefTags(closeRelief(geometry, state, after, me)),
+  ];
   return (
     `${head}${portionSlot(state, after, me, move)} ${course.slot} trailLen=${String(trailAfter)}${join.clauses}` +
     (tags.length > 0 ? ` tags=${tags.join(',')}` : '')
@@ -896,7 +906,8 @@ const renderUserPrompt = (
     'STATE_JSON:',
     JSON.stringify(snapshotForPrompt(geometry, state, me, moves)),
     '',
-    'LEGAL_MOVES grouped by from (arrow id). Global [i]. count=heads in the portion; spd=the step budget of the whole stack on from (speed(heads), or its merge override); spent=already walked by that stack; left=spd-spent, steps it may still take this turn; then=steps the stack on exit has left after this step (0: this step is its last); leave=heads staying on from; tags=outcomes. advances=<vertex> h/3→h+1/3 force=f: your territory shares of that spawner now → once this exit is your territory (absent when the exit is already your trail or territory); denies=<seat>:k/3→k-1/3: that seat\'s shares if you take this exit. endTurn is a flag, not a numbered row:',
+    'LEGAL_MOVES grouped by from (arrow id). Global [i]. count=heads in the portion; spd=the step budget of the whole stack on from (speed(heads), or its merge override); spent=already walked by that stack; left=spd-spent, steps it may still take this turn; then=steps the stack on exit has left after this step (0: this step is its last); leave=heads staying on from; tags=outcomes. advances=<vertex> h/3→h+1/3 force=f: your territory shares of that spawner now → once this exit is your territory (absent when the exit is already your trail or territory); denies=<seat>:k/3→k-1/3: that seat\'s shares if you take this exit. endTurn is a flag, not a numbered row:' +
+      DENY_CLOSE_LEGEND,
     formatLegalMoves(moves, geometry, rules, state, me, targets),
     '',
     ...baseline,

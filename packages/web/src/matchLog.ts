@@ -208,6 +208,7 @@ const storedStamp = (
   heuristic: HeuristicStamp | undefined,
 ): { readonly build?: string; readonly heuristic?: HeuristicStamp } => {
   const kept = build !== undefined && build.trim().length > 0 ? build : undefined;
+  const denyClose = heuristic?.denyClose;
   const copied =
     heuristic === undefined
       ? undefined
@@ -218,6 +219,9 @@ const storedStamp = (
             shareForce: heuristic.rivalry.shareForce,
             attackOdds: heuristic.rivalry.attackOdds,
           },
+          ...(denyClose === undefined
+            ? {}
+            : { denyClose: { weight: denyClose.weight, delayOnly: denyClose.delayOnly } }),
         };
   return {
     ...(kept === undefined ? {} : { build: kept }),

@@ -244,6 +244,15 @@ const readBuild = (raw: unknown): string | undefined =>
 const isHeuristicImpl = (value: unknown): value is HeuristicStamp['impl'] =>
   value === 'beam-v1' || value === 'greedy-v1';
 
+/** Kept only when both fields are numbers. Otherwise the caller drops only this field. */
+const readDenyClose = (raw: unknown): NonNullable<HeuristicStamp['denyClose']> | undefined => {
+  if (!isRecord(raw)) return undefined;
+  const weight = raw['weight'];
+  const delayOnly = raw['delayOnly'];
+  if (typeof weight !== 'number' || typeof delayOnly !== 'number') return undefined;
+  return { weight, delayOnly };
+};
+
 /** Kept only when impl and the three rivalry fields have their written types. */
 const readHeuristic = (raw: unknown): HeuristicStamp | undefined => {
   if (!isRecord(raw) || !isHeuristicImpl(raw['impl'])) return undefined;
@@ -255,7 +264,12 @@ const readHeuristic = (raw: unknown): HeuristicStamp | undefined => {
   if (typeof leaderPull !== 'number' || typeof shareForce !== 'number' || typeof attackOdds !== 'boolean') {
     return undefined;
   }
-  return { impl: raw['impl'], rivalry: { leaderPull, shareForce, attackOdds } };
+  const denyClose = readDenyClose(raw['denyClose']);
+  return {
+    impl: raw['impl'],
+    rivalry: { leaderPull, shareForce, attackOdds },
+    ...(denyClose === undefined ? {} : { denyClose }),
+  };
 };
 
 /** An array is kept. An entry that is not a non-empty string becomes a hole. */

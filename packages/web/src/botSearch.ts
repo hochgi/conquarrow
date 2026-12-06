@@ -36,6 +36,7 @@ import {
   type OriginFinding,
 } from './botMission';
 import { neverIdle } from './botNeverIdle';
+import { denyCloseCredit } from './botDenyClose';
 import { interceptOf, liveSortieCredit } from './botTempo';
 import {
   bindReplySearch,
@@ -267,6 +268,7 @@ export const pickBetterComplete = (
  * P85 decision 3a: sortie credit joins `evaluate` only while this search is
  * the live seat. Nested searches (`withReplies` false) score as before. P91:
  * only a terminal whose trail grew since the origin earns it.
+ * P114: deny-close credit joins the same memo, from the turn's origin.
  * Memoised on the search: terminal states are immutable, and the four score
  * sites reread them. Nothing survives the call.
  */
@@ -274,7 +276,9 @@ const liveCredit = (search: Search, state: GameState): number => {
   if (!search.withReplies) return 0;
   const hit = search.creditMemo.get(state);
   if (hit !== undefined) return hit;
-  const credit = liveSortieCredit(search.geometry, search.origin, state, search.me);
+  const credit =
+    liveSortieCredit(search.geometry, search.origin, state, search.me) +
+    denyCloseCredit(search.geometry, search.origin, state, search.me);
   search.creditMemo.set(state, credit);
   return credit;
 };

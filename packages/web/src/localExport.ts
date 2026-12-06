@@ -13,7 +13,7 @@ import { playerLetterLabel } from '@conquarrow/contracts';
 import { makeMatch, makeTiling } from '@conquarrow/geometry-tiling';
 import { logEventsOf, makeRules } from '@conquarrow/rules-core';
 import type { BotRivalry } from './botRivalry';
-import { BOT_RIVALRY } from './botRivalry';
+import { BOT_DENY_CLOSE, BOT_RIVALRY } from './botRivalry';
 import { downloadJsonText, serializeMatchLog } from './matchLog';
 import type { BotMode, ByokRunStats, HeuristicStamp, MatchLog, MatchSummary, SeatDriverLog } from './matchLog';
 import { parseResumeLog } from './resume';
@@ -226,10 +226,17 @@ const copyRivalry = (rivalry: BotRivalry): HeuristicStamp['rivalry'] => ({
   attackOdds: rivalry.attackOdds,
 });
 
-/** `{ impl: "beam-v1", rivalry: copy }`. Default rivalry is `BOT_RIVALRY`. */
+/** A copy of `BOT_DENY_CLOSE`, not the config object itself (D13). */
+const copyDenyClose = (): NonNullable<HeuristicStamp['denyClose']> => ({
+  weight: BOT_DENY_CLOSE.weight,
+  delayOnly: BOT_DENY_CLOSE.delayOnly,
+});
+
+/** `{ impl: "beam-v1", rivalry: copy, denyClose: copy }`. Default rivalry is `BOT_RIVALRY`. */
 export const heuristicStamp = (rivalry: BotRivalry = BOT_RIVALRY): HeuristicStamp => ({
   impl: 'beam-v1',
   rivalry: copyRivalry(rivalry),
+  denyClose: copyDenyClose(),
 });
 
 /**

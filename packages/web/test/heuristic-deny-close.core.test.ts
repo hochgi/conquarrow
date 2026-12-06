@@ -65,9 +65,14 @@ describe('C1 a 4-stack three grain steps from home is a pending close worth 750'
 describe('C2 a tip whose reach exceeds its allowance is no threat', () => {
   it('C2 closeThreat is 0 and no offer row is tagged', () => {
     const state = denyBoard('G5');
-    const text = offerText(state, state.activePlayer);
-    expect(text).not.toContain('denies_close:');
-    expect(text).not.toContain('delays_close:');
+    const rows = offerText(state, state.activePlayer)
+      .split('\n')
+      .filter((line) => line.startsWith('['));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row).not.toContain('denies_close:');
+      expect(row).not.toContain('delays_close:');
+    }
     expect(closeThreat(geometry, state, A(state))).toBe(0);
   });
 });

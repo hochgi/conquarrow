@@ -15,7 +15,8 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
 - [x] Phase 2 — red (test-author). Suite compiles; failures are missing behaviour
       (`P114: not implemented`, missing `deny_close` / tags / stamp, or the pre-P114
       chooser). **Status of the spec stays awaiting review.**
-- [ ] Phase 3 — green (coder).
+- [x] Phase 3 — green (coder). `pnpm verify` exits 0 (9671 passed, 1 skipped). C12 (B1) green.
+      No weight tuning, no suppressions, no existing-test edits. Spec status stays **awaiting review**.
 - [ ] Phase 4 — verify, mutation, simulator gate, PR.
 
 ## Read first
@@ -27,9 +28,8 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
 - Packet: `docs/design/packets/P114-deny-close.md`. Baseline: `docs/design/packets/data/P114-baseline.md`.
 
 ## Resume in OpenCode
-Next stage: **phase 3 (green, @coder)**. Phase 2 is red for missing behaviour. The spec status stays
-**awaiting review** (formal acceptance of the rest is still pending). Do not retune `BOT_DENY_CLOSE`.
-If B1/C12 stays red after every finding and credit scenario is green, record both plans' scores here and stop.
+Next stage: **phase 4 (verify, mutation, simulator gate, PR)**. Phase 3 is green and committed.
+Do not retune `BOT_DENY_CLOSE`. The spec status stays **awaiting review**.
 
 ```sh
 cd /workspace/conquarrow && git fetch upstream && git checkout p114-deny-close-spec && git pull
@@ -92,6 +92,29 @@ are `-1,5,0`, which is not on A's trail, so the rows are `tags=homeward,near_tra
 classify the step as `cut` (`isCutMove`). The Fixtures table only requires `delays_close:A`. The delay test
 asserts that tag and does not require the offer `cut` tag — a correct phase 3 (append deny tags, do not
 retcon `cut`) would otherwise stay red. Reviewer: confirm the diagram's `cut` is loose language.
+
+## Phase 3 result (green)
+
+`pnpm verify` (2026-12-06) exits **0**. Typecheck passed. Lint passed (warnings only, all pre-existing;
+none in the new `botDenyClose.ts` functions). Tests: 9671 passed, 1 skipped, 0 failed.
+
+Targeted P114 suites (core, edge, invariants, stamp, byok, byok-offer offer, online-api scenarios):
+72/72 green, including C12 (`chooseTurnBeam` on B1 contains `-2,4,0→-1,4,0×1`). No weight tuning.
+
+**C2 test-fix kickback (test-author, not a production change).** The first C2 assertion checked the whole
+offer for `denies_close:`. D12's legend, which SCENARIOS.md 1/2 require once, contains
+`denies_close:<seat>`. Test-author scoped the negative assertions to offer rows (lines starting with `[`).
+G5's rows stay untagged. Coder did not edit that test; the scope fix is in this commit because it landed
+in the working tree before the phase-3 commit.
+
+Step 9 existing-test fixes: **none**. No suppressions. Mutation not run (phase 4). Simulator gate not run
+(phase 4).
+
+SCENARIOS.md 1 delay: offer `cut` tag left as exit-on-enemy-trail. Delay rows get `delays_close:A` only.
+The delay scenario test passed. Reviewer: confirm the diagram's `cut` is loose language.
+
+Hotspot, not extracted: `collectFindings` was already over the complexity budget; the new denial is a
+helper call, not a rewrite. `onMissionStep` was already over 12 and grew by one `if`.
 
 ## Resolved 2026-12-06 (Gilad: leave weights tunable and refine as we playtest)
 No open product questions remain. The three that were held for Gilad are now decisions (see the spec D6, D8, D9):
