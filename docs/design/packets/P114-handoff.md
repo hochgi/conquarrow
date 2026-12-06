@@ -17,7 +17,7 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
       chooser). **Status of the spec stays awaiting review.**
 - [x] Phase 3 — green (coder). `pnpm verify` exits 0 (9671 passed, 1 skipped). C12 (B1) green.
       No weight tuning, no suppressions, no existing-test edits. Spec status stays **awaiting review**.
-- [ ] Phase 4 — verify, mutation, simulator gate, PR.
+- [x] Phase 4 — verify, mutation, simulator gate (all pass; see *Phase 4 result*). PR pending Phase 5 review.
 
 ## Read first
 - Spec: `docs/spec/heuristic-deny-close/heuristic-deny-close.md` — Terms, D1–D15, *Module surface*, *Fixtures*
@@ -28,7 +28,7 @@ Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstrea
 - Packet: `docs/design/packets/P114-deny-close.md`. Baseline: `docs/design/packets/data/P114-baseline.md`.
 
 ## Resume in OpenCode
-Next stage: **phase 4 (verify, mutation, simulator gate, PR)**. Phase 3 is green and committed.
+Next stage: **phase 5 (review)**, then PR. Phase 4 gate passes (see *Phase 4 result* below).
 Do not retune `BOT_DENY_CLOSE`. The spec status stays **awaiting review**.
 
 ```sh
@@ -115,6 +115,29 @@ The delay scenario test passed. Reviewer: confirm the diagram's `cut` is loose l
 
 Hotspot, not extracted: `collectFindings` was already over the complexity budget; the new denial is a
 helper call, not a rewrite. `onMissionStep` was already over 12 and grew by one `if`.
+
+## Phase 4 result (verify + mutation + simulator gate)
+
+Verifier (read-only, re-run at HEAD `6a338c5`): `pnpm verify` exits **0** (360 files, 9683 passed,
+1 skipped). `pnpm test:mutation:changed --tests heuristic-deny-close,findings.test,intercept-findings,heuristic-anti-snowball,heuristic-tempo-horizon`
+exits **0**: score **100.00% (147/147 detected; ignored 38)** — with ignored in the denominator
+**79.46% (147/185)**. Round-trip kickbacks closed on the way: C2 row-scope test fix (test-author),
+I12 scan made Stryker-scaffolding-proof (`870b47b`), 30 survivors killed by spec-implied tests plus
+5 scoped `// Stryker disable next-line ConditionalExpression` comments covering 9 mutants
+(`dc82b28`; reviewer judges each), I9 wrapper `this` typing (`6a338c5`). No production behaviour
+changed in the kickback rounds; step-9 existing-test fixes: none.
+
+`pnpm test:mutation:online-api` (whole-package baseline, reported not gated): **80.64%**
+((3108 killed + 21 timeout) / (5170 − 1290 ignored)), vs P110 baseline 80.42%.
+
+Simulator gate (24 runs, seeds 1–6, 240 turns, arms off/on/mixA/mixB; this Mac, 18 cores):
+**S0–S5 all pass.** S0 `off` equals the baseline JSON on every seed (all fields except `arm`/`secs`).
+S1 `on` denied-by-attack **15 > 13**. S2 `on` converted **74 ≤ 110** (baseline 100). S3 `on` mean
+lead r10/r20/r40 **1.418 / 1.655 / 2.772** ≤ 1.49 / 1.79 / 3.05. S4 mix strength ratio
+**0.9625 ≥ 0.95** (211810 / 220071). S5 mean secs on/off **247.2 / 231.3 = 1.068 ≤ 1.15**.
+Info, `on` vs baseline: attacks 128 (129), 1-for-1 21 (20), losing 23 (23), threat turns 3231
+(3117), denied 35 (35), deniable-by-attack 10 (15), closed-next 429 (394), closes 462 (438).
+Raw JSONs from this run are in the operator's temp dir, not the repo.
 
 ## Resolved 2026-12-06 (Gilad: leave weights tunable and refine as we playtest)
 No open product questions remain. The three that were held for Gilad are now decisions (see the spec D6, D8, D9):

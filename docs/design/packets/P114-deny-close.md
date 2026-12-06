@@ -50,3 +50,12 @@ files: their `tsconfig.json` include lists gain `botDenyClose.ts`.
 6-seat self-play, seeds 1–6, 240 turns: 100 heads lost to conversion, 3117 threat turns, 35 denied, only 13 by an
 attack and 15 positions where one attack could have denied. Mean lead r10/r20/r30/r40 1.418 / 1.708 / 2.380 /
 2.908. Gate S0–S5 in the spec's *Simulator gate*.
+
+## Result (2026-12-06, simulator gate)
+
+24 runs (arms off/on/mixA/mixB × seeds 1–6, 240 turns): **S0–S5 all pass**. S0 `off` = baseline exactly
+every seed. S1 `on` denied-by-attack **15 > 13**. S2 `on` converted **74 ≤ 110** (baseline 100).
+S3 `on` mean lead r10/r20/r40 **1.418 / 1.655 / 2.772** (caps 1.49 / 1.79 / 3.05). S4 mix strength
+ratio **0.9625 ≥ 0.95**. S5 secs on/off **1.068 ≤ 1.15**. Mutation: changed-lines **100% (147/147,
+38 ignored)**; online-api baseline **80.64%** (P110: 80.42%). Full figures in
+[P114-handoff.md](./P114-handoff.md) *Phase 4 result*.
