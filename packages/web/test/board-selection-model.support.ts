@@ -319,6 +319,7 @@ export interface HudVariant {
   readonly refusalNote?: string;
   readonly byokStatus?: string;
   readonly illegal?: string;
+  readonly signInNote?: string;
   /** A starvation clock lengthens the turn banner. */
   readonly starving?: boolean;
   readonly coach?: string;
@@ -371,6 +372,9 @@ export const renderHud = (variant: HudVariant = {}): string => {
     onDownloadLog: noop,
     onNewMatch: noop,
     illegal: variant.illegal,
+    ...(variant.signInNote === undefined
+      ? {}
+      : { signIn: { note: variant.signInNote, onSignIn: noop } }),
     ...(variant.tutorial === true
       ? {
           tutorial: {

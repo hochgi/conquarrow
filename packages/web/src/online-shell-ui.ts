@@ -19,6 +19,7 @@ import {
 } from '@conquarrow/contracts';
 import { BUILD_STAMP } from './buildStamp';
 import { styleFor } from './colors';
+import { submitNote } from './online-submit';
 import { heuristicStamp } from './localExport';
 import { createMatchLog, type MatchLog, type SeatDriverLog } from './matchLog';
 import { seatPlayerId, type SeatPlan } from './seatPlan';
@@ -117,6 +118,36 @@ export const sessionExpiredNote = (
   sessionExpired: boolean,
   signedIn: boolean,
 ): string | undefined => (sessionExpired && !signedIn ? SESSION_EXPIRED_COPY : undefined);
+
+/** The in-game sign-in prompt when the session was never signed in or merely lapsed. */
+export const GAME_SIGNED_OUT_COPY = 'You are signed out — sign in to send your moves';
+
+/**
+ * The sentence for the in-game sign-in prompt, or `undefined` when none is due.
+ * Online play only, and only while signed out: an expired session says so, any
+ * other signed-out state (a lapsed token read, a reload) says it is signed out.
+ * A local game never asks for a sign-in.
+ */
+export const gameSignInNote = (input: {
+  readonly online: boolean;
+  readonly signedIn: boolean;
+  readonly sessionExpired: boolean;
+}): string | undefined => {
+  if (!input.online || input.signedIn) return undefined;
+  return input.sessionExpired ? SESSION_EXPIRED_COPY : GAME_SIGNED_OUT_COPY;
+};
+
+/**
+ * The sentence for a button press the input lock swallowed. A submit held for the
+ * next sign-in locks the board while End turn and Next stack stay enabled; the press
+ * names the held move instead of doing nothing. A submit still in flight shows its own
+ * Sending state, and any other lock (a bot thinking, a replay) has its own banner, so
+ * those stay silent.
+ */
+export const lockedPressNote = (input: {
+  readonly submitting: boolean;
+  readonly submitPending: boolean;
+}): string | undefined => (!input.submitting && input.submitPending ? submitNote('held') : undefined);
 
 /** Refused sentence, plus `: ` and `reason` when that is a non-empty string. */
 export const createRefusedNote = (reason: string | undefined): string =>

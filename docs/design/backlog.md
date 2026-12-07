@@ -142,6 +142,17 @@ detailed form of an item; this file is the short list and the order.
   drawn. Pinch during a route draw: the drag ends cleanly. Also covers P94's
   "one unlocked frame": a tap in that frame now says `replaying` and keeps
   the route instead of being lost.
+- **Check phone-viewport on a phone (#160).** Expire a token mid-game on
+  Android Chrome: the page stays one screen wide (no zoom-out to ~25% from
+  GIS's `#g_a11y_announcement`), the in-game sign-in prompt shows and its
+  Google chooser completes sign-in, a refusal is visible without scrolling
+  the HUD, and a locked End turn names the held move. Source: the disclaimer
+  in [`docs/spec/phone-viewport/phone-viewport.md`](../spec/phone-viewport/phone-viewport.md)
+  (Counts). Review residuals, not blockers: the core scenario's "before the
+  game name" order is unasserted (no `gameName` in the test variant);
+  `GAME_SIGNED_OUT_COPY` text is pinned by constant identity only; the
+  prompt's `role="alert"` wraps interactive content where the lobby uses
+  `role="status"` for expiry copy.
 - **Check P111 on a phone.** [P111](packets/P111-event-animations.md)
   (PR #147) lengthens the major beats, holds the old colour under a
   capture fill, captions the named conversion pair, scales spectated

@@ -28,6 +28,17 @@ body,
   max-width: 100%;
 }
 
+/* The containing block for any absolutely positioned element appended straight to
+   <body>. Google Identity Services appends `#g_a11y_announcement` there with
+   `right: -10000px`; with no positioned ancestor its containing block is the
+   initial one, so it widened the page to ~10 000 px and Android Chrome shrank the
+   whole game into the top-left corner to fit it. `html`/`body` `overflow-x: hidden`
+   does not stop that. A positioned `body` is a containing block, so its own
+   `overflow-x: hidden` clips the element and the document stays one screen wide. */
+body {
+  position: relative;
+}
+
 /* The board column is a stack: the stage, then the route dock under it (P35).
    The dock is a *sibling* of the stage rather than a child, which is what keeps it
    off the board — an absolutely positioned panel inside `.stage` is exactly the
@@ -1002,6 +1013,30 @@ body,
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+/* The in-game sign-in prompt (signed out or session expired). Sits under the action
+   row so the 28dvh phone HUD never scrolls it out of sight. */
+.hud-signin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.hud-signin .hint {
+  font-weight: 600;
+  opacity: 1;
+}
+
+.hud-signin button {
+  font: inherit;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
 }
 
 /* ── the spawner hover read-out ──────────────────────────────────────────────
