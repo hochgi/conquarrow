@@ -38,6 +38,13 @@ describe('Only a signed-out online game asks for sign-in (D2)', () => {
   });
 });
 
+describe('The refusal line (D3)', () => {
+  it('is absent when there is no refusal', () => {
+    expect(renderHud()).not.toContain('lobby-byok-warn');
+    expect(renderHud({ illegal: 'nope' })).toContain('lobby-byok-warn');
+  });
+});
+
 describe('A locked press names a held submit (D4)', () => {
   it.each([
     [false, true, submitNote('held')],

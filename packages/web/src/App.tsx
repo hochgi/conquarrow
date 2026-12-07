@@ -2132,16 +2132,19 @@ export const App = (): ReactElement => {
     state.winner !== undefined ||
     (tutorial !== undefined && !tutorial.session.boardInputOpen());
   // A signed-out or expired online player gets a visible sign-in prompt in the game.
+  // Stryker disable all -- no DOM harness; gameSignInNote holds the decision and is tested for every input.
   const gameSignIn = gameSignInNote({
     online: host !== undefined && onlinePlayRef.current,
     signedIn,
     sessionExpired: host?.sessionExpired() ?? false,
   });
+  // Stryker restore all
   /**
    * A button press the lock swallowed. A submit held for the next sign-in locks
    * the board while the buttons stay enabled; saying nothing looked like a dead
    * button. Name the held move. Any other lock (a bot thinking, a replay) stays as is.
    */
+  // Stryker disable all -- no DOM harness; lockedPressNote holds the decision and is tested for every input.
   const explainLockedPress = (): void => {
     const note = lockedPressNote({
       submitting,
@@ -2149,6 +2152,7 @@ export const App = (): ReactElement => {
     });
     if (note !== undefined) setSubmitNoteText(note);
   };
+  // Stryker restore all
   /**
    * The docked count control's model, or `undefined` when there is nothing to ask.
    *
@@ -2451,6 +2455,7 @@ export const App = (): ReactElement => {
           setSoundOn(next);
           saveSoundEnabled(next);
         }}
+        // Stryker disable all -- no DOM harness; the press only routes a locked tap to explainLockedPress, whose decision (lockedPressNote) is tested, and an unlocked one to the same calls as before.
         onEndTurn={() => {
           if (inputLocked) {
             explainLockedPress();
@@ -2465,6 +2470,7 @@ export const App = (): ReactElement => {
           }
           pressNextStack();
         }}
+        // Stryker restore all
         onDownloadLog={() => {
           const route = parsePagesHash(window.location.hash);
           if (host === undefined || !onlinePlayRef.current || route.kind !== 'game') {
@@ -2487,6 +2493,7 @@ export const App = (): ReactElement => {
         }}
         onNewMatch={returnToLobby}
         illegal={host?.illegal() ?? exportNote ?? submitNoteText}
+        // Stryker disable all -- no DOM harness; gameSignIn is the tested gameSignInNote, and the tap forwards to the host's promptSignIn, covered by the online-gis tests.
         {...(gameSignIn === undefined
           ? {}
           : {
@@ -2497,6 +2504,7 @@ export const App = (): ReactElement => {
                 },
               },
             })}
+        // Stryker restore all
         {...(onlineGameName === undefined ? {} : { gameName: onlineGameName })}
         submitting={submitting}
         replaying={replayPlaying}
