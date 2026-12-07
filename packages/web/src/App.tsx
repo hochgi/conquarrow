@@ -69,8 +69,10 @@ import { usePagesHost } from './online-runtime';
 import {
   EXPORT_FAILED_COPY,
   exportFileName,
+  gameSignInNote,
   kindsForHost,
   lobbyLibraryDue,
+  lockedPressNote,
   logFromOnlineBoard,
 } from './online-shell-ui';
 import { BUILD_STAMP } from './buildStamp';
@@ -2129,6 +2131,24 @@ export const App = (): ReactElement => {
     activeIsAi ||
     state.winner !== undefined ||
     (tutorial !== undefined && !tutorial.session.boardInputOpen());
+  // A signed-out or expired online player gets a visible sign-in prompt in the game.
+  const gameSignIn = gameSignInNote({
+    online: host !== undefined && onlinePlayRef.current,
+    signedIn,
+    sessionExpired: host?.sessionExpired() ?? false,
+  });
+  /**
+   * A button press the lock swallowed. A submit held for the next sign-in locks
+   * the board while the buttons stay enabled; saying nothing looked like a dead
+   * button. Name the held move. Any other lock (a bot thinking, a replay) stays as is.
+   */
+  const explainLockedPress = (): void => {
+    const note = lockedPressNote({
+      submitting,
+      submitPending: host?.submitPending() ?? false,
+    });
+    if (note !== undefined) setSubmitNoteText(note);
+  };
   /**
    * The docked count control's model, or `undefined` when there is nothing to ask.
    *
@@ -2432,11 +2452,17 @@ export const App = (): ReactElement => {
           saveSoundEnabled(next);
         }}
         onEndTurn={() => {
-          if (inputLocked) return;
+          if (inputLocked) {
+            explainLockedPress();
+            return;
+          }
           commitSnap(liveInput().requestEndTurn());
         }}
         onNextStack={() => {
-          if (inputLocked) return;
+          if (inputLocked) {
+            explainLockedPress();
+            return;
+          }
           pressNextStack();
         }}
         onDownloadLog={() => {
@@ -2461,6 +2487,16 @@ export const App = (): ReactElement => {
         }}
         onNewMatch={returnToLobby}
         illegal={host?.illegal() ?? exportNote ?? submitNoteText}
+        {...(gameSignIn === undefined
+          ? {}
+          : {
+              signIn: {
+                note: gameSignIn,
+                onSignIn: () => {
+                  host?.promptSignIn();
+                },
+              },
+            })}
         {...(onlineGameName === undefined ? {} : { gameName: onlineGameName })}
         submitting={submitting}
         replaying={replayPlaying}

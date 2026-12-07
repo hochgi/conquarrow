@@ -48,6 +48,12 @@ export interface HudProps {
   readonly onDownloadLog: () => void;
   readonly onNewMatch: () => void;
   readonly illegal: string | undefined;
+  /**
+   * Online and signed out (or expired): the sentence for the in-game sign-in prompt
+   * and what its button does. Absent otherwise. Without it a signed-out player had
+   * no way to sign in from a game, and every send was refused with a note nobody saw.
+   */
+  readonly signIn?: { readonly note: string; readonly onSignIn: () => void };
   /** P94: an online submit is in flight — End turn shows it is sending. */
   readonly submitting: boolean;
   /** P94 / P49 D7: a replay batch is playing. */
@@ -364,6 +370,7 @@ export const Hud = ({
   onDownloadLog,
   onNewMatch,
   illegal,
+  signIn,
   submitting,
   replaying,
   turnSeat,
@@ -421,6 +428,18 @@ export const Hud = ({
         onToggleSound={onToggleSound}
         {...(tutorial === undefined ? {} : { tutorial })}
       />
+      {signIn === undefined ? null : (
+        <div className="hud-signin" role="alert">
+          <p className="hint">{signIn.note}</p>
+          <button type="button" onClick={signIn.onSignIn}>
+            Sign in with Google
+          </button>
+          <div id="conquarrow-gis-chooser" />
+        </div>
+      )}
+      {/* Straight under the actions and the sign-in prompt: on a phone the HUD is
+          capped at 28dvh and scrolls, and a refusal below the banner was off the fold. */}
+      {illegal !== undefined ? <p className="hint lobby-byok-warn">{illegal}</p> : null}
       {gameName === undefined ? null : <p className="hud-game-name">{gameName}</p>}
       {tutorial !== undefined ? (
         <p className="banner">
@@ -443,7 +462,6 @@ export const Hud = ({
       </p>
       {tutorial?.coach !== undefined ? <p className="hint byok-status">{tutorial.coach}</p> : null}
       {byokStatus !== undefined ? <p className="hint byok-status">{byokStatus}</p> : null}
-      {illegal !== undefined ? <p className="hint lobby-byok-warn">{illegal}</p> : null}
       {/* Keyed on the value: React remounts the span, so the bump animation
           replays on every change without a single timer. The delay in CSS lands
           the emphasis with the capture fill, not before it. */}
