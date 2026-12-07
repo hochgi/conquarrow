@@ -21,6 +21,7 @@ import { makeRules } from '../packages/rules-core/src/index.ts';
 import { chooseTurnBeam } from '../packages/web/src/botSearch.ts';
 
 const mode = process.env.MODE ?? 'game';
+const FROM = Number(process.env.FROM ?? 0);
 const WALL_MS = Number(process.env.WALL_MS ?? 25 * 60_000);
 const out = (o: object): void => void process.stdout.write(`${JSON.stringify(o)}\n`);
 
@@ -67,7 +68,7 @@ try {
     const done = new Set<number>();
     const moves = recorded!;
     while (true) {
-      if (!done.has(i)) {
+      if (i >= FROM && !done.has(i)) {
         done.add(i);
         const me = s.activePlayer;
         out({ k: 'S', turn, seat: me, move: i });

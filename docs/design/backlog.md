@@ -106,13 +106,17 @@ detailed form of an item; this file is the short list and the order.
   - the P85 spec's Module table says "nothing else is public" but
     `botTempo.ts` also exports the types `Sortie` and `Intercept`.
 
-- **A bot turn hung the page.** Playtest 2026-11-06: at move 580 a bot turn
-  did not finish in several hours, though the turn before took seconds, so
-  it is likely a non-terminating loop, not only slowness. The log was lost.
-  Autosave (UX) keeps the next one; then reproduce it, bound every part of
-  the turn, and run the heuristic seat in a Web Worker so the page stays
-  usable. Late turns are also slow (6.5 s on a desktop Mac), which replaces
-  the 2026-11-04 note that speed was no problem: that was on a desktop. Source: [findings](../research/playtest-2026-11-06/FINDINGS.md).
+- **Iced: a bot turn hung the page (no repro).** Playtest 2026-11-06: at move 580 a
+  bot turn did not finish in hours; the log was lost. Stress hunt 2026-12-07
+  (`scripts/stress-bot-hang.mjs`, branch `stress-bot-hang`): 20,003 timed bot turns on main
+  `cc04761` and on the 2026-11-05 build `a5acaea` (P89), 13 self-play games of 2 to 6 seats plus
+  14 recorded playtests replayed, and the saved 11-06 log's last positions (moves 540 to 583)
+  replayed on both builds. No hang: the slowest turn took 32.5 s (5 seats, 65 heads, 7 jobs
+  sharing 8 cores); p50 1.7 s, p99 12.2 s. Moves 575 to 583 of the 11-06 log took 1.9 to
+  3.7 s on both builds. Without a repro, a fix can't be verified (Gilad, 2026-12-07), so this
+  stays iced. Revive it only with a captured log: the P113 export stamps the build and bot
+  settings. Late turns are still slow (several seconds, more on a phone); a Web Worker
+  would still help the page stay responsive, but that is a UX item, not this bug.
 
 ## UX
 
