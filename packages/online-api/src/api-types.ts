@@ -60,6 +60,8 @@ export interface OnlineApiDeps {
   readonly clock: () => number;
   readonly randomBytes: (size: number) => Uint8Array;
   readonly heuristic?: HeuristicChooser;
+  /** advance-progress D7: ms until the Lambda runtime kills this invocation; absent means unknown (no gate). */
+  readonly remainingMs?: (() => number) | undefined;
   readonly postToConnection?: PostToConnection;
   /** P95 D7: one JSON line per HTTP response and per wake (payload sizes). */
   readonly log?: (line: string) => void;

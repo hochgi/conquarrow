@@ -133,7 +133,7 @@ describe('Human move then next human', () => {
 });
 
 describe('Heuristic burst', () => {
-  it('Human endTurn then four heuristic seats persist once', async () => {
+  it('Human endTurn then four heuristic seats checkpoint each completed turn', async () => {
     const data = new Map<string, string>();
     const store = countingPutStore(data);
     const { api, s3 } = makeHarness({ s3: data, store });
@@ -149,8 +149,9 @@ describe('Heuristic burst', () => {
     expect(parseLogJsonl(s3.get(gameLogKey(groupHash, GAME_ONE)))).toHaveLength(5);
     const fayGet = expectStatus(await getGame(api, groupHash, GAME_ONE, FAY.bearer), 200);
     expect(activePlayerOf(stateOfBody(parseBody(fayGet)))).toBe(String(openingMatch(6).players[5]));
+    // advance-progress D3: one checkpoint write per completed heuristic turn.
     expect(store.puts.filter((key) => key.endsWith('/state.json')).length).toBe(
-      statePutsBefore + 1,
+      statePutsBefore + 4,
     );
     expect(storedVersion(s3, groupHash, GAME_ONE)).toBe(1);
   });

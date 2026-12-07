@@ -128,6 +128,8 @@ export interface RigOptions {
   readonly clock?: () => number;
   /** P107: a real chooser instead of the recording `endTurn` one. */
   readonly heuristic?: (state: GameState) => Move;
+  /** advance-progress D7: forwarded to both doors' deps; absent means no remaining-time leaf. */
+  readonly remainingMs?: () => number;
   readonly googleAuthClientId?: string;
 }
 
@@ -242,6 +244,7 @@ export const createRemoteRig = (options: RigOptions = {}): RemoteRig => {
     log,
     randomBytes: sequentialBytes(),
     heuristic,
+    ...(options.remainingMs === undefined ? {} : { remainingMs: options.remainingMs }),
     ...(options.googleAuthClientId === undefined
       ? {}
       : { googleAuthClientId: options.googleAuthClientId }),
@@ -252,6 +255,7 @@ export const createRemoteRig = (options: RigOptions = {}): RemoteRig => {
     clock,
     randomBytes: sequentialBytes(),
     heuristic,
+    ...(options.remainingMs === undefined ? {} : { remainingMs: options.remainingMs }),
     postToConnection,
   };
   return {

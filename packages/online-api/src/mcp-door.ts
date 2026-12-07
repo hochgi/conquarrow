@@ -21,10 +21,15 @@ import {
 } from '@conquarrow/byok-offer';
 import { readOfferAbout } from './agent-about';
 import { isPreconditionFailed, type OnlineApiDeps } from './api-types';
-import { advance, applyLogged, geometry, hasStep, rules } from './game-advance';
+import { applyLogged, geometry, hasStep, rules } from './game-advance';
 import type { LoggedMove } from './game-log';
 import { buildGameExport } from './game-export';
-import { ensurePosition, persistPosition } from './game-handlers';
+import {
+  AdvancePersistFailed,
+  advanceAndPersistPosition,
+  ensurePosition,
+  persistPosition,
+} from './game-handlers';
 import { readGameMeta } from './game-member';
 import type { LastSubmit } from './game-snapshot';
 import { summaryOf } from './game-summary';
@@ -92,6 +97,8 @@ const onlineDeps = (deps: McpHttpDeps): OnlineApiDeps => ({
   clock: deps.clock,
   randomBytes: deps.randomBytes,
   ...(deps.heuristic === undefined ? {} : { heuristic: deps.heuristic }),
+  // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { remainingMs: undefined }, which ensurePosition's own spread in game-handlers reads as absent (D7); the defined case is the unchanged true branch.
+  ...(deps.remainingMs === undefined ? {} : { remainingMs: deps.remainingMs }),
   postToConnection: deps.postToConnection,
 });
 
@@ -999,6 +1006,53 @@ const observe = async (
   return offerResult(deps, id, { stop: false, ...turn.named }, turn, turn.game, option);
 };
 
+interface FinishPersist {
+  readonly turn: ReadyTurn;
+  readonly start: GameState;
+  readonly logged: readonly LoggedMove[];
+  readonly version: number;
+  readonly extra: string;
+}
+
+/**
+ * advance-progress D3/D6: a finishing move persists through the shared
+ * helper — `logged` is the prefix of moves this reply applied, the reply
+ * line rides the first persist, and checkpoints carry the turn's
+ * `lastSubmit`. `'lost'` is the conditional-write race the door answers
+ * with its position-changed error; the ping stays with the caller, once,
+ * after the final persist.
+ */
+const persistFinishedMove = async (
+  deps: McpHttpDeps,
+  finish: FinishPersist,
+): Promise<GameState | 'lost'> => {
+  const { turn } = finish;
+  try {
+    const persisted = await advanceAndPersistPosition({
+      store: deps.store,
+      groupHash: turn.groupHash,
+      gameNumber: turn.gameNumber,
+      seats: turn.invite.seats,
+      heuristic: deps.heuristic,
+      clock: deps.clock,
+      // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { remainingMs: undefined }, which advanceAndPersistPosition's own spread drops (D1/D7); the defined case is the unchanged true branch.
+      ...(deps.remainingMs === undefined ? {} : { remainingMs: deps.remainingMs }),
+      start: finish.start,
+      prefix: finish.logged,
+      version: finish.version,
+      previousRaw: turn.raw,
+      extraLogLine: finish.extra,
+      // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { lastSubmit: undefined }, which advanceAndPersistPosition's own spread and persistEnvelope read as absent (D4); the defined case is the unchanged true branch.
+      ...(turn.lastSubmit === undefined ? {} : { lastSubmit: turn.lastSubmit }),
+    });
+    return persisted.game;
+  } catch (error: unknown) {
+    if (isPreconditionFailed(error)) return 'lost';
+    if (error instanceof AdvancePersistFailed) throw error.persistError;
+    throw error;
+  }
+};
+
 const move = async (
   deps: McpHttpDeps,
   id: unknown,
@@ -1042,12 +1096,6 @@ const move = async (
     logged.push(ended.entry);
     game = ended.game;
   }
-  if (finish && game.winner === undefined) {
-    // P95 D2: every pass-only seat and every heuristic seat after the agent.
-    const advanced = advance(game, turn.invite.seats, deps.heuristic, deps.clock);
-    game = advanced.game;
-    logged.push(...advanced.logged);
-  }
   const version = turn.version + 1;
   const extra = replyLine(version, receivedAt, String(seat), {
     moves: indices,
@@ -1057,6 +1105,20 @@ const move = async (
     why,
     plan,
   });
+  if (finish) {
+    // P95 D2: every pass-only seat and every heuristic seat after the agent,
+    // checkpointed as they complete; the ping follows the final persist.
+    const finalGame = await persistFinishedMove(deps, { turn, start: game, logged, version, extra });
+    if (finalGame === 'lost') {
+      return toolResult(id, { error: 'the position changed; observe and try once', stop: false }, true);
+    }
+    await ping(deps, turn.invite.seats, userHash, version, turn.groupHash, turn.gameNumber);
+    if (finalGame.winner !== undefined) {
+      const summary = await summaryFor(deps, turn, finalGame);
+      return toolResult(id, { applied: true, version, stop: true, summary }, false);
+    }
+    return toolResult(id, { applied: true, version, stop: true }, false);
+  }
   const wrote = await commit(
     deps,
     turn.groupHash,
@@ -1073,14 +1135,7 @@ const move = async (
   if (wrote === 'lost') {
     return toolResult(id, { error: 'the position changed; observe and try once', stop: false }, true);
   }
-  if (!finish) {
-    return offerResult(deps, id, { applied: true, version, stop: false, ...turn.named }, turn, game, option);
-  }
-  if (game.winner !== undefined) {
-    const summary = await summaryFor(deps, turn, game);
-    return toolResult(id, { applied: true, version, stop: true, summary }, false);
-  }
-  return toolResult(id, { applied: true, version, stop: true }, false);
+  return offerResult(deps, id, { applied: true, version, stop: false, ...turn.named }, turn, game, option);
 };
 
 const stringOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');

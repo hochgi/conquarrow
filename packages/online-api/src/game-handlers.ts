@@ -14,7 +14,7 @@ import {
   step,
 } from '@conquarrow/contracts';
 import { makeMatch } from '@conquarrow/geometry-tiling';
-import type { ObjectStore, OnlineApiDeps } from './api-types';
+import type { HeuristicChooser, ObjectStore, OnlineApiDeps } from './api-types';
 import { isPreconditionFailed } from './api-types';
 import { activeSeat, advance, applyLogged } from './game-advance';
 import { persistEnvelope, parsePersistedEnvelope, type LastSubmit } from './game-snapshot';
@@ -133,6 +133,115 @@ export const persistPosition = async (
   return body;
 };
 
+/**
+ * advance-progress D5: a non-race failure of a persist inside
+ * `advanceAndPersistPosition`. Callers map it per path — a POST answers its
+ * 500 result, a heal or the MCP door rethrows `persistError` — while a lost
+ * race (`PreconditionFailed`) and a heuristic throw stay distinguishable.
+ */
+export class AdvancePersistFailed extends Error {
+  readonly persistError: unknown;
+
+  constructor(persistError: unknown) {
+    super(persistError instanceof Error ? persistError.message : 'position persist failed');
+    this.name = 'AdvancePersistFailed';
+    this.persistError = persistError;
+  }
+}
+
+export interface PersistingAdvance {
+  readonly store: ObjectStore;
+  readonly groupHash: string;
+  readonly gameNumber: string;
+  readonly seats: readonly InviteSeat[];
+  readonly heuristic: HeuristicChooser | undefined;
+  readonly clock: () => number;
+  readonly remainingMs?: () => number;
+  /** The game `advance` starts from — after `prefix` was applied. */
+  readonly start: GameState;
+  /** Moves the caller applied before the advance (a submitted or agent move). */
+  readonly prefix: readonly LoggedMove[];
+  /** The one version this request publishes; checkpoints never bump past it. */
+  readonly version: number;
+  /** The body the previous write of this request produced; `undefined` opening. */
+  readonly previousRaw: string | undefined;
+  readonly lastSubmit?: LastSubmit;
+  /** A non-move record appended by the first persist of the request only. */
+  readonly extraLogLine?: string;
+}
+
+export interface PersistedAdvance {
+  readonly game: GameState;
+  readonly logged: readonly LoggedMove[];
+  readonly raw: string;
+}
+
+/**
+ * advance-progress D3–D4: run the advance and persist at the target version
+ * as it goes. Each checkpoint writes the unpersisted slice of
+ * prefix+advance at `version`, conditional on the last body this request
+ * wrote; the final persist writes only a remaining slice (or materialises
+ * the opening, whose `previousRaw` is `undefined`). Never wakes or pings —
+ * callers do that once, after success.
+ */
+export const advanceAndPersistPosition = async (
+  spec: PersistingAdvance,
+): Promise<PersistedAdvance> => {
+  const tracking = { persisted: 0, currentRaw: spec.previousRaw, wrote: false };
+  const persistSlice = async (game: GameState, cumulative: readonly LoggedMove[]): Promise<void> => {
+    const extra = tracking.wrote ? undefined : spec.extraLogLine;
+    let body: string;
+    try {
+      body = await persistPosition(spec.store, spec.groupHash, spec.gameNumber, {
+        version: spec.version,
+        game,
+        logMoves: cumulative.slice(tracking.persisted),
+        previousRaw: tracking.currentRaw,
+        // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { extraLogLine: undefined }, which appendLog reads as no extra line (D6); the defined case is the unchanged true branch.
+        ...(extra === undefined ? {} : { extraLogLine: extra }),
+        // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { lastSubmit: undefined }, which persistEnvelope reads as absent (D4); the defined case is the unchanged true branch.
+        ...(spec.lastSubmit === undefined ? {} : { lastSubmit: spec.lastSubmit }),
+        now: spec.clock(),
+      });
+    } catch (error: unknown) {
+      if (isPreconditionFailed(error)) throw error;
+      throw new AdvancePersistFailed(error);
+    }
+    tracking.currentRaw = body;
+    tracking.persisted = cumulative.length;
+    tracking.wrote = true;
+  };
+  const advanced = await advance(spec.start, spec.seats, spec.heuristic, spec.clock, {
+    // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { remainingMs: undefined }, which advance samples only when !== undefined (D1); the defined case is the unchanged true branch.
+    ...(spec.remainingMs === undefined ? {} : { remainingMs: spec.remainingMs }),
+    checkpoint: async (progress) => {
+      await persistSlice(progress.game, [...spec.prefix, ...progress.logged]);
+    },
+  });
+  const logged = [...spec.prefix, ...advanced.logged];
+  const materialise = !tracking.wrote && spec.previousRaw === undefined;
+  if (logged.length > tracking.persisted || materialise) {
+    await persistSlice(advanced.game, logged);
+  }
+  // Stryker disable next-line BlockStatement, ConditionalExpression -- unreachable/equivalent: currentRaw starts as previousRaw, and when previousRaw is undefined (the opening) materialise forces a persistSlice above; any persist failure has already thrown out (D3/D4), so the condition is always false here and neither mutant can fire.
+  if (tracking.currentRaw === undefined) {
+    throw new Error('advanceAndPersistPosition: no position was persisted');
+  }
+  return { game: advanced.game, logged, raw: tracking.currentRaw };
+};
+
+/** A position race inside a persisting advance: serve the winner, else rethrow. */
+const afterPositionRace = async (
+  deps: OnlineApiDeps,
+  groupHash: string,
+  gameNumber: string,
+  error: unknown,
+): Promise<LoadedPosition | OnlineHttpResult> => {
+  if (error instanceof AdvancePersistFailed) throw error.persistError;
+  if (!isPreconditionFailed(error)) throw error;
+  return (await loadPosition(deps.s3, groupHash, gameNumber)) ?? internalError();
+};
+
 /** P95 D6: every connection of every bound human; `also` adds an agent's owner. */
 export const wakeAll = async (
   deps: OnlineApiDeps,
@@ -165,21 +274,25 @@ const ensureOpening = async (
 ): Promise<LoadedPosition | OnlineHttpResult> => {
   const existing = await loadPosition(deps.s3, groupHash, gameNumber);
   if (existing !== undefined) return existing;
-  const opened = advance(openingMatch(seats.length), seats, deps.heuristic, deps.clock);
   try {
-    const raw = await persistPosition(deps.s3, groupHash, gameNumber, {
+    const opened = await advanceAndPersistPosition({
+      store: deps.s3,
+      groupHash,
+      gameNumber,
+      seats,
+      heuristic: deps.heuristic,
+      clock: deps.clock,
+      // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { remainingMs: undefined }, which advanceAndPersistPosition's own spread drops (D1/D7); the defined case is the unchanged true branch.
+      ...(deps.remainingMs === undefined ? {} : { remainingMs: deps.remainingMs }),
+      start: openingMatch(seats.length),
+      prefix: [],
       version: 0,
-      game: opened.game,
-      logMoves: opened.logged,
       previousRaw: undefined,
-      now: deps.clock(),
     });
     await wakeAll(deps, seats, 0, groupHash, gameNumber, also);
-    return loaded(raw) ?? internalError();
+    return loaded(opened.raw) ?? internalError();
   } catch (error: unknown) {
-    if (!isPreconditionFailed(error)) throw error;
-    const winner = await loadPosition(deps.s3, groupHash, gameNumber);
-    return winner ?? internalError();
+    return afterPositionRace(deps, groupHash, gameNumber, error);
   }
 };
 
@@ -199,23 +312,28 @@ export const ensurePosition = async (
 ): Promise<LoadedPosition | OnlineHttpResult> => {
   const position = await ensureOpening(deps, groupHash, gameNumber, seats, also);
   if ('statusCode' in position) return position;
-  const healed = advance(position.game, seats, deps.heuristic, deps.clock);
-  if (healed.logged.length === 0) return position;
   const version = position.version + 1;
   try {
-    const raw = await persistPosition(deps.s3, groupHash, gameNumber, {
+    const healed = await advanceAndPersistPosition({
+      store: deps.s3,
+      groupHash,
+      gameNumber,
+      seats,
+      heuristic: deps.heuristic,
+      clock: deps.clock,
+      // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { remainingMs: undefined }, which advanceAndPersistPosition's own spread drops (D1/D7); the defined case is the unchanged true branch.
+      ...(deps.remainingMs === undefined ? {} : { remainingMs: deps.remainingMs }),
+      start: position.game,
+      prefix: [],
       version,
-      game: healed.game,
-      logMoves: healed.logged,
       previousRaw: position.raw,
       ...(position.lastSubmit === undefined ? {} : { lastSubmit: position.lastSubmit }),
-      now: deps.clock(),
     });
+    if (healed.logged.length === 0) return position;
     await wakeAll(deps, seats, version, groupHash, gameNumber, also);
-    return loaded(raw) ?? internalError();
+    return loaded(healed.raw) ?? internalError();
   } catch (error: unknown) {
-    if (!isPreconditionFailed(error)) throw error;
-    return (await loadPosition(deps.s3, groupHash, gameNumber)) ?? internalError();
+    return afterPositionRace(deps, groupHash, gameNumber, error);
   }
 };
 
@@ -333,13 +451,26 @@ const notYourSeat = (
   return forbidden();
 };
 
-/** The move and what the server plays after it, or the 422 a refused move earns. */
-const applySubmitted = (
+interface SubmittedPublish {
+  readonly groupHash: string;
+  readonly gameNumber: string;
+  readonly version: number;
+  readonly previousRaw: string;
+  readonly lastSubmit: LastSubmit | undefined;
+}
+
+/**
+ * The submitted move and what the server plays after it, persisted as the
+ * advance checkpoints — or `undefined` when the submitted move itself is
+ * refused (the 422), before anything is persisted.
+ */
+const applySubmitted = async (
   deps: OnlineApiDeps,
   game: GameState,
   seats: readonly InviteSeat[],
   move: Move,
-): { readonly game: GameState; readonly logged: readonly LoggedMove[] } | undefined => {
+  publish: SubmittedPublish,
+): Promise<PersistedAdvance | undefined> => {
   let first: ReturnType<typeof applyLogged>;
   try {
     first = applyLogged(game, move, deps.clock);
@@ -347,8 +478,22 @@ const applySubmitted = (
     if (error instanceof ContractViolation) return undefined;
     throw error;
   }
-  const advanced = advance(first.game, seats, deps.heuristic, deps.clock);
-  return { game: advanced.game, logged: [first.entry, ...advanced.logged] };
+  return advanceAndPersistPosition({
+    store: deps.s3,
+    groupHash: publish.groupHash,
+    gameNumber: publish.gameNumber,
+    seats,
+    heuristic: deps.heuristic,
+    clock: deps.clock,
+    // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { remainingMs: undefined }, which advanceAndPersistPosition's own spread drops (D1/D7); the defined case is the unchanged true branch.
+    ...(deps.remainingMs === undefined ? {} : { remainingMs: deps.remainingMs }),
+    start: first.game,
+    prefix: [first.entry],
+    version: publish.version,
+    previousRaw: publish.previousRaw,
+    // Stryker disable next-line ConditionalExpression -- equivalent: the false branch spreads { lastSubmit: undefined }, which advanceAndPersistPosition's own spread and persistEnvelope read as absent (D4); the defined case is the unchanged true branch.
+    ...(publish.lastSubmit === undefined ? {} : { lastSubmit: publish.lastSubmit }),
+  });
 };
 
 /** A lost write: a duplicate when the winner was this very submit, else 412. */
@@ -386,28 +531,28 @@ export const handlePostMove = async (
   const refused = notYourSeat(member.seats, position.game, member.userHash);
   if (refused !== undefined) return refused;
   if (body.move === undefined) return unprocessable();
-  const applied = applySubmitted(deps, position.game, member.seats, body.move);
-  if (applied === undefined) return unprocessable();
   const version = position.version + 1;
   const lastSubmit =
     submitId === undefined
       ? position.lastSubmit
       : { id: submitId, userHash: member.userHash, version };
+  let applied: PersistedAdvance | undefined;
   try {
-    await persistPosition(deps.s3, groupHash, gameNumber, {
+    applied = await applySubmitted(deps, position.game, member.seats, body.move, {
+      groupHash,
+      gameNumber,
       version,
-      game: applied.game,
-      logMoves: applied.logged,
       previousRaw: position.raw,
-      ...(lastSubmit === undefined ? {} : { lastSubmit }),
-      now: deps.clock(),
+      lastSubmit,
     });
   } catch (error: unknown) {
+    if (error instanceof AdvancePersistFailed) return internalError();
     if (isPreconditionFailed(error)) {
       return afterLostRace(deps, groupHash, gameNumber, submitId, member.userHash);
     }
-    return internalError();
+    throw error;
   }
+  if (applied === undefined) return unprocessable();
   await wakeAll(deps, member.seats, version, groupHash, gameNumber);
   return jsonResult(200, { version, groupHash, gameNumber });
 };

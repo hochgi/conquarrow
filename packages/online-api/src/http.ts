@@ -15,7 +15,7 @@ import type { OnlineHttpResult } from '@conquarrow/contracts';
 import { createApiGatewayPostToConnection } from './apigw-post-to-connection';
 import { readEntryEnv } from './entry-env';
 import { createGoogleTokenInfoVerifier } from './google-tokeninfo';
-import { createHttpHandler } from './http-event';
+import { createHttpHandler, type LambdaContextLike } from './http-event';
 import { pagesHeuristic } from './pages-heuristic';
 import { createS3Store } from './s3-store';
 
@@ -31,7 +31,10 @@ const post =
         new ApiGatewayManagementApiClient({ endpoint: config.wsManagementEndpoint }),
       );
 
-export const handler: (event: unknown) => Promise<OnlineHttpResult> = createHttpHandler({
+export const handler: (
+  event: unknown,
+  context?: LambdaContextLike,
+) => Promise<OnlineHttpResult> = createHttpHandler({
   google: createGoogleTokenInfoVerifier({
     clientIds: config.googleClientIds,
     clock,
