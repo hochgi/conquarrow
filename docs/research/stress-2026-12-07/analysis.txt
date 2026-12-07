@@ -1,0 +1,49 @@
+game-main                          n=  4629 p50=  2316 p95=  6262 p99= 10397 max= 32520 mean=   2747
+game-nov6                          n=  1587 p50=  2860 p95=  7636 p99= 10910 max= 16782 mean=   3247
+replay-main                        n=  6980 p50=  1270 p95=  6671 p99= 14316 max= 27743 mean=   2127
+replay-nov6                        n=  6807 p50=  1300 p95=  7109 p99= 12382 max= 27057 mean=   2205
+ALL                                n= 20003 p50=  1669 p95=  6846 p99= 12156 max= 32520 mean=   2386
+--- games by seat count (main)
+('game-main', 2)                   n=   262 p50=  1897 p95=  4252 p99=  6864 max=  9213 mean=   2108
+('game-main', 3)                   n=   960 p50=  2304 p95=  8635 p99= 12685 max= 22079 mean=   2905
+('game-main', 4)                   n=   374 p50=  2289 p95=  6002 p99=  7712 max= 21986 mean=   2665
+('game-main', 5)                   n=   385 p50=  2001 p95=  6347 p99=  8967 max= 32520 mean=   2588
+('game-main', 6)                   n=  2648 p50=  2425 p95=  5860 p99=  8818 max= 20618 mean=   2788
+('game-nov6', 3)                   n=   426 p50=  3068 p95=  8567 p99= 11189 max= 15571 mean=   3656
+('game-nov6', 5)                   n=   676 p50=  2499 p95=  5989 p99=  8709 max= 11599 mean=   2659
+('game-nov6', 6)                   n=   485 p50=  3200 p95=  8205 p99= 11184 max= 16782 mean=   3708
+--- by turn index bucket (games, 6p main)
+6p main turns 0-60                 n=   300 p50=  1590 p95=  2588 p99=  3410 max=  3645 mean=   1529
+6p main turns 60-180               n=   600 p50=  1760 p95=  3296 p99=  5418 max= 11069 mean=   1904
+6p main turns 180-360              n=   900 p50=  3043 p95=  7065 p99= 10131 max= 20618 mean=   3387
+6p main turns 360-600              n=   773 p50=  3171 p95=  5854 p99=  9053 max= 15844 mean=   3266
+6p main turns 600-900              n=    75 p50=  2586 p95=  5352 p99=  9266 max=  9266 mean=   2787
+--- by heads on board (all)
+heads 0-10                         n=  3646 p50=   537 p95=  1401 p99=  1825 max=  3523 mean=    619
+heads 10-20                        n=  4879 p50=  1218 p95=  2848 p99=  4194 max= 15580 mean=   1369
+heads 20-40                        n=  5906 p50=  2313 p95=  8613 p99= 15777 max= 27743 mean=   3150
+heads 40-80                        n=  2424 p50=  3551 p95=  9314 p99= 14268 max= 32520 mean=   4095
+heads 80-160                       n=  1935 p50=  2921 p95=  6457 p99= 10131 max= 21986 mean=   3257
+heads 160-1000000                  n=  1213 p50=  2867 p95=  8144 p99= 11936 max= 16165 mean=   3264
+--- top 8 slowest turns
+{'k': 'T', 'turn': 235, 'seat': 'A', 'ms': 32520, 'n': 3, 'heads': 65, 'land': 291, 'groups': 35, 'job': 'game-main-p5-s1'}
+{'k': 'T', 'turn': 370, 'seat': 'B', 'move': 370, 'ms': 27743, 'n': 4, 'heads': 25, 'land': 216, 'groups': 12, 'job': 'replay-main-logs_2026-11-02_p3_616mv'}
+{'k': 'T', 'turn': 369, 'seat': 'B', 'move': 369, 'ms': 27220, 'n': 5, 'heads': 25, 'land': 216, 'groups': 12, 'job': 'replay-main-logs_2026-11-02_p3_616mv'}
+{'k': 'T', 'turn': 369, 'seat': 'B', 'move': 369, 'ms': 27057, 'n': 5, 'heads': 25, 'land': 216, 'groups': 12, 'job': 'replay-nov6-logs_2026-11-02_p3_616mv'}
+{'k': 'T', 'turn': 438, 'seat': 'A', 'move': 438, 'ms': 26316, 'n': 8, 'heads': 41, 'land': 218, 'groups': 21, 'job': 'replay-main-logs_2026-11-08_p3_714mv'}
+{'k': 'T', 'turn': 370, 'seat': 'B', 'move': 370, 'ms': 25571, 'n': 4, 'heads': 25, 'land': 216, 'groups': 12, 'job': 'replay-nov6-logs_2026-11-02_p3_616mv'}
+{'k': 'T', 'turn': 410, 'seat': 'B', 'move': 410, 'ms': 25330, 'n': 8, 'heads': 36, 'land': 207, 'groups': 16, 'job': 'replay-main-logs_2026-11-08_p3_714mv'}
+{'k': 'T', 'turn': 371, 'seat': 'B', 'move': 371, 'ms': 23228, 'n': 4, 'heads': 25, 'land': 216, 'groups': 12, 'job': 'replay-main-logs_2026-11-02_p3_616mv'}
+--- jobs
+41 jobs Counter({'wall': 25, 'end': 6, 'replayErr@0': 4, 'winner': 2, 'replayErr@265': 2, 'replayErr@370': 2})
+replay-main-logs_2026-11-03_p3_585mv {'k': 'D', 'reason': 'replayErr@265', 'turns': 266, 'winner': None, 'secs': 301, 'heads': 20, 'land': 173, 'groups': 10} [{'k': 'E', 'where': 'apply', 'move': 265, 'msg': 'ContractViolation: tiling:a:4,-1,1 is held by C, not the active player'}]
+replay-main-logs_2026-11-04_p3_787mv {'k': 'D', 'reason': 'replayErr@370', 'turns': 371, 'winner': None, 'secs': 409, 'heads': 22, 'land': 231, 'groups': 11} [{'k': 'E', 'where': 'apply', 'move': 370, 'msg': 'ContractViolation: tiling:a:2,2,2 is held by A, not the active player'}]
+replay-main-logs_2026-11-14_p3_194mv {'k': 'D', 'reason': 'replayErr@0', 'turns': 1, 'winner': None, 'secs': 0, 'heads': 9, 'land': 9, 'groups': 3} [{'k': 'E', 'where': 'apply', 'move': 0, 'msg': 'ContractViolation: tiling:a:-4,5,1 is held by B, not the active player'}]
+replay-main-logs_2026-11-15_p6_440mv {'k': 'D', 'reason': 'replayErr@0', 'turns': 1, 'winner': None, 'secs': 1, 'heads': 18, 'land': 18, 'groups': 6} [{'k': 'E', 'where': 'apply', 'move': 0, 'msg': 'ContractViolation: tiling:a:0,5,0 is held by B, not the active player'}]
+replay-nov6-logs_2026-11-03_p3_585mv {'k': 'D', 'reason': 'replayErr@265', 'turns': 266, 'winner': None, 'secs': 666, 'heads': 20, 'land': 173, 'groups': 10} [{'k': 'E', 'where': 'apply', 'move': 265, 'msg': 'ContractViolation: tiling:a:4,-1,1 is held by C, not the active player'}]
+replay-nov6-logs_2026-11-04_p3_787mv {'k': 'D', 'reason': 'replayErr@370', 'turns': 371, 'winner': None, 'secs': 434, 'heads': 22, 'land': 231, 'groups': 11} [{'k': 'E', 'where': 'apply', 'move': 370, 'msg': 'ContractViolation: tiling:a:2,2,2 is held by A, not the active player'}]
+replay-nov6-logs_2026-11-14_p3_194mv {'k': 'D', 'reason': 'replayErr@0', 'turns': 1, 'winner': None, 'secs': 0, 'heads': 9, 'land': 9, 'groups': 3} [{'k': 'E', 'where': 'apply', 'move': 0, 'msg': 'ContractViolation: tiling:a:-4,5,1 is held by B, not the active player'}]
+replay-nov6-logs_2026-11-15_p6_440mv {'k': 'D', 'reason': 'replayErr@0', 'turns': 1, 'winner': None, 'secs': 1, 'heads': 18, 'land': 18, 'groups': 6} [{'k': 'E', 'where': 'apply', 'move': 0, 'msg': 'ContractViolation: tiling:a:0,5,0 is held by B, not the active player'}]
+--- games finished 2 of 13
+games turns total 6216 replay turns total 13787
+flags: ['game-main-p6-s1-turn328.json', 'game-main-p6-s1-turn199.json', 'game-main-p6-s2-turn282.json', 'replay-nov6-logs_2026-11-06_p3_583mv-turn512.json', 'game-main-p4-s1-turn95.json', 'game-main-p3-s1-turn203.json', 'game-main-p3-s1-turn94.json', 'game-main-p4-s1-turn230.json', 'replay-nov6-logs_2026-11-02_p3_616mv-turn426.json', 'replay-main-logs_2026-11-02_p3_616mv-turn436.json', 'replay-nov6-logs_2026-11-03_p3_585mv-turn241.json', 'replay-main-logs_2026-10-29_p3_721mv-turn578.json', 'replay-nov6-logs_2026-10-29_p3_721mv-turn562.json', 'replay-main-logs_2026-11-06_p3_583mv-turn418.json', 'game-main-p5-s1-turn235.json', 'replay-nov6-logs_2026-11-06_p3_583mv-turn414.json', 'replay-nov6-logs_2026-11-08_p3_714mv-turn438.json', 'replay-main-logs_2026-11-08_p3_714mv-turn474.json', 'game-main-p6-s2-turn177.json', 'game-main-p5-s1-turn70.json', 'replay-main-logs_2026-11-06_p3_583mv-turn519.json']

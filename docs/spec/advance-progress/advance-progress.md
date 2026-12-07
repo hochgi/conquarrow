@@ -156,16 +156,34 @@ tests drive through `OnlinePort.handle` changes.
 
 ### Known residual
 
-A single heuristic *call* that by itself exceeds a whole fresh invocation's
-remaining time still cannot be interrupted — synchronous JS has no preemption
-to take. The gate guarantees such a call is never *started* with less than
-the reserve remaining, and checkpoints guarantee everything before it is
-durable, but a choice that needs more than ~60 s from a standing start would
-still be retried. Closing that needs a cooperative/async search or the async
-worker ADR 0011 already reserves; it is recorded in the backlog, not built
-here. One step exceeding the *budget* (the issue's test ask) is covered:
-it either completes and is checkpointed/persisted with the turn, or is
-refused by the gate and its seat's turn is ended.
+A single heuristic *call* is synchronous JS and cannot be interrupted once it
+has started. The gate only decides whether to *start* a call: it refuses when
+`remainingMs()` is below the reserve, `ADVANCE_BUDGET_MS` (20 s). Checkpoints run after each completed
+heuristic turn, so they make earlier completed turns durable, but not the
+earlier steps of the turn the call belongs to.
+
+**Open question (untested, 2026-12-07).** The reserve is a fixed 20 s, but a
+call can take longer than 20 s. So a heuristic call that takes between 20 s
+and the time left in the invocation can be *started* with less time left than
+it needs, run into the Lambda timeout (60 s), and be killed with that step
+unsaved. Because the bot is deterministic, the next load starts the same call
+again. From a standing start (about 60 s left) this needs a call of more than
+about 60 s; later in an invocation, after earlier steps have used time, a
+shorter call is enough. Example: 25 s left, the gate lets the call start
+(25 ≥ 20), and a 30 s call outlives the invocation.
+
+Nothing measured bounds one online step. The 2026-12-07 stress hunt timed
+`chooseTurnBeam` (the local full-turn planner), not the server's per-step
+`chooseMove`
+([stress-2026-12-07](../../research/stress-2026-12-07/README.md)). Closing the
+gap, if it is real, needs a larger or adaptive reserve, a cooperative/async
+search, or the async worker ADR 0011 already reserves. None of that is built
+here, and no code changes with this note.
+
+This replaces earlier wording that put the residual only above ~60 s from a
+standing start and said one step exceeding the budget is covered. A step is
+covered only if the gate refuses it or it completes; a step started above the
+reserve can still outlive the invocation.
 
 ## Flow
 

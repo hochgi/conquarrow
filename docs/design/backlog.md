@@ -84,6 +84,10 @@ detailed form of an item; this file is the short list and the order.
   (Gilad, 2026-12-06), refined via playtests over time by editing only that config object — the P113
   export stamps the weights a match started with (`denyClose`). Revisit then: pure delays as findings
   (currently beam-credit only) and `cut` ranked above `deny_close` in `chooseMove`.
+- **Issues for heuristic strength.** Research: [#152](https://github.com/hochgi/conquarrow/issues/152).
+  Trail join that grows a same-turn close (bots and agents miss it):
+  [#158](https://github.com/hochgi/conquarrow/issues/158). P114 ranks `deny_close`
+  above `close_path` in `bestFindingMove`, so #158's spec should say where a join sits.
 - **A local bot burst shares one timestamp.** P113 stamps `at` when the batch is logged.
   A synchronous heuristic turn does not show per-move pace. Online does, because the server
   clocks each apply.
@@ -106,13 +110,24 @@ detailed form of an item; this file is the short list and the order.
   - the P85 spec's Module table says "nothing else is public" but
     `botTempo.ts` also exports the types `Sortie` and `Intercept`.
 
-- **A bot turn hung the page.** Playtest 2026-11-06: at move 580 a bot turn
-  did not finish in several hours, though the turn before took seconds, so
-  it is likely a non-terminating loop, not only slowness. The log was lost.
-  Autosave (UX) keeps the next one; then reproduce it, bound every part of
-  the turn, and run the heuristic seat in a Web Worker so the page stays
-  usable. Late turns are also slow (6.5 s on a desktop Mac), which replaces
-  the 2026-11-04 note that speed was no problem: that was on a desktop. Source: [findings](../research/playtest-2026-11-06/FINDINGS.md).
+- **Iced: a bot turn hung the page (no repro).** Playtest 2026-11-06: at move 580 a
+  bot turn did not finish in hours; the log was lost. Stress hunt 2026-12-07
+  (branch `stress-bot-hang`, results in
+  [stress-2026-12-07](../research/stress-2026-12-07/README.md)): 20,003 timed bot
+  turns on main `cc04761` and on the 2026-11-05 build `a5acaea` (P89): 13 self-play
+  games of 2 to 6 seats, 14 recorded playtests replayed, and the saved 11-06 log's
+  last positions (moves 540 to 583) replayed on both builds. No hang: the slowest
+  turn took 32.5 s (5 seats, 65 heads, 7 jobs sharing 8 cores); p50 1.7 s, p99
+  12.2 s. Moves 575 to 583 of the 11-06 log took 1.9 to 3.7 s on both builds.
+  **Caveat:** the harness timed `chooseTurnBeam`, the local full-turn planner
+  (`playBotTurn`, the one that hung the page). It did not time the online server's
+  greedy per-step `chooseMove` (`pages-heuristic.ts`), so these figures do not bound
+  one online step and say nothing about the #159 residual. Without a repro, a fix
+  can't be verified (Gilad, 2026-12-07), so this stays iced. Revive it only with a
+  captured log: the P113 export stamps the build and bot settings. Late turns are
+  still slow (several seconds, more on a phone); a Web Worker would still help the
+  page stay responsive, but that is a UX item, not this bug. Source:
+  [findings](../research/playtest-2026-11-06/FINDINGS.md).
 
 ## UX
 
@@ -167,7 +182,7 @@ detailed form of an item; this file is the short list and the order.
 - **Seat choice (Gilad, 2026-11-26) — P106.** The creator is not pinned to
   seat A; every online seat offers `Player (you)`, `Player`, `Agent (yours)`,
   `Agent` and `AI`; create needs `Player (you)` picked (once); `Agent (yours)`
-  may repeat. Shipped as [P106](packets/P106-seat-choice.md) (branch `p106-seat-choice`, awaiting review). Open: may
+  may repeat. Shipped as [P106](packets/P106-seat-choice.md) (merged #140, 2026-11-26; awaiting review). Open: may
   the creator hold only `Agent (yours)` seats (no human seat)?
 - **A BYOK seat reads `AI` on the seat line.** P105 follows P102's table
   (`byok` → `AI`). If a local BYOK seat should read `LLM` or the model
@@ -236,6 +251,20 @@ detailed form of an item; this file is the short list and the order.
   "self-convert refused"), and dropping or trimming `STATE_JSON` (its
   `dominationN` and streaks are now also in the starvation line).
 - **OAuth hardening** for the remote MCP. P92/P93 issue review 2026-11-16.
+- **Agent offer gaps from playtest 000007 (2026-12-07).** Tracked as GitHub
+  issues, re-checked against main `5114982` on 2026-12-07:
+  [#161](https://github.com/hochgi/conquarrow/issues/161) combat outcome preview
+  and a shared MCP/BYOK teaching note;
+  [#162](https://github.com/hochgi/conquarrow/issues/162) a refused MCP batch
+  names the failing entry and reason (MCP atomic vs BYOK prefix is Gilad's call);
+  [#163](https://github.com/hochgi/conquarrow/issues/163) destination owner tag;
+  [#164](https://github.com/hochgi/conquarrow/issues/164) enemy moves, changed
+  arrows and trail tips in the turn-start feed, and the 12-event cap;
+  [#165](https://github.com/hochgi/conquarrow/issues/165) dry run for multi-step
+  loops with BYOK parity;
+  [#166](https://github.com/hochgi/conquarrow/issues/166) life-line and
+  conversion-risk tags (depends on #163). The OAuth hardening item above is
+  [#151](https://github.com/hochgi/conquarrow/issues/151).
 - **The advance still runs inside the request.** Since
   [P95](packets/P95-online-reliability.md) it is bounded by
   `ADVANCE_BUDGET_MS` (20 s, under API Gateway's 30 s cap) and what is left
@@ -243,10 +272,16 @@ detailed form of an item; this file is the short list and the order.
   submit id. Issue #159 ([advance-progress](../spec/advance-progress/advance-progress.md))
   added the remaining-time gate and a checkpoint after each completed
   heuristic turn, so a Lambda kill now discards nothing finished. Still
-  open: a single heuristic call exceeding a whole fresh invocation (~60 s)
-  cannot be interrupted in synchronous JS and would be retried — closing
-  that needs a cooperative/async search or the async worker. Moving the
-  advance to an async worker (ADR 0011) would free the request entirely.
+  open (untested, 2026-12-07): one heuristic call is synchronous and cannot be
+  interrupted, and the gate refuses to start one only below a fixed 20 s
+  reserve. A call that takes longer than the time left in the invocation (20 s
+  up to ~60 s) can be started, outlive the invocation, and be retried on the
+  next load. The
+  stress hunt does not bound this: it timed `chooseTurnBeam`, not the server's
+  `chooseMove` ([stress-2026-12-07](../research/stress-2026-12-07/README.md)).
+  See [advance-progress](../spec/advance-progress/advance-progress.md) *Known
+  residual*. Moving the advance to an async worker (ADR 0011) would free the
+  request entirely.
 
 ## Online
 

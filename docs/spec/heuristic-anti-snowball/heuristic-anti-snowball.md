@@ -1,6 +1,6 @@
 # heuristic-anti-snowball — the heuristic seat resists the leader
 
-> **Status: awaiting review** (P110). Not merged.
+> **Status: awaiting review** (P110). Merged in PR #146 (2026-12-02); awaiting review until Gilad accepts.
 
 **Packet:** [P110 — The heuristic seat resists the leader snowball](../../design/packets/P110-ai-anti-snowball.md)
 **Depends on:** P53 (evaluate, beam), P21/P23 (findings), P54/P57 (close value, campaign), P85 (tempo horizon).

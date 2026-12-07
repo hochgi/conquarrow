@@ -7,7 +7,7 @@
 > route, no AWS, no `online-api` change. Online Download log stays the
 > server's export.
 >
-> **Status:** PR [#153](https://github.com/hochgi/conquarrow/pull/153). **Depends on:** P32, P90, P107, P110.
+> **Status:** merged in PR [#153](https://github.com/hochgi/conquarrow/pull/153) (2026-12-06). **Depends on:** P32, P90, P107, P110.
 > **Issue:** [#150](https://github.com/hochgi/conquarrow/issues/150).
 > **Spec:** [local-match-export](../../spec/local-match-export/local-match-export.md).
 > No `SCENARIOS.md`: the delivery is a file the browser writes, not a

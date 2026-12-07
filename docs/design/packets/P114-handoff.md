@@ -6,7 +6,7 @@
 ## Goal
 Issue [#149](https://github.com/hochgi/conquarrow/issues/149): value a step (usually a losing attack) that takes away
 an enemy's next-turn close, as a general scoring term, never a gate. Heuristic seat only — **no rule change**.
-Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstream` (hochgi/conquarrow). No PR yet.
+Branch `p114-deny-close-spec` from `upstream/main` `8dd3b96`, pushed to `upstream` (hochgi/conquarrow). Merged in PR #155 (2026-12-06).
 
 ## State
 - [x] Phase 1 — spec author (this branch): overview, core/edge features, SCENARIOS.md, packet doc, index row,
