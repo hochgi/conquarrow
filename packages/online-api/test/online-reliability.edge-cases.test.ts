@@ -221,10 +221,10 @@ describe('online-reliability server edge cases', () => {
 });
 
 describe('The advance is bounded (D2)', () => {
-  it('Against a position that passes forever it stops at ADVANCE_MAX_MOVES, every move a server pass', () => {
+  it('Against a position that passes forever it stops at ADVANCE_MAX_MOVES, every move a server pass', async () => {
     // SPEC §11 item 44: every seat lost at once leaves no winner and no step.
     const forever = { ...openingMatch(3), groups: new Map(), territory: new Map(), trails: new Map() };
-    const stopped = advance(forever, [{ kind: 'heuristic' }, { kind: 'heuristic' }, { kind: 'heuristic' }], undefined, () => 0);
+    const stopped = await advance(forever, [{ kind: 'heuristic' }, { kind: 'heuristic' }, { kind: 'heuristic' }], undefined, () => 0);
     expect(stopped.game.winner).toBeUndefined();
     expect(stopped.logged).toHaveLength(ADVANCE_MAX_MOVES);
     expect(stopped.logged.every((entry) => entry.move.kind === 'endTurn' && entry.by === 'server')).toBe(true);

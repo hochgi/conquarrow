@@ -6,7 +6,9 @@
  * A heuristic seat is played. The advance stops at the first seat with a step
  * that a human or an agent must choose, at a winner, at its wall-clock budget,
  * or at its move cap. A stop mid-turn leaves a legal position; the next advance
- * carries on from it.
+ * carries on from it. advance-progress: before a heuristic choice the
+ * remaining-time gate may end that seat's turn instead, and each completed
+ * heuristic turn is checkpointed through the caller's callback.
  *
  * @see docs/spec/online-reliability/online-reliability.md
  * @see docs/adr/0011-server-is-source-of-truth.md
@@ -75,27 +77,58 @@ export interface Advanced {
 }
 
 /**
- * The move the server plays for the active seat, or `undefined` when a human
- * or agent must choose. `choices` counts the heuristic choices this seat has
- * already made in this advance.
+ * advance-progress D1–D3: the advance's per-invocation leaves. `remainingMs`
+ * is sampled only before a heuristic choice; `checkpoint` is awaited after
+ * each completed heuristic turn with every move this call has applied.
  */
-const serverMove = (
+export interface AdvanceOptions {
+  readonly remainingMs?: () => number;
+  readonly checkpoint?: (progress: Advanced) => Promise<void>;
+}
+
+type ServerStep =
+  | { readonly kind: 'stop' }
+  | { readonly kind: 'gate' }
+  | { readonly kind: 'move'; readonly move: Move; readonly checkpointOnSeatChange: boolean };
+
+/**
+ * The server's next step for the active seat. A seat with no step is passed
+ * whatever its kind (never the gate); it checkpoints on the seat change iff
+ * `choices > 0` — ⟺ this heuristic seat already made choices in this advance
+ * call (any seat change resets `choices` to 0), so a turn-start pass-only
+ * seat checkpoints nothing. A heuristic seat with a step is gated at the
+ * per-turn limit first, then on remaining time: below the reserve the gate
+ * refuses the choice and the caller ends the turn itself.
+ */
+const serverStep = (
   game: GameState,
   seats: readonly InviteSeat[],
   heuristic: HeuristicChooser | undefined,
   choices: number,
-): Move | undefined => {
-  if (!hasStep(game)) return endTurn();
-  if (activeSeat(seats, game)?.kind !== 'heuristic' || heuristic === undefined) return undefined;
-  return choices < MAX_MOVES_PER_TURN ? heuristic(game) : endTurn();
+  remainingMs: (() => number) | undefined,
+): ServerStep => {
+  if (!hasStep(game)) {
+    return {
+      kind: 'move',
+      move: endTurn(),
+      checkpointOnSeatChange: choices > 0,
+    };
+  }
+  if (activeSeat(seats, game)?.kind !== 'heuristic' || heuristic === undefined) return { kind: 'stop' };
+  if (choices >= MAX_MOVES_PER_TURN) {
+    return { kind: 'move', move: endTurn(), checkpointOnSeatChange: true };
+  }
+  if (remainingMs !== undefined && remainingMs() < ADVANCE_BUDGET_MS) return { kind: 'gate' };
+  return { kind: 'move', move: heuristic(game), checkpointOnSeatChange: true };
 };
 
-export const advance = (
+export const advance = async (
   game: GameState,
   seats: readonly InviteSeat[],
   heuristic: HeuristicChooser | undefined,
   clock: () => number,
-): Advanced => {
+  options?: AdvanceOptions,
+): Promise<Advanced> => {
   const started = clock();
   const logged: LoggedMove[] = [];
   let at = game;
@@ -103,13 +136,21 @@ export const advance = (
   let choices = 0;
   while (at.winner === undefined && logged.length < ADVANCE_MAX_MOVES) {
     if (clock() - started >= ADVANCE_BUDGET_MS) break;
-    const move = serverMove(at, seats, heuristic, choices);
-    if (move === undefined) break;
-    const applied = applyLogged(at, move, clock, 'server');
+    const step = serverStep(at, seats, heuristic, choices, options?.remainingMs);
+    if (step.kind === 'stop') break;
+    const gated = step.kind === 'gate';
+    const before = at.activePlayer;
+    const applied = applyLogged(at, gated ? endTurn() : step.move, clock, 'server');
     at = applied.game;
     logged.push(applied.entry);
     choices = at.activePlayer === seat ? choices + 1 : 0;
     seat = at.activePlayer;
+    if (gated) break;
+    const completedTurn =
+      step.checkpointOnSeatChange && String(at.activePlayer) !== String(before);
+    if (completedTurn && options?.checkpoint !== undefined) {
+      await options.checkpoint({ game: at, logged: [...logged] });
+    }
   }
   return { game: at, logged };
 };

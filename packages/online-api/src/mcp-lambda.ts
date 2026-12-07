@@ -11,6 +11,7 @@ import { ApiGatewayManagementApiClient } from '@aws-sdk/client-apigatewaymanagem
 import { createApiGatewayPostToConnection } from './apigw-post-to-connection';
 import { readEntryEnv } from './entry-env';
 import { createGoogleTokenInfoVerifier } from './google-tokeninfo';
+import { remainingMsOf, type LambdaContextLike } from './http-event';
 import { asRecord } from './invite-record';
 import { handleMcpHttp } from './mcp-door';
 import type { McpAccessClaims, McpHttpRequest, McpHttpResult } from './mcp-http';
@@ -146,7 +147,10 @@ const toMcpRequest = (event: unknown): McpHttpRequest => {
   };
 };
 
-const createHandler = (): ((event: unknown) => Promise<McpHttpResult>) => {
+const createHandler = (): ((
+  event: unknown,
+  context?: LambdaContextLike,
+) => Promise<McpHttpResult>) => {
   const config = readEntryEnv(env);
   const clientId = env['GOOGLE_AUTH_CLIENT_ID'] ?? '';
   const clientSecret = env['GOOGLE_AUTH_CLIENT_SECRET'] ?? '';
@@ -159,7 +163,8 @@ const createHandler = (): ((event: unknown) => Promise<McpHttpResult>) => {
           new ApiGatewayManagementApiClient({ endpoint: config.wsManagementEndpoint }),
         );
   const redirectUri = 'https://mcp.games.hochgi.com/oauth/callback';
-  return (event) =>
+  // advance-progress D7: this event's remaining time rides the built deps.
+  return (event, context) =>
     handleMcpHttp(
       {
         store: createS3Store(config.matchBucket),
@@ -212,15 +217,18 @@ const createHandler = (): ((event: unknown) => Promise<McpHttpResult>) => {
         randomBytes: (size) => randomBytes(size),
         heuristic: pagesHeuristic,
         ...(clientId === '' ? {} : { googleAuthClientId: clientId }),
+        remainingMs: remainingMsOf(context),
       },
       toMcpRequest(event),
     );
 };
 
-let built: ((event: unknown) => Promise<McpHttpResult>) | undefined;
+let built:
+  | ((event: unknown, context?: LambdaContextLike) => Promise<McpHttpResult>)
+  | undefined;
 
 /** API Gateway entry. Leaves are built on the first invocation, not at import. */
-export const handler = (event: unknown): Promise<McpHttpResult> => {
+export const handler = (event: unknown, context?: LambdaContextLike): Promise<McpHttpResult> => {
   built ??= createHandler();
-  return built(event);
+  return built(event, context);
 };

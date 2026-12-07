@@ -109,10 +109,35 @@ export const toOnlineRequest = (event: unknown): OnlineRequest => {
   };
 };
 
-/** The HTTP Lambda handler: every event through `toOnlineRequest` into the port. */
+/** The slice of the Lambda context the handler may read (advance-progress D7). */
+export interface LambdaContextLike {
+  readonly getRemainingTimeInMillis?: () => number;
+}
+
+/**
+ * advance-progress D7: the one context-to-remaining-time leaf both Lambda
+ * doors share. A context supplying `getRemainingTimeInMillis` yields the
+ * per-invocation `remainingMs` reader; anything else means unknown (no gate).
+ */
+export const remainingMsOf = (
+  context: LambdaContextLike | undefined,
+): (() => number) | undefined => {
+  const getRemainingTimeInMillis = context?.getRemainingTimeInMillis;
+  return typeof getRemainingTimeInMillis === 'function'
+    ? () => getRemainingTimeInMillis()
+    : undefined;
+};
+
+/**
+ * The HTTP Lambda handler: every event through `toOnlineRequest` into the
+ * port. advance-progress D7: each invocation's deps carry `remainingMs`
+ * from `remainingMsOf(context)`; absent a context it is `undefined` (no gate).
+ */
 export const createHttpHandler = (
   deps: OnlineApiDeps,
-): ((event: unknown) => Promise<OnlineHttpResult>) => {
-  const api = createOnlineApi(deps);
-  return (event) => api.handle(toOnlineRequest(event));
+): ((event: unknown, context?: LambdaContextLike) => Promise<OnlineHttpResult>) => {
+  return (event, context) =>
+    createOnlineApi({ ...deps, remainingMs: remainingMsOf(context) }).handle(
+      toOnlineRequest(event),
+    );
 };

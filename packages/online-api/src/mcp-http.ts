@@ -92,6 +92,8 @@ export interface McpHttpDeps {
   readonly log: McpLog;
   readonly randomBytes: (size: number) => Uint8Array;
   readonly heuristic?: HeuristicChooser;
+  /** advance-progress D7: ms until the Lambda runtime kills this invocation; absent means unknown (no gate). */
+  readonly remainingMs?: (() => number) | undefined;
   /** Authorization-code client id sent to Google. Absent in tests that never continue. */
   readonly googleAuthClientId?: string;
 }

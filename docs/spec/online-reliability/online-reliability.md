@@ -84,6 +84,9 @@ before.
 Before each move it reads the clock; once `ADVANCE_BUDGET_MS` (20 000 ms) has
 passed since the advance began, it stops with what it has. A heuristic turn may
 stop mid-turn; the position is a legal one and the next advance carries on.
+The remaining-time gate, the fail-safe end-turn and the per-turn checkpoints
+that keep a timed-out invocation from discarding finished work are
+[advance-progress](../advance-progress/advance-progress.md).
 `ADVANCE_MAX_MOVES` (4 096) bounds one call against a position that passes
 forever. These are transport limits, not balance values.
 

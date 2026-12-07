@@ -240,8 +240,13 @@ detailed form of an item; this file is the short list and the order.
   [P95](packets/P95-online-reliability.md) it is bounded by
   `ADVANCE_BUDGET_MS` (20 s, under API Gateway's 30 s cap) and what is left
   continues on the next read, and a gateway timeout is retried with the same
-  submit id. Moving it to an async worker (ADR 0011) would free the request
-  entirely.
+  submit id. Issue #159 ([advance-progress](../spec/advance-progress/advance-progress.md))
+  added the remaining-time gate and a checkpoint after each completed
+  heuristic turn, so a Lambda kill now discards nothing finished. Still
+  open: a single heuristic call exceeding a whole fresh invocation (~60 s)
+  cannot be interrupted in synchronous JS and would be retried — closing
+  that needs a cooperative/async search or the async worker. Moving the
+  advance to an async worker (ADR 0011) would free the request entirely.
 
 ## Online
 
