@@ -8,6 +8,7 @@
  * @see docs/spec/advance-progress/advance-progress.md
  */
 
+import { env } from 'node:process';
 import { describe, expect, it } from 'vitest';
 import { endTurn, type InviteSeat } from '@conquarrow/contracts';
 import { advance } from '../src/game-advance';
@@ -340,21 +341,28 @@ describe('mcp-door — persistFinishedMove failures and finish answers (mutants)
 
 describe('mcp-lambda — the composed handler reads an absent context (mutant)', () => {
   it('handler(event) and handler(event, context) both answer the metadata route', async () => {
+    const saved = env['MCP_JWT_SECRET'];
+    env['MCP_JWT_SECRET'] = 'advance-progress-jwt';
     const event = {
       requestContext: { http: { method: 'GET' } },
       rawPath: '/.well-known/oauth-protected-resource/conquarrow',
       headers: {},
     };
 
-    const plain = await mcpLambdaHandler(event);
-    expect(plain.statusCode).toBe(200);
-    expect(plain.body).toContain('"resource":"https://mcp.games.hochgi.com/conquarrow"');
+    try {
+      const plain = await mcpLambdaHandler(event);
+      expect(plain.statusCode).toBe(200);
+      expect(plain.body).toContain('"resource":"https://mcp.games.hochgi.com/conquarrow"');
 
-    const withContext = await mcpLambdaHandler(event, {
-      getRemainingTimeInMillis: () => 1,
-    });
-    expect(withContext.statusCode).toBe(200);
-    expect(withContext.body).toContain('"resource":"https://mcp.games.hochgi.com/conquarrow"');
+      const withContext = await mcpLambdaHandler(event, {
+        getRemainingTimeInMillis: () => 1,
+      });
+      expect(withContext.statusCode).toBe(200);
+      expect(withContext.body).toContain('"resource":"https://mcp.games.hochgi.com/conquarrow"');
+    } finally {
+      if (saved === undefined) delete env['MCP_JWT_SECRET'];
+      else env['MCP_JWT_SECRET'] = saved;
+    }
   });
 });
 

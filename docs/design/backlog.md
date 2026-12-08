@@ -250,7 +250,6 @@ detailed form of an item; this file is the short list and the order.
   and its step count), a reason line for a stuck tip ("lone head can't attack",
   "self-convert refused"), and dropping or trimming `STATE_JSON` (its
   `dominationN` and streaks are now also in the starvation line).
-- **OAuth hardening** for the remote MCP. P92/P93 issue review 2026-11-16.
 - **Agent offer gaps from playtest 000007 (2026-12-07).** Tracked as GitHub
   issues, re-checked against main `5114982` on 2026-12-07:
   [#161](https://github.com/hochgi/conquarrow/issues/161) combat outcome preview
@@ -263,8 +262,7 @@ detailed form of an item; this file is the short list and the order.
   [#165](https://github.com/hochgi/conquarrow/issues/165) dry run for multi-step
   loops with BYOK parity;
   [#166](https://github.com/hochgi/conquarrow/issues/166) life-line and
-  conversion-risk tags (depends on #163). The OAuth hardening item above is
-  [#151](https://github.com/hochgi/conquarrow/issues/151).
+  conversion-risk tags (depends on #163).
 - **The advance still runs inside the request.** Since
   [P95](packets/P95-online-reliability.md) it is bounded by
   `ADVANCE_BUDGET_MS` (20 s, under API Gateway's 30 s cap) and what is left

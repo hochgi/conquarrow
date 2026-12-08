@@ -24,9 +24,8 @@ Parameters:
     Description: ACM cert ARN in eu-central-1 for mcp.games.hochgi.com. Empty skips custom domain.
   McpJwtSecret:
     Type: String
-    Default: ''
     NoEcho: true
-    Description: HS256 secret for MCP access tokens. Not committed.
+    Description: HS256 secret for MCP access tokens. Required non-empty at cold start. Not committed.
   McpGoogleClientId:
     Type: String
     Default: ''
@@ -111,6 +110,10 @@ Resources:
     Properties:
       Handler: http.handler
       CodeUri: ../packages/online-api
+      # API Gateway HTTP APIs cap a request at 30 s and may return 504 first.
+      # ADVANCE_BUDGET_MS is 20 s, with remaining-time checkpointing. Timeout 60
+      # stays because shipped advance-progress requires it; lowering would undo
+      # that packet. The gateway-vs-Lambda residual is documented, not changed.
       Timeout: 60
       MemorySize: 1024
       Environment:
@@ -361,6 +364,10 @@ Resources:
     Properties:
       Handler: mcp-http.handler
       CodeUri: ../packages/online-api
+      # API Gateway HTTP APIs cap a request at 30 s and may return 504 first.
+      # ADVANCE_BUDGET_MS is 20 s, with remaining-time checkpointing. Timeout 60
+      # stays because shipped advance-progress requires it; lowering would undo
+      # that packet. The gateway-vs-Lambda residual is documented, not changed.
       Timeout: 60
       MemorySize: 1024
       ReservedConcurrentExecutions: 5
@@ -458,6 +465,12 @@ Resources:
           Properties:
             ApiId: !Ref McpApi
             Path: /register
+            Method: GET
+        McpCliCimd:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref McpApi
+            Path: /cimd/cli-client.json
             Method: GET
     Metadata:
       BuildMethod: makefile
