@@ -270,18 +270,27 @@ of `https://mcp.games.hochgi.com`. Authorization-server metadata
 host, `code_challenge_methods_supported` of `S256`,
 `client_id_metadata_document_supported: true`, and no `registration_endpoint`.
 
-`GET /authorize` is 200 HTML that names the client's redirect hostname and
-does not redirect to Google until the browser follows continue. Continue
-redirects to Google. The callback exchanges the Google code through an
-injected leaf, verifies the ID token with the existing injected
-`GoogleVerifier`, upserts the profile name, and redirects to the client's
-`redirect_uri` with our code, `iss=https://mcp.games.hochgi.com`, and the
-client's `state` unchanged when the authorize request sent one.
-`resource` on authorize and on token must be the exact audience URL. PKCE is
-S256. Our codes are one-time, 60 seconds by the injected clock, stored in the
-existing bucket, and deleted on use. `POST /token` accepts the OAuth form
-body (`application/x-www-form-urlencoded`), which is what an IDE sends, and
-also JSON. A body that is neither is `invalid_request`.
+`GET /authorize` requires `response_type=code`. It is 200 HTML that names the
+client's redirect hostname and does not redirect to Google until the browser
+follows continue. Continue redirects to Google. The callback exchanges the
+Google code through an injected leaf, verifies the ID token with the existing
+injected `GoogleVerifier`, upserts the profile name, and redirects to the
+client's `redirect_uri` with our code, `iss=https://mcp.games.hochgi.com`, and
+the client's `state` unchanged when the authorize request sent one.
+`resource` on authorize and on `grant_type=authorization_code` token requests
+must be the exact audience URL. `resource` on `grant_type=refresh_token` is
+optional; when present it must equal the exact audience URL. PKCE is S256.
+Our codes are one-time, 60 seconds by the injected clock, stored in the
+existing bucket, bound to `clientId`, `redirect`, `challenge`, `sub`, `exp`,
+and deleted on use. `/token` `authorization_code` requires `client_id` and
+`redirect_uri`, matching `/authorize`. Bad, expired, unknown, corrupt,
+mismatched, consumed, or concurrently claimed codes are 400 `invalid_grant`.
+Success responses (`authorization_code` + `refresh_token`) include
+`expires_in: 900`. `POST /token` accepts the OAuth form body
+(`application/x-www-form-urlencoded`), which is what an IDE sends, and also
+JSON. A body that is neither is `invalid_request`. Corrupt stored OAuth JSON
+is a documented 4xx, not a 500. See
+[P115 mcp-oauth](../mcp-oauth/mcp-oauth.md).
 
 `client_id` must be an `https` URL with a path. Anything else is refused
 before fetch. Loopback, private, and link-local metadata hosts are refused.
@@ -302,11 +311,15 @@ revocation list.
 
 Refresh tokens are opaque 32-byte hex values, not JWTs. Lifetime 30 days.
 The current token's hash is one object,
-`conquarrow/users/<userHash>/mcp-refresh.json`, in the existing bucket. That
-is not a new datastore. On refresh the presented hash must match and the
-clock must be before `exp`; the object is overwritten with the new hash and
-a new pair is issued. The previous refresh token is then 401. A mismatch is
-401 and does not wipe the current hash (no family cascade, no list).
+`conquarrow/users/<userHash>/mcp-refresh.json`, in the existing bucket, plus
+one `conquarrow/oauth/refresh-index/<sha256(refresh-token)>` object containing
+`{ key }`. On refresh the presented hash must match and the clock must be
+before `exp`; per-user `hash`, `exp`, `sub` are rewritten, old `refresh-index`
+is removed, matching `refresh-index` is written, and a new pair is issued.
+The previous refresh token is then 401. A mismatch is 401 and does not wipe
+current hash or current `refresh-index`. Refresh lookup is O(1): one index
+read + one per-user read, no list or scan. No revocation list, no
+token-family cascade.
 
 The handler takes an injected `log`. It must not pass the handle, the invite
 token, or the bearer to it. A probed test holds a known token and bearer and

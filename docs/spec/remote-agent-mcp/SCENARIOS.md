@@ -49,13 +49,13 @@ sequenceDiagram
   participant Mcp as MCP door
   participant Google
   participant S3
-  IDE->>Mcp: GET /authorize with client_id, redirect, PKCE, resource
+  IDE->>Mcp: GET /authorize with response_type=code + client_id + redirect_uri + PKCE + resource
   alt client_id is not an https URL
     Mcp-->>IDE: refusal
     Note over Mcp: metadata fetch is not called
   else redirect_uri is not in the fetched document
     Mcp-->>IDE: refusal
-    Note over Mcp,S3: no authorization code stored
+    Note over Mcp,S3: no ticket#59; no authorization code stored
   else document matches
     Mcp-->>IDE: 200 page naming the redirect host
     Note over Mcp,Google: not a redirect to Google yet
@@ -65,14 +65,18 @@ sequenceDiagram
     Mcp->>Mcp: exchange code, verify ID token
     Mcp->>S3: upsert profile, store one-time code
     Mcp-->>IDE: redirect with code, iss, and the client's state
-    IDE->>Mcp: POST /token with code, verifier, resource
-    Mcp->>S3: delete code, write one refresh-hash object
-    Mcp-->>IDE: access token 15 minutes and refresh token
+    IDE->>Mcp: POST /token with code + verifier + client_id + redirect_uri + resource
+    Mcp->>S3: atomically claim code ifMatch + claimant delete + write per-user refresh + refresh-index
+    Mcp-->>IDE: access token 15 minutes + refresh token + expires_in=900
   end
 ```
 
-`resource` must be exactly `https://mcp.games.hochgi.com/conquarrow`. PKCE is
-S256. Our code lives 60 seconds by the injected clock and dies on use.
+`response_type` is `code`. `resource` must be exactly
+`https://mcp.games.hochgi.com/conquarrow`. `client_id` and `redirect_uri` at
+`/token` match `/authorize`. PKCE is S256. Our code lives 60 seconds by the
+injected clock, is bound to `clientId`, `redirect`, `challenge`, `sub`, `exp`,
+and dies on use. Success `expires_in` is 900 seconds. Failure of a bad or
+expired code is 400 `invalid_grant`.
 
 ## 3. Refresh rotation
 
@@ -81,16 +85,17 @@ sequenceDiagram
   participant IDE
   participant Mcp as MCP door
   participant S3
-  IDE->>Mcp: POST /token with refresh token
+  IDE->>Mcp: POST /token with refresh token + optional matching resource
   alt hash matches and clock is before exp
-    Mcp->>S3: overwrite the one refresh-hash object
-    Mcp-->>IDE: new access token and new refresh token
+    Mcp->>S3: read one refresh-index + one per-user object
+    Mcp->>S3: replace per-user hash + replace matching refresh-index
+    Mcp-->>IDE: new access token + new refresh token + expires_in=900
     IDE->>Mcp: POST /token with the previous refresh token
     Mcp-->>IDE: 401
-    Note over S3: still one object, not a list
+    Note over S3: no stale refresh-index remains
   else hash mismatches or clock is at exp
     Mcp-->>IDE: 401
-    Note over S3: current hash is kept
+    Note over S3: current hash + current refresh-index are kept
   end
 ```
 

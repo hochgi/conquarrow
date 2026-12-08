@@ -47,7 +47,7 @@ import {
 } from './invite-record';
 import { notifyHumans } from './notify';
 import { gameLogKey, inviteKey, lobbyKey } from './s3-keys';
-import { getObject, listObjects, putObject } from './store-io';
+import { deleteObject, getObject, putObject } from './store-io';
 import { upsertProfileDisplayName } from './user-profile';
 import {
   MCP_AUDIENCE,
@@ -63,6 +63,12 @@ import {
 const PLAN_CAP = 512;
 const ACCESS_MS = 15 * 60 * 1000;
 const REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
+/** Online BSSN. Intermediate ticket lifetime; shorter than forever, longer than a 60 s code. */
+const TICKET_TTL_MS = 10 * 60 * 1000;
+const CODE_TTL_MS = 60 * 1000;
+const REFRESH_INDEX_PREFIX = 'conquarrow/oauth/refresh-index/';
+const REFRESH_USER_KEY = /^conquarrow\/users\/([^/]+)\/mcp-refresh\.json$/;
+const EXPIRES_IN = ACCESS_MS / 1000;
 const TOKEN_HEX = /^[0-9a-f]{64}$/;
 const INVITE_IN_TEXT = /\/invite\/([0-9a-f]{64})/;
 const KNOWN_VERSIONS = ['2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28'];
@@ -195,7 +201,7 @@ const ipv4Parts = (host: string): readonly number[] | undefined => {
 };
 
 /** Loopback, private, link-local, and 0.0.0.0. Refused before any metadata fetch. */
-const isRefusedMetadataHost = (hostname: string): boolean => {
+export const isRefusedMetadataHost = (hostname: string): boolean => {
   const host = bareHost(hostname);
   if (
     host === 'localhost' ||
@@ -423,6 +429,7 @@ export const handleMcpHttp = async (
     return authorizationServer();
   }
   if (request.path === '/register') return json(404, { error: 'not found' });
+  if (request.path === '/cimd/cli-client.json' && request.method === 'GET') return cliCimdDocument();
   if (request.path === '/authorize' && request.method === 'GET') return authorize(deps, request);
   if (request.path === '/authorize/continue' && request.method === 'GET') return continueAuthorize(deps, request);
   if (request.path === '/oauth/callback' && request.method === 'GET') return oauthCallback(deps, request);
@@ -447,18 +454,17 @@ const parseHttpUrl = (value: string): URL | undefined => {
 };
 
 const isLoopbackHost = (hostname: string): boolean => {
-  const host = hostname.toLowerCase();
+  const host = unwrapHost(hostname).toLowerCase();
   return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 };
 
 /**
  * Exact match, or the same loopback scheme, host, and path with another port.
  * IDEs bind an ephemeral port. RFC 8252 §7.3 requires the server to allow it.
+ * `asked` is already a URL. A non-loopback request matches only the verbatim string.
  */
-const redirectListed = (listed: readonly unknown[], requested: string): boolean => {
+const redirectListed = (listed: readonly unknown[], requested: string, asked: URL): boolean => {
   if (listed.includes(requested)) return true;
-  const asked = parseHttpUrl(requested);
-  if (asked === undefined || !isLoopbackHost(asked.hostname)) return false;
   for (const entry of listed) {
     if (typeof entry !== 'string') continue;
     const allowed = parseHttpUrl(entry);
@@ -475,65 +481,136 @@ const redirectListed = (listed: readonly unknown[], requested: string): boolean 
   return false;
 };
 
-const authorize = async (deps: McpHttpDeps, request: McpHttpRequest): Promise<McpHttpResult> => {
-  const clientId = httpsClientId(request.query?.['client_id']);
-  if (clientId === undefined) return json(400, { error: 'invalid_client' });
-  const redirect = request.query?.['redirect_uri'];
-  const challenge = request.query?.['code_challenge'];
-  const method = request.query?.['code_challenge_method'];
-  const resource = request.query?.['resource'];
-  if (redirect === undefined || challenge === undefined || method !== 'S256' || resource !== MCP_AUDIENCE) {
-    return json(400, { error: 'invalid_request' });
-  }
-  const fetched = await deps.metadata.fetch(clientId.toString());
-  let doc: unknown;
+const invalidRequest = (): McpHttpResult => json(400, { error: 'invalid_request' });
+
+const invalidGrant = (): McpHttpResult => json(400, { error: 'invalid_grant' });
+
+const invalidClient = (): McpHttpResult => json(400, { error: 'invalid_client' });
+
+const invalidTarget = (): McpHttpResult => json(400, { error: 'invalid_target' });
+
+const refreshIndexKey = (digest: string): string => `${REFRESH_INDEX_PREFIX}${digest}`;
+
+const CLI_CIMD_DOCUMENT = {
+  client_id: `${MCP_ISSUER}/cimd/cli-client.json`,
+  client_name: 'Conquarrow CLI',
+  redirect_uris: ['http://127.0.0.1/callback', 'http://localhost/callback', 'http://[::1]/callback'],
+  token_endpoint_auth_method: 'none',
+  grant_types: ['authorization_code', 'refresh_token'],
+  response_types: ['code'],
+} as const;
+
+const cliCimdDocument = (): McpHttpResult => json(200, CLI_CIMD_DOCUMENT);
+
+/** Absent is fine. Present and not a string is corrupt. */
+const optionalString = (
+  record: Record<string, unknown>,
+  key: string,
+): string | undefined | false => {
+  if (!Object.hasOwn(record, key)) return undefined;
+  const value = record[key];
+  return typeof value === 'string' ? value : false;
+};
+
+interface ActiveTicket {
+  readonly clientId: string;
+  readonly redirect: string;
+  readonly redirectUrl: URL;
+  readonly challenge: string;
+  readonly resource: string;
+  readonly exp: number;
+  readonly clientState: string | undefined;
+  readonly googleVerifier: string | undefined;
+  readonly raw: Record<string, unknown>;
+}
+
+const loadTicket = (raw: string | undefined, now: number): ActiveTicket | 'expired' | undefined => {
+  let parsed: unknown;
   try {
-    doc = JSON.parse(fetched) as unknown;
-  } catch {
-    return json(400, { error: 'invalid_client' });
+    parsed = JSON.parse(raw as string) as unknown;
   }
-  const rec = asRecord(doc);
-  const listed = rec?.['redirect_uris'];
-  const declared = rec?.['client_id'];
-  if (declared !== clientId.toString() || !Array.isArray(listed) || !redirectListed(listed, redirect)) {
-    return json(400, { error: 'invalid_redirect' });
+  // Stryker disable next-line BlockStatement -- invariant 10/25: malformed ticket JSON is invalid_request, not 500; an emptied catch leaves parsed undefined and asRecord(undefined) is the same refusal
+  catch {
+    return undefined;
   }
-  const ticket = bytesToHex(deps.randomBytes(16));
-  await putObject(
-    deps.store,
-    `conquarrow/oauth/tickets/${ticket}`,
-    JSON.stringify({
-      clientId: clientId.toString(),
-      redirect,
-      challenge,
-      resource,
-      ...(request.query?.['state'] === undefined ? {} : { clientState: request.query['state'] }),
-    }),
-  );
-  const host = new URL(redirect).hostname;
-  const href = `/authorize/continue?ticket=${ticket}`;
+  const record = asRecord(parsed);
+  if (record === undefined) return undefined;
+  const expiry = record['exp'];
+  if (!Number.isFinite(expiry)) return undefined;
+  const exp = expiry as number;
+  if (now >= exp) return 'expired';
+  const clientId = record['clientId'];
+  const redirect = record['redirect'];
+  const challenge = record['challenge'];
+  const resource = record['resource'];
+  if (
+    typeof clientId !== 'string' ||
+    typeof redirect !== 'string' ||
+    typeof challenge !== 'string' ||
+    typeof resource !== 'string'
+  ) {
+    return undefined;
+  }
+  const redirectUrl = parseHttpUrl(redirect);
+  if (redirectUrl === undefined) return undefined;
+  const clientState = optionalString(record, 'clientState');
+  const googleVerifier = optionalString(record, 'googleVerifier');
+  if (clientState === false || googleVerifier === false) return undefined;
   return {
-    statusCode: 200,
-    headers: { 'content-type': 'text/html' },
-    body: `<p>Continue to ${host}</p><a href="${href}">Continue</a>`,
+    clientId,
+    redirect,
+    redirectUrl,
+    challenge,
+    resource,
+    exp,
+    clientState,
+    googleVerifier,
+    raw: record,
   };
 };
 
-const continueAuthorize = async (
-  deps: McpHttpDeps,
-  request: McpHttpRequest,
-): Promise<McpHttpResult> => {
-  const ticket = request.query?.['ticket'];
-  if (ticket === undefined) return json(400, { error: 'invalid_request' });
-  const key = `conquarrow/oauth/tickets/${ticket}`;
-  const raw = await getObject(deps.store, key);
-  const stored = asRecord(raw === undefined ? undefined : JSON.parse(raw));
-  if (stored === undefined) return json(400, { error: 'invalid_request' });
-  const verifier =
-    typeof stored['googleVerifier'] === 'string' ? stored['googleVerifier'] : bytesToHex(deps.randomBytes(32));
-  if (stored['googleVerifier'] !== verifier) {
-    await putObject(deps.store, key, JSON.stringify({ ...stored, googleVerifier: verifier }));
+interface StoredCode {
+  readonly sub: string;
+  readonly challenge: string;
+  readonly redirect: string;
+  readonly clientId: string;
+  readonly exp: number;
+}
+
+const loadCode = (raw: string | undefined): StoredCode | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw as string) as unknown;
   }
+  // Stryker disable next-line BlockStatement -- invariant 14/25: malformed code JSON is invalid_grant, not 500; an emptied catch leaves parsed undefined and loadCode still returns undefined
+  catch {
+    return undefined;
+  }
+  const record = asRecord(parsed);
+  if (record === undefined) return undefined;
+  const sub = record['sub'];
+  const challenge = record['challenge'];
+  const redirect = record['redirect'];
+  const clientId = record['clientId'];
+  const exp = record['exp'];
+  if (
+    typeof sub !== 'string' ||
+    // Stryker disable next-line ConditionalExpression -- invariant 15: a non-string challenge still fails s256(code_verifier) !== stored.challenge, so the code is not redeemed
+    typeof challenge !== 'string' ||
+    // Stryker disable next-line ConditionalExpression -- invariant 15: a non-string redirect still fails redirect_uri !== stored.redirect, so the code is not redeemed
+    typeof redirect !== 'string' ||
+    // Stryker disable next-line ConditionalExpression -- invariant 15: a non-string clientId still fails client_id !== stored.clientId, so the code is not redeemed
+    typeof clientId !== 'string' ||
+    // Stryker disable next-line ConditionalExpression -- invariant 14: a non-number code exp still fails !Number.isFinite on the next clause, so exchangeCode answers invalid_grant
+    typeof exp !== 'number' ||
+    !Number.isFinite(exp)
+  ) {
+    return undefined;
+  }
+  return { sub, challenge, redirect, clientId, exp };
+};
+
+const googleAuthorization = (deps: McpHttpDeps, ticket: string, verifier: string): McpHttpResult => {
   const google = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   google.searchParams.set('client_id', deps.googleAuthClientId ?? '');
   google.searchParams.set('response_type', 'code');
@@ -545,30 +622,107 @@ const continueAuthorize = async (
   return { statusCode: 302, headers: { location: google.toString() }, body: '' };
 };
 
+const authorize = async (deps: McpHttpDeps, request: McpHttpRequest): Promise<McpHttpResult> => {
+  const query = request.query ?? {};
+  if (query['response_type'] !== 'code') {
+    return json(400, { error: 'unsupported_response_type' });
+  }
+  const clientId = httpsClientId(query['client_id']);
+  if (clientId === undefined) return invalidClient();
+  const redirect = query['redirect_uri'];
+  const challenge = query['code_challenge'];
+  const method = query['code_challenge_method'];
+  const resource = query['resource'];
+  if (redirect === undefined || challenge === undefined || method !== 'S256' || resource !== MCP_AUDIENCE) {
+    return invalidRequest();
+  }
+  const host = parseHttpUrl(redirect);
+  if (host === undefined) return invalidRequest();
+  let fetched: string;
+  try {
+    fetched = await deps.metadata.fetch(clientId.toString());
+  } catch {
+    return invalidClient();
+  }
+  let doc: unknown;
+  try {
+    doc = JSON.parse(fetched) as unknown;
+  } catch {
+    return invalidClient();
+  }
+  const rec = asRecord(doc);
+  if (rec === undefined || rec['client_id'] !== clientId.toString()) return invalidClient();
+  const listed = rec['redirect_uris'];
+  if (!Array.isArray(listed) || !redirectListed(listed, redirect, host)) {
+    return json(400, { error: 'invalid_redirect' });
+  }
+  const ticket = bytesToHex(deps.randomBytes(16));
+  const state = query['state'];
+  await putObject(
+    deps.store,
+    `conquarrow/oauth/tickets/${ticket}`,
+    JSON.stringify({
+      clientId: clientId.toString(),
+      redirect,
+      challenge,
+      resource,
+      clientState: state,
+      exp: deps.clock() + TICKET_TTL_MS,
+    }),
+  );
+  const href = `/authorize/continue?ticket=${ticket}`;
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'text/html' },
+    body: `<p>Continue to ${host.hostname}</p><a href="${href}">Continue</a>`,
+  };
+};
+
+const continueAuthorize = async (
+  deps: McpHttpDeps,
+  request: McpHttpRequest,
+): Promise<McpHttpResult> => {
+  const ticket = request.query?.['ticket'];
+  if (ticket === undefined) return invalidRequest();
+  const key = `conquarrow/oauth/tickets/${ticket}`;
+  const loaded = loadTicket(await getObject(deps.store, key), deps.clock());
+  if (loaded === 'expired') {
+    await deleteObject(deps.store, key);
+    return invalidRequest();
+  }
+  if (loaded === undefined) return invalidRequest();
+  const verifier = loaded.googleVerifier ?? bytesToHex(deps.randomBytes(32));
+  if (loaded.googleVerifier === undefined) {
+    await putObject(deps.store, key, JSON.stringify({ ...loaded.raw, googleVerifier: verifier }));
+  }
+  return googleAuthorization(deps, ticket, verifier);
+};
+
 const oauthCallback = async (deps: McpHttpDeps, request: McpHttpRequest): Promise<McpHttpResult> => {
   const ticket = request.query?.['state'];
   const code = request.query?.['code'];
-  if (ticket === undefined || code === undefined) return json(400, { error: 'invalid_request' });
-  const raw = await getObject(deps.store, `conquarrow/oauth/tickets/${ticket}`);
-  const stored = asRecord(raw === undefined ? undefined : JSON.parse(raw));
-  const redirect = stored?.['redirect'];
-  const challenge = stored?.['challenge'];
-  if (stored === undefined || typeof redirect !== 'string' || typeof challenge !== 'string') {
-    return json(400, { error: 'invalid_request' });
+  if (ticket === undefined || code === undefined) return invalidRequest();
+  const key = `conquarrow/oauth/tickets/${ticket}`;
+  const loaded = loadTicket(await getObject(deps.store, key), deps.clock());
+  if (loaded === 'expired') {
+    await deleteObject(deps.store, key);
+    return invalidRequest();
   }
-  const googleVerifier = stored['googleVerifier'];
+  if (loaded === undefined) return invalidRequest();
+  const back = loaded.redirectUrl;
+  await deleteObject(deps.store, key);
   let exchanged: { readonly idToken: string };
   try {
     exchanged = await deps.googleCodeExchange.exchange(
       code,
       `${MCP_ISSUER}/oauth/callback`,
-      typeof googleVerifier === 'string' ? googleVerifier : undefined,
+      loaded.googleVerifier,
     );
   } catch {
-    return json(401, { error: 'invalid_token' });
+    return unauthorized();
   }
   const verified = await deps.google.verify(`Bearer ${exchanged.idToken}`);
-  if (!verified.ok) return json(401, { error: 'invalid_token' });
+  if (!verified.ok) return unauthorized();
   await upsertProfileDisplayName(deps.store, userHashFromSub(verified.sub), verified.displayName);
   const ours = bytesToHex(deps.randomBytes(32));
   await putObject(
@@ -576,16 +730,16 @@ const oauthCallback = async (deps: McpHttpDeps, request: McpHttpRequest): Promis
     `conquarrow/oauth/codes/${ours}`,
     JSON.stringify({
       sub: verified.sub,
-      challenge,
-      redirect,
-      exp: deps.clock() + 60 * 1000,
+      challenge: loaded.challenge,
+      redirect: loaded.redirect,
+      clientId: loaded.clientId,
+      exp: deps.clock() + CODE_TTL_MS,
     }),
   );
-  const back = new URL(redirect);
   back.searchParams.set('code', ours);
   back.searchParams.set('iss', MCP_ISSUER);
-  if (typeof stored['clientState'] === 'string' && stored['clientState'] !== '') {
-    back.searchParams.set('state', stored['clientState']);
+  if (loaded.clientState !== undefined && loaded.clientState !== '') {
+    back.searchParams.set('state', loaded.clientState);
   }
   return { statusCode: 302, headers: { location: back.toString() }, body: '' };
 };
@@ -624,62 +778,127 @@ const tokenFields = (body: string | undefined): Record<string, unknown> | undefi
 
 const token = async (deps: McpHttpDeps, request: McpHttpRequest): Promise<McpHttpResult> => {
   const rec = tokenFields(request.body);
-  if (rec === undefined) return json(400, { error: 'invalid_request' });
-  if (rec['resource'] !== MCP_AUDIENCE) return json(400, { error: 'invalid_target' });
+  if (rec === undefined) return invalidRequest();
   if (rec['grant_type'] === 'refresh_token') return refresh(deps, rec);
-  if (rec['grant_type'] === 'authorization_code') return exchangeCode(deps, rec);
-  return json(400, { error: 'unsupported_grant' });
+  if (rec['grant_type'] !== 'authorization_code') return json(400, { error: 'unsupported_grant' });
+  return exchangeCode(deps, rec);
+};
+
+const writeRefresh = async (deps: McpHttpDeps, sub: string, refreshToken: string, key: string): Promise<void> => {
+  const digest = sha256(refreshToken);
+  await putObject(
+    deps.store,
+    key,
+    JSON.stringify({ hash: digest, exp: deps.clock() + REFRESH_MS, sub }),
+  );
+  await putObject(deps.store, refreshIndexKey(digest), JSON.stringify({ key }));
 };
 
 const exchangeCode = async (deps: McpHttpDeps, rec: Record<string, unknown>): Promise<McpHttpResult> => {
   const code = rec['code'];
   const verifier = rec['code_verifier'];
-  if (typeof code !== 'string' || typeof verifier !== 'string') return json(400, { error: 'invalid_request' });
+  const clientId = rec['client_id'];
+  const redirect = rec['redirect_uri'];
+  if (
+    typeof code !== 'string' ||
+    typeof verifier !== 'string' ||
+    typeof clientId !== 'string' ||
+    typeof redirect !== 'string'
+  ) {
+    return invalidRequest();
+  }
+  if (rec['resource'] !== MCP_AUDIENCE) return invalidTarget();
   const key = `conquarrow/oauth/codes/${code}`;
   const raw = await getObject(deps.store, key);
-  const stored = asRecord(raw === undefined ? undefined : JSON.parse(raw));
-  if (stored === undefined) return unauthorized();
-  const exp = stored['exp'];
-  const challenge = stored['challenge'];
-  const sub = stored['sub'];
-  if (typeof exp !== 'number' || deps.clock() >= exp || typeof challenge !== 'string' || typeof sub !== 'string') {
-    return unauthorized();
+  const stored = loadCode(raw);
+  if (
+    stored === undefined ||
+    deps.clock() >= stored.exp ||
+    clientId !== stored.clientId ||
+    redirect !== stored.redirect ||
+    s256(verifier) !== stored.challenge
+  ) {
+    return invalidGrant();
   }
-  if (s256(verifier) !== challenge) return unauthorized();
-  await deps.store.delete(key);
-  const pair = issuePair(deps, sub);
-  await putObject(
-    deps.store,
-    `conquarrow/users/${userHashFromSub(sub)}/mcp-refresh.json`,
-    JSON.stringify({ hash: sha256(pair.refresh), exp: deps.clock() + REFRESH_MS, sub }),
-  );
-  return json(200, { access_token: pair.access, refresh_token: pair.refresh, token_type: 'Bearer' });
+  try {
+    await putObject(deps.store, key, '', { ifMatch: raw as string });
+  } catch (error: unknown) {
+    if (isPreconditionFailed(error)) return invalidGrant();
+    throw error;
+  }
+  await deleteObject(deps.store, key);
+  const pair = issuePair(deps, stored.sub);
+  await writeRefresh(deps, stored.sub, pair.refresh, `conquarrow/users/${userHashFromSub(stored.sub)}/mcp-refresh.json`);
+  return json(200, {
+    access_token: pair.access,
+    refresh_token: pair.refresh,
+    token_type: 'Bearer',
+    expires_in: EXPIRES_IN,
+  });
+};
+
+const refreshTarget = (
+  raw: string | undefined,
+): { readonly key: string; readonly userHash: string } | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw as string) as unknown;
+  }
+  // Stryker disable next-line BlockStatement -- invariant 21/25: corrupt refresh-index JSON is 401 invalid_token, not 500; an emptied catch leaves parsed undefined and asRecord returns undefined
+  catch {
+    return undefined;
+  }
+  const record = asRecord(parsed);
+  if (record === undefined) return undefined;
+  if (Object.keys(record).length !== 1) return undefined;
+  const key = record['key'];
+  if (typeof key !== 'string') return undefined;
+  const userHash = REFRESH_USER_KEY.exec(key)?.[1];
+  if (userHash === undefined) return undefined;
+  return { key, userHash };
+};
+
+const refreshMatch = (
+  raw: string | undefined,
+  digest: string,
+  now: number,
+  userHash: string,
+): string | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw as string) as unknown;
+  }
+  // Stryker disable next-line BlockStatement -- invariant 21/25: corrupt per-user refresh JSON is 401 invalid_token, not 500; an emptied catch leaves parsed undefined and asRecord returns undefined
+  catch {
+    return undefined;
+  }
+  const record = asRecord(parsed);
+  if (record === undefined || record['hash'] !== digest) return undefined;
+  const exp = record['exp'];
+  if (!Number.isFinite(exp) || now >= (exp as number)) return undefined;
+  const sub = record['sub'];
+  return typeof sub === 'string' ? sub : userHash;
 };
 
 const refresh = async (deps: McpHttpDeps, rec: Record<string, unknown>): Promise<McpHttpResult> => {
   const presented = rec['refresh_token'];
-  if (typeof presented !== 'string') return unauthorized();
+  if (typeof presented !== 'string' || presented.length === 0) return invalidRequest();
+  if (Object.hasOwn(rec, 'resource') && rec['resource'] !== MCP_AUDIENCE) return invalidTarget();
   const digest = sha256(presented);
-  const keys = [...(await listObjects(deps.store, 'conquarrow/users/'))].sort();
-  for (const key of keys) {
-    if (!key.endsWith('/mcp-refresh.json')) continue;
-    const raw = await getObject(deps.store, key);
-    const stored = asRecord(raw === undefined ? undefined : JSON.parse(raw));
-    if (stored?.['hash'] !== digest) continue;
-    const exp = stored['exp'];
-    if (typeof exp !== 'number' || deps.clock() >= exp) return unauthorized();
-    const userHash = key.split('/')[2];
-    if (userHash === undefined) return unauthorized();
-    const sub = typeof stored['sub'] === 'string' ? stored['sub'] : userHash;
-    const pair = issuePair(deps, sub);
-    await putObject(
-      deps.store,
-      key,
-      JSON.stringify({ hash: sha256(pair.refresh), exp: deps.clock() + REFRESH_MS, sub }),
-    );
-    return json(200, { access_token: pair.access, refresh_token: pair.refresh, token_type: 'Bearer' });
-  }
-  return unauthorized();
+  const indexKey = refreshIndexKey(digest);
+  const target = refreshTarget(await getObject(deps.store, indexKey));
+  if (target === undefined) return unauthorized();
+  const sub = refreshMatch(await getObject(deps.store, target.key), digest, deps.clock(), target.userHash);
+  if (sub === undefined) return unauthorized();
+  const pair = issuePair(deps, sub);
+  await deleteObject(deps.store, indexKey);
+  await writeRefresh(deps, sub, pair.refresh, target.key);
+  return json(200, {
+    access_token: pair.access,
+    refresh_token: pair.refresh,
+    token_type: 'Bearer',
+    expires_in: EXPIRES_IN,
+  });
 };
 
 const rpc = async (

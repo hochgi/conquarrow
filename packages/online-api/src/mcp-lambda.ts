@@ -6,9 +6,11 @@
  */
 
 import { createHmac, randomBytes } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { env } from 'node:process';
 import { ApiGatewayManagementApiClient } from '@aws-sdk/client-apigatewaymanagementapi';
 import { createApiGatewayPostToConnection } from './apigw-post-to-connection';
+import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS, createCimdFetch, type CimdFetchInit } from './cimd-fetch';
 import { readEntryEnv } from './entry-env';
 import { createGoogleTokenInfoVerifier } from './google-tokeninfo';
 import { remainingMsOf, type LambdaContextLike } from './http-event';
@@ -147,14 +149,38 @@ const toMcpRequest = (event: unknown): McpHttpRequest => {
   };
 };
 
+const requireJwtSecret = (): string => {
+  const secret = env['MCP_JWT_SECRET'];
+  if (secret === undefined || secret.trim() === '') {
+    throw new Error('MCP_JWT_SECRET is required');
+  }
+  return secret;
+};
+
+// Stryker disable next-line ArrowFunction -- diagram 6: tests inject fetchImpl; this production fetch wrapper is composition-root wiring, not the probed leaf
+const cimdFetchImpl = async (url: string, init: CimdFetchInit): Promise<Response> =>
+  await fetch(url, {
+    method: init.method,
+    redirect: init.redirect,
+    signal: init.signal as AbortSignal,
+  });
+
+// Stryker disable next-line BlockStatement -- diagram 6: tests inject resolveHost; production dns.lookup is composition-root wiring and is not the probed leaf
+const resolveCimdHost = async (hostname: string): Promise<readonly string[]> => {
+  // Stryker disable next-line BooleanLiteral -- diagram 6: lookup({ all: true }) is the production resolver; tests never call this wiring
+  const records = await lookup(hostname, { all: true });
+  // Stryker disable next-line ArrowFunction -- diagram 6: mapping lookup records to addresses is production resolver wiring, not the injected resolveHost seam
+  return records.map((record) => record.address);
+};
+
 const createHandler = (): ((
   event: unknown,
   context?: LambdaContextLike,
 ) => Promise<McpHttpResult>) => {
+  const jwtSecret = requireJwtSecret();
   const config = readEntryEnv(env);
   const clientId = env['GOOGLE_AUTH_CLIENT_ID'] ?? '';
   const clientSecret = env['GOOGLE_AUTH_CLIENT_SECRET'] ?? '';
-  const jwtSecret = env['MCP_JWT_SECRET'] ?? '';
   const clock = (): number => Date.now();
   const post =
     config.wsManagementEndpoint === undefined
@@ -163,6 +189,12 @@ const createHandler = (): ((
           new ApiGatewayManagementApiClient({ endpoint: config.wsManagementEndpoint }),
         );
   const redirectUri = 'https://mcp.games.hochgi.com/oauth/callback';
+  const cimd = createCimdFetch({
+    fetchImpl: cimdFetchImpl,
+    resolveHost: resolveCimdHost,
+    timeoutMs: CIMD_TIMEOUT_MS,
+    maxBytes: CIMD_MAX_BYTES,
+  });
   // advance-progress D7: this event's remaining time rides the built deps.
   return (event, context) =>
     handleMcpHttp(
@@ -198,11 +230,8 @@ const createHandler = (): ((
           },
         },
         metadata: {
-          fetch: async (url) => {
-            const res = await fetch(url);
-            if (!res.ok) throw new Error('metadata fetch failed');
-            return res.text();
-          },
+          // Stryker disable next-line ArrowFunction -- diagram 1/6: door tests probe injected ClientMetadataFetch; this line only wires the production CimdFetch leaf
+          fetch: (url) => cimd.fetch(url),
         },
         clock,
         signer: {
@@ -228,7 +257,10 @@ let built:
   | undefined;
 
 /** API Gateway entry. Leaves are built on the first invocation, not at import. */
-export const handler = (event: unknown, context?: LambdaContextLike): Promise<McpHttpResult> => {
+export const handler = async (
+  event: unknown,
+  context?: LambdaContextLike,
+): Promise<McpHttpResult> => {
   built ??= createHandler();
   return built(event, context);
 };

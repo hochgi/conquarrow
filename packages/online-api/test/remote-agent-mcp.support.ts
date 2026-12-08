@@ -131,6 +131,8 @@ export interface RigOptions {
   /** advance-progress D7: forwarded to both doors' deps; absent means no remaining-time leaf. */
   readonly remainingMs?: () => number;
   readonly googleAuthClientId?: string;
+  /** P115: record leaf messages in call order. Absent callers are unchanged. */
+  readonly trace?: (line: string) => void;
 }
 
 const compareKeys = (left: string, right: string): number => {
@@ -218,14 +220,32 @@ export const createRemoteRig = (options: RigOptions = {}): RemoteRig => {
   const logLines: string[] = [];
   const log: McpLog = { write: (line) => { logLines.push(line); } };
   const chooserPlayers: string[] = [];
+  const note = (line: string): void => {
+    options.trace?.(line);
+  };
   const store: ObjectStore = {
-    get: (key) => storeMock.adapter.get(key),
-    put: (key, body, putOptions) => storeMock.adapter.put(key, body, putOptions),
-    delete: (key) => storeMock.adapter.delete(key),
-    listPrefix: (prefix) => storeMock.adapter.listPrefix(prefix),
+    get: (key) => {
+      note(`S3.get ${key}`);
+      return storeMock.adapter.get(key);
+    },
+    put: (key, body, putOptions) => {
+      note(`S3.put ${key}`);
+      return storeMock.adapter.put(key, body, putOptions);
+    },
+    delete: (key) => {
+      note(`S3.delete ${key}`);
+      return storeMock.adapter.delete(key);
+    },
+    listPrefix: (prefix) => {
+      note(`S3.listPrefix ${prefix}`);
+      return storeMock.adapter.listPrefix(prefix);
+    },
   };
   const googlePort: GoogleVerifier = {
-    verify: (header) => googleMock.adapter.verify(header),
+    verify: (header) => {
+      note('GoogleVerifier.verify');
+      return googleMock.adapter.verify(header);
+    },
   };
   const postToConnection = (connectionId: string, payload: WsPayload) =>
     notifier.adapter.post(connectionId, payload);
@@ -237,8 +257,18 @@ export const createRemoteRig = (options: RigOptions = {}): RemoteRig => {
     store,
     postToConnection,
     google: googlePort,
-    googleCodeExchange: codeExchange.adapter,
-    metadata: metadata.adapter,
+    googleCodeExchange: {
+      exchange: (code, redirectUri, verifier) => {
+        note(`GoogleCodeExchange.exchange ${code}`);
+        return codeExchange.adapter.exchange(code, redirectUri, verifier);
+      },
+    },
+    metadata: {
+      fetch: (url) => {
+        note(`Metadata.fetch ${url}`);
+        return metadata.adapter.fetch(url);
+      },
+    },
     clock,
     signer,
     log,

@@ -750,6 +750,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
           method: 'GET',
           path: '/authorize',
           query: {
+            response_type: 'code',
             client_id: clientId,
             redirect_uri: 'http://127.0.0.1/callback',
             code_challenge: s256('verifier'),
@@ -788,6 +789,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
           method: 'GET',
           path: '/authorize',
           query: {
+            response_type: 'code',
             client_id: clientId,
             redirect_uri: 'http://127.0.0.1/callback',
             code_challenge: s256('verifier'),
@@ -811,6 +813,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         method: 'GET',
         path: '/authorize',
         query: {
+          response_type: 'code',
           client_id: clientId,
           redirect_uri: 'http://127.0.0.1/callback',
           code_challenge: s256('verifier'),
@@ -832,6 +835,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         method: 'GET',
         path: '/authorize',
         query: {
+          response_type: 'code',
           client_id: 'http://evil.example/client.json',
           redirect_uri: 'http://127.0.0.1/callback',
           code_challenge: s256('verifier'),
@@ -859,6 +863,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         method: 'GET',
         path: '/authorize',
         query: {
+          response_type: 'code',
           client_id: clientId,
           redirect_uri: 'http://127.0.0.1:61762/callback',
           code_challenge: s256('verifier'),
@@ -885,6 +890,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         method: 'GET',
         path: '/authorize',
         query: {
+          response_type: 'code',
           client_id: clientId,
           redirect_uri: 'http://127.0.0.1:61762/stolen',
           code_challenge: s256('verifier'),
@@ -910,6 +916,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         method: 'GET',
         path: '/authorize',
         query: {
+          response_type: 'code',
           client_id: clientId,
           redirect_uri: 'http://127.0.0.1:9/callback',
           code_challenge: s256('verifier'),
@@ -938,6 +945,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         method: 'GET',
         path: '/authorize',
         query: {
+          response_type: 'code',
           client_id: clientId,
           redirect_uri: redirect,
           code_challenge: s256(verifier),
@@ -972,6 +980,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         method: 'GET',
         path: '/authorize',
         query: {
+          response_type: 'code',
           client_id: clientId,
           redirect_uri: redirect,
           code_challenge: s256(verifier),
@@ -1016,10 +1025,15 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         exp?: number;
         challenge?: string;
         sub?: string;
+        clientId?: string;
+        redirect?: string;
       };
       expect(stored.exp).toBe(CLOCK + 60_000);
       expect(stored.sub).toBe(ALICE.sub);
       expect(stored.challenge).toBe(s256(verifier));
+      expect(stored.clientId).toBe(clientId);
+      expect(stored.redirect).toBe(redirect);
+      expect(rig.data.has(`conquarrow/oauth/tickets/${state ?? ''}`)).toBe(false);
 
       const redeemed = await rig.mcp({
         method: 'POST',
@@ -1028,11 +1042,14 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
           grant_type: 'authorization_code',
           code: ours,
           code_verifier: verifier,
+          client_id: clientId,
+          redirect_uri: redirect,
           resource: MCP_AUDIENCE,
         }),
       });
-      const body = jsonOf(redeemed) as { access_token?: string; refresh_token?: string };
+      const body = jsonOf(redeemed) as { access_token?: string; refresh_token?: string; expires_in?: number };
       expect(redeemed.statusCode).toBe(200);
+      expect(body.expires_in).toBe(900);
       expect(rig.data.has(`conquarrow/oauth/codes/${ours ?? ''}`)).toBe(false);
       expect(rig.signer.signed[0]?.exp).toBe(CLOCK + 15 * 60 * 1000);
       const refresh = rig.data.get(`conquarrow/users/${A()}/mcp-refresh.json`);
@@ -1052,6 +1069,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
           sub: ALICE.sub,
           challenge: s256(verifier),
           redirect: 'http://127.0.0.1:58857/callback',
+          clientId: 'https://opencode.ai/oauth/opencode/client.json',
           exp: CLOCK + 60_000,
         }),
       );
@@ -1087,6 +1105,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
           sub: ALICE.sub,
           challenge: sha256(verifier),
           redirect: 'http://127.0.0.1/callback',
+          clientId: 'https://ide.example/client.json',
           exp: CLOCK + 60_000,
         }),
       );
@@ -1098,11 +1117,14 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
           grant_type: 'authorization_code',
           code,
           code_verifier: verifier,
+          client_id: 'https://ide.example/client.json',
+          redirect_uri: 'http://127.0.0.1/callback',
           resource: MCP_AUDIENCE,
         }),
       });
 
-      expect(result.statusCode).toBe(401);
+      expect(result.statusCode).toBe(400);
+      expect(jsonOf(result)).toMatchObject({ error: 'invalid_grant' });
       expect(rig.data.has(`conquarrow/oauth/codes/${code}`)).toBe(true);
     });
   });
@@ -1113,7 +1135,12 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
       putRaw(
         rig,
         refreshKey(A()),
-        JSON.stringify({ hash: sha256(previous), exp: CLOCK + REFRESH_TTL_MS }),
+        JSON.stringify({ hash: sha256(previous), exp: CLOCK + REFRESH_TTL_MS, sub: ALICE.sub }),
+      );
+      putRaw(
+        rig,
+        `conquarrow/oauth/refresh-index/${sha256(previous)}`,
+        JSON.stringify({ key: refreshKey(A()) }),
       );
 
       const rotated = await rig.mcp({
@@ -1130,6 +1157,9 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
       expect(typeof body.access_token).toBe('string');
       expect(typeof body.refresh_token).toBe('string');
       expect(body.refresh_token).not.toBe(previous);
+      expect((jsonOf(rotated) as { expires_in?: unknown }).expires_in).toBe(900);
+      rig.storeMock.probe.on('listPrefix').expect.neverCalled();
+      expect(rig.data.has(`conquarrow/oauth/refresh-index/${sha256(previous)}`)).toBe(false);
 
       const accepted = await postDoor(
         rig,

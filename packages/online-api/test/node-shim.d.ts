@@ -14,8 +14,10 @@ declare module 'node:crypto' {
 }
 
 declare module 'node:process' {
-  export const env: { readonly [key: string]: string | undefined };
+  export const env: { [key: string]: string | undefined };
 }
+
+declare function setTimeout(callback: () => void, ms: number): number;
 
 declare module 'node:fs' {
   export function readFileSync(path: string, encoding: 'utf8'): string;
