@@ -6,6 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { BlockList } from 'node:net';
 import type { GameState, InviteSeat, Move } from '@conquarrow/contracts';
 import { endTurn as endTurnMove, movesEqual } from '@conquarrow/contracts';
 import {
@@ -187,48 +188,45 @@ const bareHost = (hostname: string): string => {
   return mappedIpv4(host) ?? host;
 };
 
-const ipv4Parts = (host: string): readonly number[] | undefined => {
-  const parts = host.split('.');
-  if (parts.length !== 4) return undefined;
-  const nums: number[] = [];
-  for (const part of parts) {
-    if (!/^\d{1,3}$/.test(part)) return undefined;
-    const n = Number(part);
-    if (n > 255) return undefined;
-    nums.push(n);
-  }
-  return nums;
-};
+const blockedMetadataV4 = new BlockList();
+for (const [network, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 4],
+  ['240.0.0.0', 4],
+] as const) {
+  blockedMetadataV4.addSubnet(network, prefix, 'ipv4');
+}
 
-/** Loopback, private, link-local, and 0.0.0.0. Refused before any metadata fetch. */
+const blockedMetadataV6 = new BlockList();
+for (const [network, prefix] of [
+  ['::', 96],
+  ['::', 128],
+  ['::1', 128],
+  ['::ffff:0:0', 96],
+  ['64:ff9b::', 96],
+  ['2002::', 16],
+  ['fc00::', 7],
+  ['fe80::', 10],
+  ['ff00::', 8],
+] as const) {
+  blockedMetadataV6.addSubnet(network, prefix, 'ipv6');
+}
+
+/** Loopback, private, link-local, reserved, multicast, and other refused hosts. */
 export const isRefusedMetadataHost = (hostname: string): boolean => {
   const host = bareHost(hostname);
-  if (
-    host === 'localhost' ||
-    host === '0.0.0.0' ||
-    host === '::1' ||
-    host === '::' ||
-    host.endsWith('.local')
-  ) {
-    return true;
-  }
-  const v4 = ipv4Parts(host);
-  if (v4 !== undefined) {
-    const a = v4[0] ?? -1;
-    const b = v4[1] ?? -1;
-    if (a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    return false;
-  }
+  if (host === 'localhost' || host.endsWith('.local')) return true;
+  if (blockedMetadataV4.check(host, 'ipv4')) return true;
   if (!host.includes(':')) return false;
-  const headText = host.split(':')[0];
-  const head = Number.parseInt(headText === undefined || headText === '' ? '0' : headText, 16);
-  if (Number.isNaN(head)) return false;
-  if ((head & 0xffc0) === 0xfe80) return true;
-  if ((head & 0xfe00) === 0xfc00) return true;
-  return false;
+  return blockedMetadataV6.check(host, 'ipv6');
 };
 
 const httpsClientId = (raw: string | undefined): URL | undefined => {
@@ -433,7 +431,7 @@ export const handleMcpHttp = async (
   if (request.path === '/authorize' && request.method === 'GET') return authorize(deps, request);
   if (request.path === '/authorize/continue' && request.method === 'GET') return continueAuthorize(deps, request);
   if (request.path === '/oauth/callback' && request.method === 'GET') return oauthCallback(deps, request);
-  if (request.path === '/token' && request.method === 'POST') return token(deps, request);
+  if (request.path === '/token' && request.method === 'POST') return tokenNoStore(await token(deps, request));
   if (request.path === '/conquarrow' && (request.method === 'GET' || request.method === 'DELETE')) {
     return { statusCode: 405, headers: { 'content-type': 'application/json' }, body: '' };
   }
@@ -488,6 +486,11 @@ const invalidGrant = (): McpHttpResult => json(400, { error: 'invalid_grant' });
 const invalidClient = (): McpHttpResult => json(400, { error: 'invalid_client' });
 
 const invalidTarget = (): McpHttpResult => json(400, { error: 'invalid_target' });
+
+const tokenNoStore = (result: McpHttpResult): McpHttpResult => ({
+  ...result,
+  headers: { ...result.headers, 'cache-control': 'no-store', pragma: 'no-cache' },
+});
 
 const refreshIndexKey = (digest: string): string => `${REFRESH_INDEX_PREFIX}${digest}`;
 
@@ -577,7 +580,7 @@ interface StoredCode {
   readonly exp: number;
 }
 
-const loadCode = (raw: string | undefined): StoredCode | undefined => {
+export const loadCode = (raw: string | undefined): StoredCode | undefined => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw as string) as unknown;
@@ -595,13 +598,9 @@ const loadCode = (raw: string | undefined): StoredCode | undefined => {
   const exp = record['exp'];
   if (
     typeof sub !== 'string' ||
-    // Stryker disable next-line ConditionalExpression -- invariant 15: a non-string challenge still fails s256(code_verifier) !== stored.challenge, so the code is not redeemed
     typeof challenge !== 'string' ||
-    // Stryker disable next-line ConditionalExpression -- invariant 15: a non-string redirect still fails redirect_uri !== stored.redirect, so the code is not redeemed
     typeof redirect !== 'string' ||
-    // Stryker disable next-line ConditionalExpression -- invariant 15: a non-string clientId still fails client_id !== stored.clientId, so the code is not redeemed
     typeof clientId !== 'string' ||
-    // Stryker disable next-line ConditionalExpression -- invariant 14: a non-number code exp still fails !Number.isFinite on the next clause, so exchangeCode answers invalid_grant
     typeof exp !== 'number' ||
     !Number.isFinite(exp)
   ) {
@@ -784,14 +783,26 @@ const token = async (deps: McpHttpDeps, request: McpHttpRequest): Promise<McpHtt
   return exchangeCode(deps, rec);
 };
 
-const writeRefresh = async (deps: McpHttpDeps, sub: string, refreshToken: string, key: string): Promise<void> => {
+const writeRefresh = async (
+  deps: McpHttpDeps,
+  sub: string,
+  refreshToken: string,
+  key: string,
+  existingRaw: string | undefined,
+): Promise<void> => {
   const digest = sha256(refreshToken);
-  await putObject(
-    deps.store,
-    key,
-    JSON.stringify({ hash: digest, exp: deps.clock() + REFRESH_MS, sub }),
-  );
+  let oldDigest: unknown;
+  try {
+    const existing = asRecord(JSON.parse(existingRaw ?? '') as unknown) as Record<string, unknown>;
+    oldDigest = existing['hash'];
+  } catch { /* no valid old refresh-index */ }
+  const record = JSON.stringify({ hash: digest, exp: deps.clock() + REFRESH_MS, sub });
+  const claim = existingRaw === undefined ? { ifNoneMatch: '*' as const } : { ifMatch: existingRaw };
+  await putObject(deps.store, key, record, claim);
   await putObject(deps.store, refreshIndexKey(digest), JSON.stringify({ key }));
+  if (typeof oldDigest !== 'string' || oldDigest === digest) return;
+  const oldTarget = refreshTarget(await getObject(deps.store, refreshIndexKey(oldDigest)));
+  if (oldTarget?.key === key) await deleteObject(deps.store, refreshIndexKey(oldDigest));
 };
 
 const exchangeCode = async (deps: McpHttpDeps, rec: Record<string, unknown>): Promise<McpHttpResult> => {
@@ -820,6 +831,8 @@ const exchangeCode = async (deps: McpHttpDeps, rec: Record<string, unknown>): Pr
   ) {
     return invalidGrant();
   }
+  const userRefreshKey = `conquarrow/users/${userHashFromSub(stored.sub)}/mcp-refresh.json`;
+  const existingRaw = await getObject(deps.store, userRefreshKey);
   try {
     await putObject(deps.store, key, '', { ifMatch: raw as string });
   } catch (error: unknown) {
@@ -828,7 +841,12 @@ const exchangeCode = async (deps: McpHttpDeps, rec: Record<string, unknown>): Pr
   }
   await deleteObject(deps.store, key);
   const pair = issuePair(deps, stored.sub);
-  await writeRefresh(deps, stored.sub, pair.refresh, `conquarrow/users/${userHashFromSub(stored.sub)}/mcp-refresh.json`);
+  try {
+    await writeRefresh(deps, stored.sub, pair.refresh, userRefreshKey, existingRaw);
+  } catch (error: unknown) {
+    if (isPreconditionFailed(error)) return invalidGrant();
+    throw error;
+  }
   return json(200, {
     access_token: pair.access,
     refresh_token: pair.refresh,
@@ -842,9 +860,9 @@ const refreshTarget = (
 ): { readonly key: string; readonly userHash: string } | undefined => {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw as string) as unknown;
+    parsed = JSON.parse(raw ?? '') as unknown;
   }
-  // Stryker disable next-line BlockStatement -- invariant 21/25: corrupt refresh-index JSON is 401 invalid_token, not 500; an emptied catch leaves parsed undefined and asRecord returns undefined
+  // Stryker disable next-line BlockStatement -- invariant 21/25: corrupt refresh-index JSON is 400 invalid_grant, not 500; an emptied catch leaves parsed undefined and asRecord returns undefined
   catch {
     return undefined;
   }
@@ -863,12 +881,12 @@ const refreshMatch = (
   digest: string,
   now: number,
   userHash: string,
-): string | undefined => {
+): { readonly userRaw: string; readonly sub: string } | undefined => {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw as string) as unknown;
+    parsed = JSON.parse(raw ?? '') as unknown;
   }
-  // Stryker disable next-line BlockStatement -- invariant 21/25: corrupt per-user refresh JSON is 401 invalid_token, not 500; an emptied catch leaves parsed undefined and asRecord returns undefined
+  // Stryker disable next-line BlockStatement -- invariant 21/25: corrupt per-user refresh JSON is 400 invalid_grant, not 500; an emptied catch leaves parsed undefined and asRecord returns undefined
   catch {
     return undefined;
   }
@@ -877,7 +895,7 @@ const refreshMatch = (
   const exp = record['exp'];
   if (!Number.isFinite(exp) || now >= (exp as number)) return undefined;
   const sub = record['sub'];
-  return typeof sub === 'string' ? sub : userHash;
+  return { userRaw: raw as string, sub: typeof sub === 'string' ? sub : userHash };
 };
 
 const refresh = async (deps: McpHttpDeps, rec: Record<string, unknown>): Promise<McpHttpResult> => {
@@ -887,12 +905,24 @@ const refresh = async (deps: McpHttpDeps, rec: Record<string, unknown>): Promise
   const digest = sha256(presented);
   const indexKey = refreshIndexKey(digest);
   const target = refreshTarget(await getObject(deps.store, indexKey));
-  if (target === undefined) return unauthorized();
-  const sub = refreshMatch(await getObject(deps.store, target.key), digest, deps.clock(), target.userHash);
-  if (sub === undefined) return unauthorized();
-  const pair = issuePair(deps, sub);
-  await deleteObject(deps.store, indexKey);
-  await writeRefresh(deps, sub, pair.refresh, target.key);
+  if (target === undefined) return invalidGrant();
+  const match = refreshMatch(await getObject(deps.store, target.key), digest, deps.clock(), target.userHash);
+  if (match === undefined) return invalidGrant();
+  const pair = issuePair(deps, match.sub);
+  const newDigest = sha256(pair.refresh);
+  const newRecord = JSON.stringify({
+    hash: newDigest,
+    exp: deps.clock() + REFRESH_MS,
+    sub: match.sub,
+  });
+  try {
+    await putObject(deps.store, target.key, newRecord, { ifMatch: match.userRaw });
+  } catch (error: unknown) {
+    if (isPreconditionFailed(error)) return invalidGrant();
+    throw error;
+  }
+  await putObject(deps.store, refreshIndexKey(newDigest), JSON.stringify({ key: target.key }));
+  if (digest !== newDigest) await deleteObject(deps.store, indexKey);
   return json(200, {
     access_token: pair.access,
     refresh_token: pair.refresh,

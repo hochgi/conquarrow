@@ -40,12 +40,12 @@ remains `https://mcp.games.hochgi.com`. `MCP_AUDIENCE` remains
 | **access token** | HS256 MCP access token. `iss=MCP_ISSUER`, `aud=MCP_AUDIENCE`, `sub`, `iat`, `exp`; lifetime 15 minutes; `expires_in=900`. |
 | **refresh token** | Opaque 32-byte hex value; 30-day expiry; stored per user as a SHA-256 `hash`; rotating; looked up through `conquarrow/oauth/refresh-index/<sha256(presented)>`. |
 | **refresh index** | `conquarrow/oauth/refresh-index/<hash>` containing `{ key }` pointing at `conquarrow/users/<userHash>/mcp-refresh.json`. |
-| **invalid_grant** | 400 `{ "error": "invalid_grant" }`. Bad, expired, consumed, claimed, mismatched, corrupt, unknown, or unbound authorization codes. |
+| **invalid_grant** | 400 `{ "error": "invalid_grant" }`. Bad, expired, consumed, claimed, mismatched, corrupt, unknown, revoked, or unbound authorization codes + refresh tokens. |
 | **invalid_client** | 400 `{ "error": "invalid_client" }`. `client_id` cannot be fetched / parsed / validated before CIMD matching, including metadata fetch rejection. Bad `client_id` syntax keeps its existing refusal. |
 | **invalid_request** | 400 `{ "error": "invalid_request" }`. Missing required request fields, malformed stored OAuth tickets, malformed form/JSON, invalid `redirect_uri`, incomplete tickets. |
 | **unsupported_response_type** | 400 `{ "error": "unsupported_response_type" }`. `response_type` absent or not `code`. |
 | **invalid_target** | 400 `{ "error": "invalid_target" }`. `resource` absent/wrong on `authorization_code`; `resource` present but not `MCP_AUDIENCE` on `refresh_token`. |
-| **unauthorized** | 401 `invalid_token`. `/conquarrow` access-token failures; refresh-token mismatch / expiry / corrupt / missing; Google callback failure. |
+| **unauthorized** | 401 `invalid_token`. `/conquarrow` access-token failures + Google callback failure; not refresh-token endpoint failures. Refresh-token mismatch / expiry / corrupt / missing / revoked / claimed are `invalid_grant`. |
 
 ## Flow
 
@@ -273,18 +273,20 @@ paths are separately test-kit component tests.
     shall not read unrelated `mcp-refresh.json` files. Corrupt unrelated stored
     objects shall not break refresh.
 20. When a refresh token matches an unexpired per-user record, it shall rotate:
-    delete `refresh-index/<oldHash>`, overwrite per-user `hash`, `exp`, `sub`,
-    write `refresh-index/<sha256(newRefresh)>`, respond `expires_in=900`, and
-    reject the previous refresh token. `exp = clock + 30 days`.
-    `sub = stored.sub` when a string, otherwise `userHash`. `userHash =
-    key.split('/')[2]`, checked.
+    claim per-user `mcp-refresh.json` with `ifMatch:userRaw`, then write
+    `refresh-index/<sha256(newRefresh)>`, then delete `refresh-index/<oldHash>`;
+    per-user `hash`, `exp`, `sub` are `hash=sha256(newRefresh)`,
+    `exp=clock+30d`, `sub`; respond `expires_in=900`; reject the previous
+    refresh token. `sub = stored.sub` when a string, otherwise `userHash`.
+    `userHash = key.split('/')[2]`, checked. `oldHash === digest`.
 21. If refresh `stored.hash !== digest`, `stored.exp` is not a number, `clock
     >= exp`, `sub` handling would invent data, `key` shape is wrong, index is
     missing, index is corrupt, per-user object is missing, per-user object is
     corrupt, or `key` does not name `conquarrow/users/…/mcp-refresh.json`, then
-    the system shall respond **401 `invalid_token`** and shall not wipe current
-    hash. If `sub` is not a string, `sub = userHash` (existing fallback), not
-    rejection. (EARS correction of the packet shorthand.)
+    the system shall respond **400 `invalid_grant`** and shall not wipe current
+    hash. `PreconditionFailed` on claim returns `invalid_grant`. No
+    `WWW-Authenticate`. If `sub` is not a string, `sub = userHash` (existing
+    fallback), not rejection.
 22. When `GET /cimd/cli-client.json` is called without auth, the system shall
     return the in-repo CLI CIMD document `client_id =
     MCP_ISSUER + /cimd/cli-client.json`, `token_endpoint_auth_method=none`,

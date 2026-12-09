@@ -259,7 +259,7 @@ Feature: Remote agent seat boundaries
       Given an MCP refresh token for A
       When A refreshes once
       Then the new access token is accepted on POST /conquarrow
-      And the previous refresh token is 401
+      And the previous refresh token is 400 invalid_grant
       And the stored refresh object is one object, not a list
 
   Rule: Ping and burst stay inside one invocation

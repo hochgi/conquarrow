@@ -10,13 +10,19 @@ import { lookup } from 'node:dns/promises';
 import { env } from 'node:process';
 import { ApiGatewayManagementApiClient } from '@aws-sdk/client-apigatewaymanagementapi';
 import { createApiGatewayPostToConnection } from './apigw-post-to-connection';
-import { CIMD_MAX_BYTES, CIMD_TIMEOUT_MS, createCimdFetch, type CimdFetchInit } from './cimd-fetch';
+import {
+  CIMD_MAX_BYTES,
+  CIMD_TIMEOUT_MS,
+  createCimdFetch,
+  type CimdFetchInit,
+  type CimdFetchResponse,
+} from './cimd-fetch';
 import { readEntryEnv } from './entry-env';
 import { createGoogleTokenInfoVerifier } from './google-tokeninfo';
 import { remainingMsOf, type LambdaContextLike } from './http-event';
 import { asRecord } from './invite-record';
 import { handleMcpHttp } from './mcp-door';
-import type { McpAccessClaims, McpHttpRequest, McpHttpResult } from './mcp-http';
+import type { ClientMetadataFetch, McpAccessClaims, McpHttpRequest, McpHttpResult } from './mcp-http';
 import { pagesHeuristic } from './pages-heuristic';
 import { createS3Store } from './s3-store';
 
@@ -157,23 +163,17 @@ const requireJwtSecret = (): string => {
   return secret;
 };
 
-// Stryker disable next-line ArrowFunction -- diagram 6: tests inject fetchImpl; this production fetch wrapper is composition-root wiring, not the probed leaf
-const cimdFetchImpl = async (url: string, init: CimdFetchInit): Promise<Response> =>
+export const cimdFetchImpl = async (url: string, init: CimdFetchInit): Promise<Response> =>
   await fetch(url, {
     method: init.method,
     redirect: init.redirect,
     signal: init.signal as AbortSignal,
   });
 
-// Stryker disable next-line BlockStatement -- diagram 6: tests inject resolveHost; production dns.lookup is composition-root wiring and is not the probed leaf
-const resolveCimdHost = async (hostname: string): Promise<readonly string[]> => {
-  // Stryker disable next-line BooleanLiteral -- diagram 6: lookup({ all: true }) is the production resolver; tests never call this wiring
-  const records = await lookup(hostname, { all: true });
-  // Stryker disable next-line ArrowFunction -- diagram 6: mapping lookup records to addresses is production resolver wiring, not the injected resolveHost seam
-  return records.map((record) => record.address);
-};
+export const resolveCimdHost = (hostname: string): Promise<readonly string[]> =>
+  createProductionResolveCimdHost(lookup)(hostname);
 
-const createHandler = (): ((
+export const createHandler = (): ((
   event: unknown,
   context?: LambdaContextLike,
 ) => Promise<McpHttpResult>) => {
@@ -229,10 +229,7 @@ const createHandler = (): ((
             return { idToken };
           },
         },
-        metadata: {
-          // Stryker disable next-line ArrowFunction -- diagram 1/6: door tests probe injected ClientMetadataFetch; this line only wires the production CimdFetch leaf
-          fetch: (url) => cimd.fetch(url),
-        },
+        metadata: createCimdMetadataFetch(cimd),
         clock,
         signer: {
           sign: (claims) => signHs256(jwtSecret, claims),
@@ -256,11 +253,93 @@ let built:
   | ((event: unknown, context?: LambdaContextLike) => Promise<McpHttpResult>)
   | undefined;
 
+/** P116 injected DNS seam. Production uses `dns.lookup(..., { all: true })`. */
+export interface CimdLookupRecord {
+  readonly address: string;
+}
+
+export interface CimdDnsLookup {
+  lookup(hostname: string, options: { readonly all: true }): Promise<readonly CimdLookupRecord[]>;
+}
+
+/** P116 injected HTTP seam. Promise-shaped so a probe can program it. */
+export interface ProductionCimdHttp {
+  fetch(url: string, init: CimdFetchInit): Promise<CimdFetchResponse>;
+}
+
+export interface McpCimdWiring {
+  readonly resolveHost: (hostname: string) => Promise<readonly string[]>;
+  readonly fetchImpl: (url: string, init: CimdFetchInit) => Promise<CimdFetchResponse>;
+  readonly metadata: ClientMetadataFetch;
+}
+
+/** Production resolver behind an injected lookup. */
+export const createProductionResolveCimdHost = (
+  lookupFn: CimdDnsLookup['lookup'],
+): McpCimdWiring['resolveHost'] =>
+  async (hostname) => {
+    const records = await lookupFn(hostname, { all: true });
+    return records.map((record) => record.address);
+  };
+
+/** Production fetch wrapper behind an injected fetch. */
+export const createProductionCimdFetchImpl = (
+  fetchFn: ProductionCimdHttp['fetch'],
+): McpCimdWiring['fetchImpl'] =>
+  (url, init) => fetchFn(url, init);
+
+/** `metadata.fetch` delegates to the CIMD leaf. */
+export const createCimdMetadataFetch = (cimd: ClientMetadataFetch): ClientMetadataFetch => ({
+  fetch: (url) => cimd.fetch(url),
+});
+
+/** Composition seam for diagram 5. */
+export const createMcpCimdWiring = (deps: {
+  readonly lookup: CimdDnsLookup['lookup'];
+  readonly fetch: ProductionCimdHttp['fetch'];
+}): McpCimdWiring => {
+  const resolveHost = createProductionResolveCimdHost(deps.lookup);
+  const fetchImpl = createProductionCimdFetchImpl(deps.fetch);
+  const cimd = createCimdFetch({
+    fetchImpl,
+    resolveHost,
+    timeoutMs: CIMD_TIMEOUT_MS,
+    maxBytes: CIMD_MAX_BYTES,
+  });
+  return { resolveHost, fetchImpl, metadata: createCimdMetadataFetch(cimd) };
+};
+
+const TOKEN_CACHE_HEADERS = { 'cache-control': 'no-store', pragma: 'no-cache' };
+
+const tokenNoStore = (result: McpHttpResult): McpHttpResult => ({
+  ...result,
+  headers: { ...result.headers, ...TOKEN_CACHE_HEADERS },
+});
+
+const tokenInternalError = (): McpHttpResult =>
+  tokenNoStore({
+    statusCode: 500,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ error: 'internal_error' }),
+  });
+
+const invoke = async (event: unknown, context?: LambdaContextLike): Promise<McpHttpResult> => {
+  const run = built ?? createHandler();
+  built = run;
+  return run(event, context);
+};
+
 /** API Gateway entry. Leaves are built on the first invocation, not at import. */
 export const handler = async (
   event: unknown,
   context?: LambdaContextLike,
 ): Promise<McpHttpResult> => {
-  built ??= createHandler();
-  return built(event, context);
+  const eventRecord = asRecord(event) ?? {};
+  const tokenRequest = eventMethod(eventRecord) === 'POST' && eventPath(eventRecord) === '/token';
+  if (!tokenRequest) return invoke(event, context);
+  try {
+    return tokenNoStore(await invoke(event, context));
+  } catch {
+    return tokenInternalError();
+  }
 };

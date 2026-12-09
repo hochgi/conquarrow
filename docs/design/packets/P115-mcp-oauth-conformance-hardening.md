@@ -53,7 +53,7 @@ Packet `P115`. Protocol delivery: `docs/spec/mcp-oauth/SCENARIOS.md`, one
    `redirect_uri` mismatch. Missing `code` / `code_verifier` stay
    **400 `invalid_request`**. `code_verifier` failure must not redeem the code.
    The same `unauthorized()` helper stays for `/conquarrow`, `/oauth/callback`
-   Google failures, and refresh; only `exchangeCode` moves off it.
+   Google failures; refresh token-endpoint failures use `invalid_grant` (P116).
 3. **`expires_in`.** Both `authorization_code` and `refresh_token` success
    responses include `expires_in: 900` (`ACCESS_MS / 1000`), numeric seconds.
    Access tokens remain 15 minutes.
@@ -75,7 +75,7 @@ Packet `P115`. Protocol delivery: `docs/spec/mcp-oauth/SCENARIOS.md`, one
    `refreshTarget`, `refreshMatch`, plus ticket/code reads in `continue` /
    `callback`). Corrupt / non-object / `null` / malformed JSON returns
    **400 `invalid_request`** on ticket flows, **400 `invalid_grant`** on
-   `exchangeCode`, and **401 `invalid_token`** on refresh. No path lets
+   `exchangeCode`, and **400 `invalid_grant`** on refresh. No path lets
    `JSON.parse` throw to the caller. Valid other stored objects are unaffected.
 7. **Docs + hosted CIMD for CLI clients.** `GET /cimd/cli-client.json` serves
    an in-repo hosted CLI client-id metadata document on `MCP_ISSUER`. The
@@ -174,11 +174,12 @@ Packet `P115`. Protocol delivery: `docs/spec/mcp-oauth/SCENARIOS.md`, one
     no per-user scan, no `sort`. Validate `key` shape `conquarrow/users/…/
     mcp-refresh.json`, `hash === digest`, `exp`, `sub`. Rotation deletes
     `refresh-index/<old-hash>`, overwrites per-user `{ hash: sha256(newRefresh),
-    exp, sub }`, writes `refresh-index/<sha256(newRefresh)>`. The previous
-    token's index entry is removed; per-user `hash` always names the current
-    token. Mismatch / expired / corrupt / missing returns `unauthorized()`
-    (**401 `invalid_token`**, unchanged refresh status contract); it does not
-    wipe current hash. `expires_in` is added. Corrupt *other* user refresh
+    exp, sub }`, writes `refresh-index/<sha256(newRefresh)>`. Order: claim
+    per-user `ifMatch` → write new `refresh-index` → remove old
+    `refresh-index`. The previous token's index entry is removed; per-user
+    `hash` always names the current token. Mismatch / expired / corrupt /
+    missing returns **400 `invalid_grant`**; it does not wipe current hash.
+    `expires_in` is added. Corrupt *other* user refresh
     objects are never read. Corrupt *other* `mcp-refresh.json` objects under
     `conquarrow/users/` no longer break refresh. `sub` remains the Google
     `sub`, not merely `userHash`. The `mcp-refresh.json` legacy scan fallback
@@ -200,10 +201,11 @@ Packet `P115`. Protocol delivery: `docs/spec/mcp-oauth/SCENARIOS.md`, one
 
 ### Protocol corrections to shipped P92 text
 
-The P92 remote-agent-mcp spec currently says refresh mismatch is 401, no
+The P92 remote-agent-mcp shipped baseline said refresh mismatch is 401, no
 `expires_in`, no `client_id` / `redirect_uri` token binding, refresh requires
 `resource`, and refresh scans `mcp-refresh.json`. P115's packet/spec amend
-those online details for the shipped MCP OAuth surface. `SPEC.md` is untouched.
+those online details; P116 updates refresh `invalid_grant`, atomic + ordered
+rotation, and `Cache-Control` + `Pragma`. `SPEC.md` is untouched.
 Existing P92 tests are corrected only where P115 changes the pinned behaviour;
 no P92 test is weakened to hide a regression.
 
@@ -214,9 +216,8 @@ no P92 test is weakened to hide a regression.
 - Moving advance to an async worker (ADR 0011 backlog).
 - Game rules, contracts, rules-core, geometry, renderer, BYOK.
 - Revocation lists, token-family cascades, refresh-token reuse response,
-  refresh `resource` requirement removal beyond RFC 8707, `invalid_grant` for
-  refresh status (refresh keeps its shipped 401 `invalid_token` unless a later
-  packet lists it), DNS pinning / custom DNS agent, `fetch` redirect following,
+  refresh `resource` requirement removal beyond RFC 8707, DNS pinning /
+  custom DNS agent (P116 documents known rebinding residual), `fetch` redirect following,
   CIMD re-fetch caches, expired-ticket sweeper, CIMD *document* schema beyond
   `client_id` + `redirect_uris`, web session changes, Google scopes changes,
   secret rotation, CloudFormation deployment.

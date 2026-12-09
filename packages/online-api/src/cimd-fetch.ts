@@ -20,10 +20,7 @@ export const CIMD_TIMEOUT_MS = 5_000;
 /** Online BSSN. Reject a CIMD body larger than this. */
 export const CIMD_MAX_BYTES = 64 * 1024;
 
-/**
- * Leaf refusal. A phase-2 skeleton throws plain `Error('not implemented')`,
- * so a test that only asserts `.toThrow()` would go green without the check.
- */
+/** Leaf refusal. MCP `/authorize` maps any rejection to `invalid_client`. */
 export class CimdFetchRejected extends Error {
   constructor(message = 'cimd fetch rejected') {
     super(message);
@@ -182,7 +179,7 @@ const loadCimd = async (
   signal: CimdAbortSignal,
 ): Promise<string> => {
   const addresses = await deps.resolveHost(hostname);
-  if (addresses.some(addressBlocked)) throw new CimdFetchRejected();
+  if (addresses.length === 0 || addresses.some(addressBlocked)) throw new CimdFetchRejected();
   const response = await deps.fetchImpl(rawUrl, {
     method: 'GET',
     redirect: 'manual',

@@ -1177,7 +1177,9 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
           resource: MCP_AUDIENCE,
         }),
       });
-      expect(again.statusCode).toBe(401);
+      expect(again.statusCode).toBe(400);
+      expect(jsonOf(again)).toMatchObject({ error: 'invalid_grant' });
+      expect(headerOf(again, 'www-authenticate')).toBeUndefined();
       const stored = rig.data.get(refreshKey(A()));
       expect(stored).toBeDefined();
       expect(Array.isArray(JSON.parse(stored ?? 'null'))).toBe(false);
@@ -1185,7 +1187,7 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
     });
   });
 
-  it('A mismatched refresh token is 401 and the current hash is kept', async () => {
+  it('A mismatched refresh token is 400 invalid_grant and the current hash is kept', async () => {
     await withRig(async (rig) => {
       const current = 'd'.repeat(64);
       const body = JSON.stringify({ hash: sha256(current), exp: CLOCK + REFRESH_TTL_MS });
@@ -1201,7 +1203,9 @@ describe('The door rejects the wrong caller before it runs a tool', () => {
         }),
       });
 
-      expect(result.statusCode).toBe(401);
+      expect(result.statusCode).toBe(400);
+      expect(jsonOf(result)).toMatchObject({ error: 'invalid_grant' });
+      expect(headerOf(result, 'www-authenticate')).toBeUndefined();
       expect(rig.data.get(refreshKey(A()))).toBe(body);
     });
   });

@@ -24,6 +24,8 @@ Parameters:
     Description: ACM cert ARN in eu-central-1 for mcp.games.hochgi.com. Empty skips custom domain.
   McpJwtSecret:
     Type: String
+    MinLength: 1
+    ConstraintDescription: McpJwtSecret must be a non-empty HS256 secret.
     NoEcho: true
     Description: HS256 secret for MCP access tokens. Required non-empty at cold start. Not committed.
   McpGoogleClientId:
@@ -68,6 +70,20 @@ Resources:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireConquarrowOauthTickets
+            Status: Enabled
+            Prefix: conquarrow/oauth/tickets/
+            ExpirationInDays: 1
+          - Id: ExpireConquarrowOauthCodes
+            Status: Enabled
+            Prefix: conquarrow/oauth/codes/
+            ExpirationInDays: 1
+          - Id: ExpireConquarrowOauthRefreshIndex
+            Status: Enabled
+            Prefix: conquarrow/oauth/refresh-index/
+            ExpirationInDays: 31
 
   HttpApi:
     Type: AWS::Serverless::HttpApi

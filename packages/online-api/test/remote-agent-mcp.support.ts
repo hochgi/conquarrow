@@ -133,6 +133,8 @@ export interface RigOptions {
   readonly googleAuthClientId?: string;
   /** P115: record leaf messages in call order. Absent callers are unchanged. */
   readonly trace?: (line: string) => void;
+  /** P116: script the refresh token bytes. Absent callers keep sequentialBytes. */
+  readonly randomBytes?: (size: number) => Uint8Array;
 }
 
 const compareKeys = (left: string, right: string): number => {
@@ -272,7 +274,7 @@ export const createRemoteRig = (options: RigOptions = {}): RemoteRig => {
     clock,
     signer,
     log,
-    randomBytes: sequentialBytes(),
+    randomBytes: options.randomBytes ?? sequentialBytes(),
     heuristic,
     ...(options.remainingMs === undefined ? {} : { remainingMs: options.remainingMs }),
     ...(options.googleAuthClientId === undefined
