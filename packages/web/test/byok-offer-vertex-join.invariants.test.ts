@@ -38,6 +38,7 @@ import {
   tagsOf,
   tiling,
   withoutBordersSpawner,
+  withoutP117,
   withoutTempo,
   withoutP75,
 } from './byok-offer-vertex-join.support';
@@ -231,12 +232,15 @@ describe('P75 byok-offer-vertex-join invariants', () => {
       expect(now.length, id).toBe(was.length);
       for (const [i, { move, line }] of now.entries()) {
         const prior = was[i] ?? '';
+        expect(line, `${id}: ${line}`).toContain('exit_owner=');
         if (flanksSpawner(tiling.geometry, position.state, move.exit)) {
           flanked += 1;
-          expect(withoutTempo(withoutP75(line)), `${id}: ${line}`).toBe(withoutTempo(withoutBordersSpawner(prior)));
+          expect(withoutTempo(withoutP117(withoutP75(line))), `${id}: ${line}`).toBe(
+            withoutTempo(withoutBordersSpawner(prior)),
+          );
         } else {
           plain += 1;
-          expect(withoutTempo(withoutP75(line)), `${id}: ${line}`).toBe(withoutTempo(prior));
+          expect(withoutTempo(withoutP117(withoutP75(line))), `${id}: ${line}`).toBe(withoutTempo(prior));
           expect(line, `${id}: ${line}`).not.toContain('advances=');
         }
       }

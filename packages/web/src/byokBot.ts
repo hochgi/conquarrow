@@ -19,6 +19,7 @@ import type {
 } from '@conquarrow/contracts';
 import { endTurn, movesEqual } from '@conquarrow/contracts';
 import {
+  AGENT_TEACHING_NOTE,
   MAP_LEGEND,
   agentContext,
   agentPromptText,
@@ -114,6 +115,7 @@ export const buildSystemPrompt = (me: PlayerId, reasoning: boolean): string => {
   return `${role}
 Pick an ordered moves index array from this offer; set endTurn when the seat is done.
 ${teachingBody}
+${AGENT_TEACHING_NOTE}
 ${BOARD_MAP_NOTE}`;
 };
 

@@ -429,6 +429,16 @@ export const withoutTempo = (line: string): string => line.replace(/ spd=\d+ spe
 /** Drop the retired tag from a pre-P75 row. */
 export const withoutBordersSpawner = (line: string): string => dropTags(line, ['borders_spawner']);
 
+/**
+ * P117 adds `exit_owner=` on every step and `combat=` on combat rows.
+ * Frozen goldens compare everything else; the new facts are asserted beside that.
+ */
+export const withoutP117 = (line: string): string =>
+  line.replace(/ combat=\d+v\d+ a-\d+ d-\d+ land=(?:yes|no)/g, '').replace(/ tags=(\S+)/g, (_whole, tags: string) => {
+    const kept = tags.split(',').filter((tag) => !tag.startsWith('exit_owner='));
+    return kept.length === 0 ? '' : ` tags=${kept.join(',')}`;
+  });
+
 export const dropTags = (line: string, drop: readonly string[]): string =>
   line.replace(/ tags=(\S+)/, (_whole, tags: string) => {
     const kept = tags.split(',').filter((tag) => !drop.includes(tag));
