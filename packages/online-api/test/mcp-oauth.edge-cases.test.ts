@@ -649,8 +649,8 @@ describe('Refresh resource, corruption, index, expiry, and O(1)', () => {
     const settled = await postToken(rig, refreshFields(token, {}, []));
 
     expect(settled.thrown).toBeUndefined();
-    expect(settled.result?.statusCode).toBe(401);
-    expect(oauthError(settled.result)).toBe('invalid_token');
+    expect(settled.result?.statusCode).toBe(400);
+    expect(oauthError(settled.result)).toBe('invalid_grant');
     expect(gets(rig)).not.toContain(refreshKey(OTHER_USER));
     rig.storeMock.probe.on('listPrefix').expect.neverCalled();
   });
@@ -673,8 +673,8 @@ describe('Refresh resource, corruption, index, expiry, and O(1)', () => {
     const settled = await postToken(rig, refreshFields(token, {}, []));
 
     expect(settled.thrown).toBeUndefined();
-    expect(settled.result?.statusCode).toBe(401);
-    expect(oauthError(settled.result)).toBe('invalid_token');
+    expect(settled.result?.statusCode).toBe(400);
+    expect(oauthError(settled.result)).toBe('invalid_grant');
     rig.storeMock.probe.on('listPrefix').expect.neverCalled();
     expect(gets(rig)).toEqual([refreshIndexKey(sha256(token))]);
     expect(gets(rig)).not.toContain(refreshKey(OTHER_USER));
@@ -825,8 +825,8 @@ describe('Stored corruption across OAuth doors', () => {
     const settled = await postToken(rig, refreshFields('e'.repeat(64)));
 
     expect(settled.thrown).toBeUndefined();
-    expect(settled.result?.statusCode).toBe(401);
-    expect(oauthError(settled.result)).toBe('invalid_token');
+    expect(settled.result?.statusCode).toBe(400);
+    expect(oauthError(settled.result)).toBe('invalid_grant');
   });
 
   it('corrupt per-user refresh plus unrelated corrupt objects is not 500', async () => {
@@ -839,7 +839,8 @@ describe('Stored corruption across OAuth doors', () => {
     const settled = await postToken(rig, refreshFields('e'.repeat(64)));
 
     expect(settled.thrown).toBeUndefined();
-    expect(settled.result?.statusCode).toBe(401);
+    expect(settled.result?.statusCode).toBe(400);
+    expect(oauthError(settled.result)).toBe('invalid_grant');
     expect(gets(rig)).not.toContain(refreshKey(OTHER_USER));
   });
 });

@@ -316,6 +316,13 @@ detailed form of an item; this file is the short list and the order.
   browser can still suppress One Tap. A cookie or refresh token would remove
   the hourly Google expiry. Not designed.
 
+## Security
+
+- **known residual (P116): DNS rebinding.** `createCimdFetch` checks lexical
+  host + resolved-IP output, then production `fetch` resolves again. Closing
+  rebinding requires connecting to the checked address; it is not claimed
+  closed. No other P116 SSRF range gaps known.
+
 ## BYOK seat
 
 - **Stale proxy baselines.** `pbase81` (K = 20, mean 0.326) and P82's

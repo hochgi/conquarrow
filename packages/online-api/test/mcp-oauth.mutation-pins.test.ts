@@ -275,7 +275,7 @@ describe('refresh index key shape and expiry boundary', () => {
       path: '/token',
       body: JSON.stringify(refreshFields(token, {}, [])),
     });
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(digest)]);
   });
 
@@ -290,7 +290,7 @@ describe('refresh index key shape and expiry boundary', () => {
       path: '/token',
       body: JSON.stringify(refreshFields(token, {}, [])),
     });
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(digest)]);
   });
 
@@ -305,7 +305,7 @@ describe('refresh index key shape and expiry boundary', () => {
       path: '/token',
       body: JSON.stringify(refreshFields(token, {}, [])),
     });
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(rig.data.get(refreshKey(USER))).toBe(body);
   });
 
@@ -320,7 +320,7 @@ describe('refresh index key shape and expiry boundary', () => {
       path: '/token',
       body: JSON.stringify(refreshFields(token, {}, [])),
     });
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(rig.data.get(refreshKey(USER))).toBe(body);
   });
 
@@ -335,7 +335,7 @@ describe('refresh index key shape and expiry boundary', () => {
       path: '/token',
       body: JSON.stringify(refreshFields(token, {}, [])),
     });
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(rig.data.get(refreshKey(USER))).toBe(body);
   });
 
@@ -359,7 +359,7 @@ describe('refresh index key shape and expiry boundary', () => {
     expect(rig.data.has(codeKey(CODE))).toBe(true);
   });
 
-  it('a non-string refresh-index key is invalid_token and the per-user record is not read', async () => {
+  it('a non-string refresh-index key is invalid_grant and the per-user record is not read', async () => {
     const rig = openOauth();
     const token = 'R1';
     const digest = sha256(token);
@@ -378,7 +378,7 @@ describe('refresh index key shape and expiry boundary', () => {
       body: JSON.stringify(refreshFields(token, {}, [])),
     });
 
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(digest)]);
     expect(rig.data.get(userKey)).toBe(perUser);
     expect(rig.data.get(refreshIndexKey(digest))).toBe(indexBody);

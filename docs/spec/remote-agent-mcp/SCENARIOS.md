@@ -88,13 +88,13 @@ sequenceDiagram
   IDE->>Mcp: POST /token with refresh token + optional matching resource
   alt hash matches and clock is before exp
     Mcp->>S3: read one refresh-index + one per-user object
-    Mcp->>S3: replace per-user hash + replace matching refresh-index
+    Mcp->>S3: claim per-user ifMatch + write matching refresh-index + remove old refresh-index
     Mcp-->>IDE: new access token + new refresh token + expires_in=900
     IDE->>Mcp: POST /token with the previous refresh token
-    Mcp-->>IDE: 401
+    Mcp-->>IDE: 400 invalid_grant
     Note over S3: no stale refresh-index remains
   else hash mismatches or clock is at exp
-    Mcp-->>IDE: 401
+    Mcp-->>IDE: 400 invalid_grant
     Note over S3: current hash + current refresh-index are kept
   end
 ```

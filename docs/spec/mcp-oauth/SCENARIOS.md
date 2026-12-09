@@ -233,6 +233,8 @@ sequenceDiagram
   else valid unclaimed code
     Mcp->>S3: get conquarrow/oauth/codes/<code>
     S3-->>Mcp: raw + stored
+    Mcp->>S3: get per-user refresh + existingRaw for atomic replace
+    S3-->>Mcp: userRaw
     alt claim precondition failed
       Mcp->>S3: put conquarrow/oauth/codes/<code> empty ifMatch raw
       S3--xMcp: PreconditionFailed
@@ -277,45 +279,45 @@ sequenceDiagram
     alt refresh-index missing
       Mcp->>S3: get conquarrow/oauth/refresh-index/<sha256-presented>
       S3-->>Mcp: undefined
-      Mcp-->>CLI: 401 invalid_token
+      Mcp-->>CLI: 400 invalid_grant
     else refresh-index malformed or key invalid
       Mcp->>S3: get conquarrow/oauth/refresh-index/<sha256-presented>
       S3-->>Mcp: malformed or invalid key
-      Mcp-->>CLI: 401 invalid_token
+      Mcp-->>CLI: 400 invalid_grant
     else per-user object missing
       Mcp->>S3: get conquarrow/oauth/refresh-index/<sha256-presented>
       S3-->>Mcp: key
       Mcp->>S3: get conquarrow/users/<userHash>/mcp-refresh.json
       S3-->>Mcp: undefined
-      Mcp-->>CLI: 401 invalid_token
+      Mcp-->>CLI: 400 invalid_grant
     else per-user object malformed
       Mcp->>S3: get conquarrow/oauth/refresh-index/<sha256-presented>
       S3-->>Mcp: key
       Mcp->>S3: get conquarrow/users/<userHash>/mcp-refresh.json
       S3-->>Mcp: malformed JSON or invalid shape
-      Mcp-->>CLI: 401 invalid_token
+      Mcp-->>CLI: 400 invalid_grant
     else hash mismatch
       Mcp->>S3: get conquarrow/oauth/refresh-index/<sha256-presented>
       S3-->>Mcp: key
       Mcp->>S3: get per-user mcp-refresh.json
       S3-->>Mcp: hash not sha256-presented
-      Mcp-->>CLI: 401 invalid_token
+      Mcp-->>CLI: 400 invalid_grant
       Note over S3: current hash kept
     else expired
       Mcp->>S3: get conquarrow/oauth/refresh-index/<sha256-presented>
       S3-->>Mcp: key
       Mcp->>S3: get per-user mcp-refresh.json
       S3-->>Mcp: exp at or before clock
-      Mcp-->>CLI: 401 invalid_token
+      Mcp-->>CLI: 400 invalid_grant
       Note over S3: current hash kept
     else match unexpired
       Mcp->>S3: get conquarrow/oauth/refresh-index/<sha256-presented>
       S3-->>Mcp: key
-      Mcp->>S3: get per-user mcp-refresh.json
+      Mcp->>S3: get per-user mcp-refresh.json + userRaw
       S3-->>Mcp: hash=sha256-presented exp future sub?
-      Mcp->>S3: delete conquarrow/oauth/refresh-index/<oldHash>
-      Mcp->>S3: put per-user mcp-refresh.json hash=sha256-newRefresh exp=clock+30d sub
+      Mcp->>S3: put per-user mcp-refresh.json hash=sha256-newRefresh exp=clock+30d sub ifMatch userRaw
       Mcp->>S3: put conquarrow/oauth/refresh-index/<sha256-newRefresh> key
+      Mcp->>S3: delete conquarrow/oauth/refresh-index/<oldHash>
       Mcp-->>CLI: 200 access_token refresh_token Bearer expires_in=900
     end
   end

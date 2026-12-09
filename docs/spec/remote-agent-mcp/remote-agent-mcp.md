@@ -314,12 +314,15 @@ The current token's hash is one object,
 `conquarrow/users/<userHash>/mcp-refresh.json`, in the existing bucket, plus
 one `conquarrow/oauth/refresh-index/<sha256(refresh-token)>` object containing
 `{ key }`. On refresh the presented hash must match and the clock must be
-before `exp`; per-user `hash`, `exp`, `sub` are rewritten, old `refresh-index`
-is removed, matching `refresh-index` is written, and a new pair is issued.
-The previous refresh token is then 401. A mismatch is 401 and does not wipe
-current hash or current `refresh-index`. Refresh lookup is O(1): one index
-read + one per-user read, no list or scan. No revocation list, no
-token-family cascade.
+before `exp`; per-user `hash`, `exp`, `sub` are atomically claimed
+`ifMatch:userRaw`, per-user `hash`, `exp`, `sub` are set, matching
+`refresh-index` is written, old `refresh-index` is removed, and a new pair is
+issued. Order: claim per-user → write new `refresh-index` → remove old
+`refresh-index`.
+The previous refresh token is then 400 `invalid_grant`. A mismatch is
+400 `invalid_grant` and does not wipe current hash or current `refresh-index`.
+Refresh lookup is O(1): one index read + one per-user read, no list or scan.
+No revocation list, no token-family cascade.
 
 The handler takes an injected `log`. It must not pass the handle, the invite
 token, or the bearer to it. A probed test holds a known token and bearer and

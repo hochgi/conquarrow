@@ -700,7 +700,7 @@ describe('SCENARIOS.md 4 — /token authorization_code', () => {
     expect(typeof body.refresh_token).toBe('string');
     const claim = puts(rig).find((put) => put.key === codeKey(CODE));
     expect(claim).toEqual({ key: codeKey(CODE), body: '', ifMatch: raw });
-    expect(ops(rig)).toEqual(['S3.get', 'S3.put', 'S3.delete', 'S3.put', 'S3.put']);
+    expect(ops(rig)).toEqual(['S3.get', 'S3.get', 'S3.put', 'S3.delete', 'S3.put', 'S3.put']);
     expect(rig.data.has(codeKey(CODE))).toBe(false);
     const refresh = body.refresh_token;
     expect(typeof refresh).toBe('string');
@@ -765,17 +765,17 @@ describe('SCENARIOS.md 5 — /token refresh_token', () => {
     });
   });
 
-  it('alt refresh-index missing: one get, 401 invalid_token', async () => {
+  it('alt refresh-index missing: one get, 400 invalid_grant', async () => {
     const rig = openOauth();
 
     const settled = await postToken(rig, JSON.stringify(refreshFields(presented)));
 
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(sha256(presented))]);
     rig.storeMock.probe.on('listPrefix').expect.neverCalled();
   });
 
-  it('alt refresh-index malformed or key invalid: 401 invalid_token, no per-user scan', async () => {
+  it('alt refresh-index malformed or key invalid: 400 invalid_grant, no per-user scan', async () => {
     const rig = openOauth();
     const digest = sha256(presented);
     rig.data.set(refreshIndexKey(digest), 'not-json');
@@ -783,25 +783,25 @@ describe('SCENARIOS.md 5 — /token refresh_token', () => {
 
     const settled = await postToken(rig, JSON.stringify(refreshFields(presented)));
 
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(digest)]);
     rig.storeMock.probe.on('listPrefix').expect.neverCalled();
     expect(gets(rig)).not.toContain(refreshKey('cccc'));
   });
 
-  it('alt per-user object missing: get index then get key, 401 invalid_token', async () => {
+  it('alt per-user object missing: get index then get key, 400 invalid_grant', async () => {
     const rig = openOauth();
     const digest = sha256(presented);
     rig.data.set(refreshIndexKey(digest), JSON.stringify({ key: refreshKey(USER) }));
 
     const settled = await postToken(rig, JSON.stringify(refreshFields(presented)));
 
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(digest), refreshKey(USER)]);
     rig.storeMock.probe.on('listPrefix').expect.neverCalled();
   });
 
-  it('alt per-user object malformed: 401 invalid_token, not 500', async () => {
+  it('alt per-user object malformed: 400 invalid_grant, not 500', async () => {
     const rig = openOauth();
     const digest = sha256(presented);
     rig.data.set(refreshIndexKey(digest), JSON.stringify({ key: refreshKey(USER) }));
@@ -809,12 +809,12 @@ describe('SCENARIOS.md 5 — /token refresh_token', () => {
 
     const settled = await postToken(rig, JSON.stringify(refreshFields(presented)));
 
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(digest), refreshKey(USER)]);
     expect(puts(rig)).toEqual([]);
   });
 
-  it('alt hash mismatch: 401 invalid_token, current hash kept', async () => {
+  it('alt hash mismatch: 400 invalid_grant, current hash kept', async () => {
     const rig = openOauth();
     const current = 'f'.repeat(64);
     const digest = sha256(presented);
@@ -824,20 +824,20 @@ describe('SCENARIOS.md 5 — /token refresh_token', () => {
 
     const settled = await postToken(rig, JSON.stringify(refreshFields(presented)));
 
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(digest), refreshKey(USER)]);
     expect(rig.data.get(refreshKey(USER))).toBe(before);
     expect(puts(rig)).toEqual([]);
     expect(deletes(rig)).toEqual([]);
   });
 
-  it('alt expired: 401 invalid_token, current hash kept', async () => {
+  it('alt expired: 400 invalid_grant, current hash kept', async () => {
     const rig = openOauth();
     const seeded = seedRefresh(rig, presented, CLOCK - 1);
 
     const settled = await postToken(rig, JSON.stringify(refreshFields(presented)));
 
-    expectError(settled, 401, 'invalid_token');
+    expectError(settled, 400, 'invalid_grant');
     expect(gets(rig)).toEqual([refreshIndexKey(seeded.digest), seeded.key]);
     expect(stored(rig, seeded.key)).toEqual({ hash: seeded.digest, exp: CLOCK - 1, sub: ALICE.sub });
     expect(rig.data.has(refreshIndexKey(seeded.digest))).toBe(true);
@@ -858,7 +858,7 @@ describe('SCENARIOS.md 5 — /token refresh_token', () => {
     expect(typeof body.refresh_token).toBe('string');
     expect(body.refresh_token).not.toBe(presented);
     const next = sha256(String(body.refresh_token));
-    expect(ops(rig)).toEqual(['S3.get', 'S3.get', 'S3.delete', 'S3.put', 'S3.put']);
+    expect(ops(rig)).toEqual(['S3.get', 'S3.get', 'S3.put', 'S3.put', 'S3.delete']);
     expect(gets(rig)).toEqual([refreshIndexKey(seeded.digest), seeded.key]);
     expect(deletes(rig)).toEqual([refreshIndexKey(seeded.digest)]);
     expect(rig.data.has(refreshIndexKey(seeded.digest))).toBe(false);

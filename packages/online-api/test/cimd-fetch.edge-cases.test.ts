@@ -166,6 +166,17 @@ describe('CIMD fetch hardening', () => {
     expect(REFUSED.has('not-an-ip')).toBe(false);
   });
 
+  it('an empty resolved-address list is refused before HTTP', async () => {
+    const edge = openCimdRig();
+    programResolve(edge, []);
+    programHttp(edge, httpResponse(200, textBody('public')));
+
+    const settled = await callLeaf(edge.leaf, PUBLIC_CIMD);
+
+    expect(settled.error).toBeInstanceOf(CimdFetchRejected);
+    edge.http.probe.on('fetch').expect.neverCalled();
+  });
+
   it('allowed public addresses are fetched', async () => {
     for (const address of ['8.8.8.8', '2606:4700:4700::1111']) {
       const edge = openCimdRig();

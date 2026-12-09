@@ -414,10 +414,11 @@ describe('mcp-oauth EARS invariants', () => {
       path: '/token',
       body: JSON.stringify(refreshFields(previous)),
     });
-    expect(replay.result?.statusCode).toBe(401);
+    expect(replay.result?.statusCode).toBe(400);
+    expect(oauthError(replay.result)).toBe('invalid_grant');
   });
 
-  it('21. a refresh mismatch, expiry, or corrupt index is 401 and does not wipe the current hash', async () => {
+  it('21. a refresh mismatch, expiry, or corrupt index is invalid_grant and does not wipe the current hash', async () => {
     const rig = openOauth();
     const seeded = seedRefresh(rig, 's'.repeat(64));
     const mismatch = await callDoor(rig, {
@@ -426,7 +427,8 @@ describe('mcp-oauth EARS invariants', () => {
       body: JSON.stringify(refreshFields('t'.repeat(64), {}, [])),
     });
     expect(mismatch.thrown).toBeUndefined();
-    expect(mismatch.result?.statusCode).toBe(401);
+    expect(mismatch.result?.statusCode).toBe(400);
+    expect(oauthError(mismatch.result)).toBe('invalid_grant');
     expect(stored(rig, seeded.key)).toEqual({ hash: seeded.digest, exp: CLOCK + REFRESH_TTL_MS, sub: ALICE.sub });
     rig.storeMock.probe.on('listPrefix').expect.neverCalled();
     await rig.close();
