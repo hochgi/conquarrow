@@ -10,6 +10,7 @@ import { BlockList } from 'node:net';
 import type { GameState, InviteSeat, Move } from '@conquarrow/contracts';
 import { endTurn as endTurnMove, movesEqual } from '@conquarrow/contracts';
 import {
+  AGENT_TEACHING_NOTE,
   BATCH_RULE,
   BOARD_OPTIONS,
   MAP_LEGEND,
@@ -1041,7 +1042,7 @@ const toolsList = (id: unknown): McpHttpResult =>
         },
         {
           name: 'observe',
-          description: `${RESULT_CLAUSE} ${STOP_CLAUSE} On a correctable error, correct once, then stop. ${BOARD_CLAUSE}`,
+          description: `${RESULT_CLAUSE} ${STOP_CLAUSE} On a correctable error, correct once, then stop. ${BOARD_CLAUSE} ${AGENT_TEACHING_NOTE}`,
           inputSchema: {
             type: 'object',
             properties: {
@@ -1053,7 +1054,7 @@ const toolsList = (id: unknown): McpHttpResult =>
         },
         {
           name: 'move',
-          description: `Apply a BYOK reply: moves are offer row indices or step objects {from, exit, count}, endTurn ends the turn, why and plan are short reasons kept in the game's record. ${BATCH_RULE} When steps remain the result also has applied and version in the JSON block, and the new offer as plain text in its own block. ${RESULT_CLAUSE} On a correctable error, correct once, then stop. ${STOP_CLAUSE} ${BOARD_CLAUSE} On move the board is of the position after the move, sent only when the result has an offer.`,
+          description: `Apply a BYOK reply: moves are offer row indices or step objects {from, exit, count}, endTurn ends the turn, why and plan are short reasons kept in the game's record. ${BATCH_RULE} When steps remain the result also has applied and version in the JSON block, and the new offer as plain text in its own block. ${RESULT_CLAUSE} On a correctable error, correct once, then stop. ${STOP_CLAUSE} ${BOARD_CLAUSE} On move the board is of the position after the move, sent only when the result has an offer. ${AGENT_TEACHING_NOTE}`,
           inputSchema: {
             type: 'object',
             properties: {

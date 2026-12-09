@@ -28,6 +28,8 @@ import { edgeDistance } from '../../web/src/botEvaluate';
 import { closeRelief, closeReliefTags } from '../../web/src/botDenyClose';
 import type { ReplyEntry } from './parse';
 import { aboutHeadLines, aboutHistoryLines, type OfferAbout } from './about';
+import { combatClause, exitOwnerTag } from './combat-preview';
+import { COMBAT_PREVIEW_LEGEND, EXIT_OWNER_LEGEND } from './teaching';
 
 const MAX_LISTED_ARROWS = 24;
 
@@ -396,6 +398,7 @@ const courseFacts = (
   tags.push(...cutOrNearTrailTags(geometry, state, me, move.exit));
   const dest = state.groups.get(move.exit);
   if (dest !== undefined && dest.owner !== me) tags.push('combat');
+  tags.push(exitOwnerTag(state, me, move.exit));
   return { slot: home.slot, tags };
 };
 
@@ -525,6 +528,7 @@ const annotateStep = (
   const trailAfter = after.trails.get(me)?.size ?? 0;
   const course = courseFacts(geometry, state, me, move, targets);
   const join = spawnerJoin(geometry, state, after, me, move.exit);
+  const fight = combatClause((a, d) => rules.combatLosses(a, d), move.count, state.groups.get(move.exit), me);
   const tags = [
     ...gainTags(geometry, state, after, me),
     ...join.tags,
@@ -532,7 +536,7 @@ const annotateStep = (
     ...closeReliefTags(closeRelief(geometry, state, after, me)),
   ];
   return (
-    `${head}${portionSlot(state, after, me, move)} ${course.slot} trailLen=${String(trailAfter)}${join.clauses}` +
+    `${head}${portionSlot(state, after, me, move)} ${course.slot} trailLen=${String(trailAfter)}${fight}${join.clauses}` +
     (tags.length > 0 ? ` tags=${tags.join(',')}` : '')
   );
 };
@@ -907,7 +911,8 @@ const renderUserPrompt = (
     JSON.stringify(snapshotForPrompt(geometry, state, me, moves)),
     '',
     'LEGAL_MOVES grouped by from (arrow id). Global [i]. count=heads in the portion; spd=the step budget of the whole stack on from (speed(heads), or its merge override); spent=already walked by that stack; left=spd-spent, steps it may still take this turn; then=steps the stack on exit has left after this step (0: this step is its last); leave=heads staying on from; tags=outcomes. advances=<vertex> h/3→h+1/3 force=f: your territory shares of that spawner now → once this exit is your territory (absent when the exit is already your trail or territory); denies=<seat>:k/3→k-1/3: that seat\'s shares if you take this exit. endTurn is a flag, not a numbered row:' +
-      DENY_CLOSE_LEGEND,
+      DENY_CLOSE_LEGEND +
+      ` ${EXIT_OWNER_LEGEND} ${COMBAT_PREVIEW_LEGEND}`,
     formatLegalMoves(moves, geometry, rules, state, me, targets),
     '',
     ...baseline,

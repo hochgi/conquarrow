@@ -251,18 +251,17 @@ detailed form of an item; this file is the short list and the order.
   "self-convert refused"), and dropping or trimming `STATE_JSON` (its
   `dominationN` and streaks are now also in the starvation line).
 - **Agent offer gaps from playtest 000007 (2026-12-07).** Tracked as GitHub
-  issues, re-checked against main `5114982` on 2026-12-07:
-  [#161](https://github.com/hochgi/conquarrow/issues/161) combat outcome preview
-  and a shared MCP/BYOK teaching note;
+  issues, re-checked against main `5114982` on 2026-12-07. P117 ships
+  [#161](https://github.com/hochgi/conquarrow/issues/161) +
+  [#163](https://github.com/hochgi/conquarrow/issues/163). Still open:
   [#162](https://github.com/hochgi/conquarrow/issues/162) a refused MCP batch
   names the failing entry and reason (MCP atomic vs BYOK prefix is Gilad's call);
-  [#163](https://github.com/hochgi/conquarrow/issues/163) destination owner tag;
   [#164](https://github.com/hochgi/conquarrow/issues/164) enemy moves, changed
   arrows and trail tips in the turn-start feed, and the 12-event cap;
   [#165](https://github.com/hochgi/conquarrow/issues/165) dry run for multi-step
   loops with BYOK parity;
   [#166](https://github.com/hochgi/conquarrow/issues/166) life-line and
-  conversion-risk tags (depends on #163).
+  conversion-risk tags.
 - **The advance still runs inside the request.** Since
   [P95](packets/P95-online-reliability.md) it is bounded by
   `ADVANCE_BUDGET_MS` (20 s, under API Gateway's 30 s cap) and what is left

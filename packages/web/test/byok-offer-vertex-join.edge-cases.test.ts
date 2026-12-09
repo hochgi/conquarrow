@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { BATCH_RULE } from '@conquarrow/byok-offer';
+import { BATCH_RULE, COMBAT_PREVIEW_LEGEND, EXIT_OWNER_LEGEND } from '@conquarrow/byok-offer';
 import { compareArrows, compareVertices } from '@conquarrow/rules-core';
 import type { ArrowId, GameState, Move, StepMove } from '@conquarrow/contracts';
 import { buildUserPrompt, formatLegalMoves, snapshotForPrompt } from '../src/byokBot';
@@ -28,6 +28,7 @@ import {
   clausesOf,
   cycleOf,
   dropTags,
+  withoutP117,
   withoutTempo,
   feederOf,
   flanksSorted,
@@ -199,7 +200,11 @@ describe('P75 byok-offer-vertex-join edge cases', () => {
           if (flanksSpawner(tiling.geometry, position.state, move.exit)) continue;
           compared += 1;
           // Decision 5/7(b): the only tag P75 may add to such a row is completes_spawner.
-          expect(withoutTempo(dropTags(line, ['completes_spawner'])), id).toBe(withoutTempo(was[i] ?? ''));
+          // P117 adds exit_owner= (and combat= on a fight); the golden still checks the rest.
+          expect(line, id).toContain('exit_owner=');
+          expect(withoutTempo(withoutP117(dropTags(line, ['completes_spawner']))), id).toBe(
+            withoutTempo(was[i] ?? ''),
+          );
         }
       }
       expect(compared).toBeGreaterThan(200);
@@ -249,12 +254,19 @@ describe('P75 byok-offer-vertex-join edge cases', () => {
         tiling.rules,
       );
       expect(user, 'the P75 clauses are not in the measured prompt').toContain('advances=');
+      expect(user).toContain(EXIT_OWNER_LEGEND);
+      expect(user).toContain(COMBAT_PREVIEW_LEGEND);
       // P108's starvation line, batch rule and then= fields are its own text, not P75's growth.
-      const p75Only = user
-        .split('\n')
-        .filter((line) => !line.startsWith('Starvation: ') && line !== BATCH_RULE)
-        .join('\n')
-        .replace(/ then=\d+/g, '');
+      // P117's legend lines, exit_owner= tags and combat= clauses are likewise not P75 growth.
+      const p75Only = withoutP117(
+        user
+          .split('\n')
+          .filter((line) => !line.startsWith('Starvation: ') && line !== BATCH_RULE)
+          .join('\n')
+          .replace(/ then=\d+/g, '')
+          .replaceAll(` ${EXIT_OWNER_LEGEND}`, '')
+          .replaceAll(` ${COMBAT_PREVIEW_LEGEND}`, ''),
+      );
       expect(p75Only.length).toBeLessThanOrEqual(BUDGET_CEILING);
     });
   });

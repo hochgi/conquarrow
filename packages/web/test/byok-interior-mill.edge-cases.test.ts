@@ -25,14 +25,14 @@ import {
   withoutIds,
 } from './byok-interior-mill.support';
 
-/** Pre-P80 text of every row from the trail arrow 0>1, written from main at 9d7af96. */
+/** Pre-P80 text of every row from the trail arrow 0>1, plus P117's exit_owner tag. */
 const PRE_P80_OFF_TERRITORY_ROWS = [
-  '[0] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-2 count=1 leave=1 spd=1 spent=0 left=1 tipDist=1→1 trailLen=2',
-  '[1] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-2 count=2 spd=2 spent=0 left=2 tipDist=1→1 trailLen=2',
-  '[2] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-4 count=1 leave=1 spd=1 spent=0 left=1 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home',
-  '[3] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-4 count=2 spd=2 spent=0 left=2 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home',
-  '[4] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-6 count=1 leave=1 spd=1 spent=0 left=1 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home',
-  '[5] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-6 count=2 spd=2 spent=0 left=2 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home',
+  '[0] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-2 count=1 leave=1 spd=1 spent=0 left=1 tipDist=1→1 trailLen=2 tags=exit_owner=none',
+  '[1] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-2 count=2 spd=2 spent=0 left=2 tipDist=1→1 trailLen=2 tags=exit_owner=none',
+  '[2] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-4 count=1 leave=1 spd=1 spent=0 left=1 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home,exit_owner=me',
+  '[3] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-4 count=2 spd=2 spent=0 left=2 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home,exit_owner=me',
+  '[4] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-6 count=1 leave=1 spd=1 spent=0 left=1 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home,exit_owner=me',
+  '[5] step from=fixtures:spacious:a:0-1 exit=fixtures:spacious:a:1-6 count=2 spd=2 spent=0 left=2 tipDist=1→0 trailLen=0 tags=closes,homeward,onto_home,exit_owner=me',
 ] as const;
 
 const TO_EDGE_SENTENCE =

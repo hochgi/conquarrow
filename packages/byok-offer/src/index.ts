@@ -62,6 +62,11 @@ export {
   type BoardOption,
 } from './agent-context';
 export {
+  AGENT_TEACHING_NOTE,
+  COMBAT_PREVIEW_LEGEND,
+  EXIT_OWNER_LEGEND,
+} from './teaching';
+export {
   RUN_EVENT_CAP,
   SEAT_NAME_CAP,
   aboutHeadLines,
