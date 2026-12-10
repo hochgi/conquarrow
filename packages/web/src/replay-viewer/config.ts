@@ -96,6 +96,9 @@ export interface ViewerConfig {
   readonly zoomStep: number;
   /** Screen pixels of padding around the board when the view is fitted. */
   readonly fitPaddingPx: number;
+  /** The board's share of the window height, and its least height in pixels. */
+  readonly boardHeightFraction: number;
+  readonly minBoardHeightPx: number;
 }
 
 /** Multiples of the default board size a log may ask for. Safety, not balance. */
@@ -141,4 +144,6 @@ export const VIEWER_CONFIG: ViewerConfig = {
   followMargin: OFFSCREEN_MARGIN_FRACTION,
   zoomStep: 1.25,
   fitPaddingPx: 24,
+  boardHeightFraction: 0.6,
+  minBoardHeightPx: 240,
 };

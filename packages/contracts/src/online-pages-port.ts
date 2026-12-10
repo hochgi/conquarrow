@@ -183,6 +183,11 @@ export interface OnlinePagesDeps {
  * Pages online adapter. Tests drive this port; a second implementation can
  * satisfy the same suite. I/O is observed on the injected fakes.
  */
+/** P119 D11: the export of one game, or why it could not be read. */
+export type GameExportFetch =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: 'unauthorized' | 'forbidden' | 'not-found' | 'failed' };
+
 export interface OnlinePagesPort {
   boot(): Promise<void>;
   selectMode(mode: PagesLobbyMode): void;
@@ -213,6 +218,12 @@ export interface OnlinePagesPort {
   openMyGame(groupHash: GroupHash, gameNumber: GameNumber): Promise<void>;
   /** P96 D12: `GET …/export` for the game on screen — the body text, or `undefined` on any failure. */
   exportGame(): Promise<string | undefined>;
+  /**
+   * P119 D11: `GET /games/{g}/{n}/export` for any game, by its address. The body
+   * on a 200, or why not. A 401 drops the token as every authenticated read does;
+   * signed out, it is `unauthorized` with no request.
+   */
+  fetchExport(groupHash: GroupHash, gameNumber: GameNumber): Promise<GameExportFetch>;
   /** P96 D5: POST delete with the exact confirm, then refresh the library. True on 200. */
   deleteGame(groupHash: GroupHash, gameNumber: GameNumber): Promise<boolean>;
   /** P96 D9: POST hide, then refresh the library (and the hidden and archived lists once loaded). True on 200. */

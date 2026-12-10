@@ -14,20 +14,16 @@ import type { Frame } from './timeline';
  * `holdEvents`, divided by the rate, never below the floor. `turns` pace holds
  * a fixed turn interval.
  */
-export const tickDelayMs = (
-  _frame: Frame,
-  _next: Move | undefined,
-  _pace: Pace,
-  _config: ViewerConfig,
-): number => {
-  throw new Error('P119: not implemented');
+export const tickDelayMs = (frame: Frame, next: Move | undefined, pace: Pace, config: ViewerConfig): number => {
+  const { timing, holdEvents } = config;
+  if (pace.kind === 'turns') return Math.max(timing.floorMs, timing.turnMs);
+  const base = next?.kind === 'endTurn' ? timing.endTurnMs : timing.stepMs;
+  const hold = frame.events.some((e) => holdEvents.includes(e.kind)) ? timing.eventHoldMs : 0;
+  return Math.max(timing.floorMs, Math.round((base + hold) / pace.rate));
 };
 
 /** `0.5×`, `1×`, `8×`, `Turns`. */
-export const paceLabel = (_pace: Pace): string => {
-  throw new Error('P119: not implemented');
-};
+export const paceLabel = (pace: Pace): string => (pace.kind === 'turns' ? 'Turns' : `${String(pace.rate)}×`);
 
-export const samePace = (_a: Pace, _b: Pace): boolean => {
-  throw new Error('P119: not implemented');
-};
+export const samePace = (a: Pace, b: Pace): boolean =>
+  a.kind === 'turns' ? b.kind === 'turns' : b.kind === 'rate' && a.rate === b.rate;

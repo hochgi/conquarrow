@@ -196,3 +196,91 @@ export const hostileTexts = (count: number, seed = 11): readonly string[] => {
   }
   return out;
 };
+
+/** A fake timer and clock port: scheduled tasks run only when a test says so. */
+export interface FakeTimers {
+  readonly ports: {
+    schedule(delayMs: number, run: () => void): unknown;
+    cancel(handle: unknown): void;
+    now(): number;
+    promptSignIn(): void;
+    leave(): void;
+  };
+  /** Delays passed to `schedule`, in order. */
+  readonly scheduled: number[];
+  readonly cancelled: unknown[];
+  readonly signIns: () => number;
+  readonly leaves: () => number;
+  /** Pending task delays, oldest first. */
+  readonly pending: () => readonly number[];
+  /** Run the oldest pending task with this delay (any delay when omitted). */
+  readonly run: (delayMs?: number) => boolean;
+  /** Run tasks with delay 0 (build slices) until none is left. */
+  readonly drainSlices: (limit?: number) => number;
+  /** Milliseconds the clock moves on every `now()` call. */
+  setNowStep(ms: number): void;
+}
+
+export const fakeTimers = (): FakeTimers => {
+  let t = 0;
+  let step = 0;
+  let seq = 0;
+  let signIns = 0;
+  let leaves = 0;
+  const tasks = new Map<number, { readonly delay: number; readonly run: () => void }>();
+  const scheduled: number[] = [];
+  const cancelled: unknown[] = [];
+  const run = (delayMs?: number): boolean => {
+    for (const [id, task] of tasks) {
+      if (delayMs === undefined || task.delay === delayMs) {
+        tasks.delete(id);
+        task.run();
+        return true;
+      }
+    }
+    return false;
+  };
+  return {
+    ports: {
+      schedule: (delay, task) => {
+        seq += 1;
+        tasks.set(seq, { delay, run: task });
+        scheduled.push(delay);
+        return seq;
+      },
+      cancel: (handle) => {
+        cancelled.push(handle);
+        tasks.delete(handle as number);
+      },
+      now: () => {
+        t += step;
+        return t;
+      },
+      promptSignIn: () => {
+        signIns += 1;
+      },
+      leave: () => {
+        leaves += 1;
+      },
+    },
+    scheduled,
+    cancelled,
+    signIns: () => signIns,
+    leaves: () => leaves,
+    pending: () => [...tasks.values()].map((task) => task.delay),
+    run,
+    drainSlices: (limit = 100_000) => {
+      let n = 0;
+      while (n < limit && run(0)) n += 1;
+      return n;
+    },
+    setNowStep: (ms) => {
+      step = ms;
+    },
+  };
+};
+
+/** Let resolved promises settle. */
+export const settle = async (): Promise<void> => {
+  for (let i = 0; i < 5; i += 1) await Promise.resolve();
+};
