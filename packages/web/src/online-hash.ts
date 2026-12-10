@@ -45,14 +45,9 @@ export const parsePagesHash = (hash: string): PagesHash => {
     return { kind: 'game', groupHash, gameNumber };
   }
   const replay = /^#\/g\/([^/]+)\/([^/]+)\/replay(?:\/([^/]*))?$/.exec(trimmed);
-  if (replay?.[1] !== undefined && replay[2] !== undefined) {
-    const suffix = replay[3] ?? '';
-    return {
-      kind: 'replay',
-      groupHash: replay[1],
-      gameNumber: replay[2],
-      at: /^\d+$/.test(suffix) ? Number(suffix) : 0,
-    };
+  if (replay !== null) {
+    const [, group = '', game = '', suffix = ''] = replay;
+    return { kind: 'replay', groupHash: group, gameNumber: game, at: /^\d+$/.test(suffix) ? Number(suffix) : 0 };
   }
   if (trimmed === REPLAY_LOCAL_HASH) return { kind: 'replay-local' };
   return { kind: 'lobby' };

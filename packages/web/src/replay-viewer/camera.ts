@@ -115,10 +115,11 @@ export const reduceCamera = (camera: CameraState, msg: CameraMsg, config: Viewer
       return { camera: { ...camera, pointers: camera.pointers.filter((p) => p.id !== msg.id) }, manual: false };
     case 'wheel':
       if (msg.deltaY === 0) return { camera, manual: false };
-      return zoomBy(camera, msg.x, msg.y, msg.deltaY < 0 ? zoomStep : 1 / zoomStep);
+      // Wheel up (negative deltaY) zooms in.
+      return zoomBy(camera, msg.x, msg.y, zoomStep ** -Math.sign(msg.deltaY));
     case 'zoom': {
       const { width, height } = camera.viewport;
-      return zoomBy(camera, width / 2, height / 2, msg.by > 0 ? zoomStep : 1 / zoomStep);
+      return zoomBy(camera, width / 2, height / 2, zoomStep ** msg.by);
     }
     case 'resize':
       return { camera: { ...camera, viewport: resize(camera.viewport, msg.width, msg.height) }, manual: false };
@@ -155,7 +156,6 @@ export const fitViewport = (points: readonly Point[], width: number, height: num
  * margin; the zoom never changes. Inside the margin, the same viewport.
  */
 export const followViewport = (viewport: Viewport, points: readonly Point[], marginFraction: number): Viewport => {
-  if (points.length === 0) return viewport;
   const margin = Math.min(viewport.width, viewport.height) * marginFraction;
   const outside = points.some((p) => {
     const s = toScreen(viewport, p.x, p.y);

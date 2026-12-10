@@ -33,7 +33,7 @@ export interface EntryContext {
   readonly board?: {
     readonly winner: string | undefined;
     /** The online game on screen; absent for a local match. */
-    readonly online?: { readonly groupHash: GroupHash; readonly gameNumber: GameNumber };
+    readonly online?: { readonly groupHash: GroupHash; readonly gameNumber: GameNumber } | undefined;
     readonly log: MatchLog;
   };
   readonly hasLastMatch?: boolean;

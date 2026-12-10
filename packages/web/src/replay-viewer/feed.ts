@@ -6,7 +6,7 @@
  * @see docs/spec/replay-viewer/replay-viewer.md
  */
 
-import type { GameEvent } from '@conquarrow/contracts';
+import type { GameEvent, Move } from '@conquarrow/contracts';
 import type { SeatNames } from '../fx/caption';
 import type { Timeline } from './timeline';
 
@@ -42,9 +42,8 @@ export const eventPhrase = (event: GameEvent, names: SeatNames): string | undefi
       return `${names(event.player)} is out`;
     case 'matchWon':
       return `${names(event.player)} won`;
-    default:
-      return undefined;
   }
+  return undefined;
 };
 
 const phrasesOf = (events: readonly GameEvent[], names: SeatNames): readonly string[] => [
@@ -53,12 +52,26 @@ const phrasesOf = (events: readonly GameEvent[], names: SeatNames): readonly str
 
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
 
-/** The frame index of the move list entry `frame − 1`, as a feed line. */
-export const moveText = (timeline: Timeline, frame: number, names: SeatNames): string => {
-  const move = timeline.record.moves[frame - 1];
-  const head = move?.kind === 'step' ? `Move ${String(frame)} · step ${String(move.count)}` : `Move ${String(frame)} · end turn`;
-  const phrases = phrasesOf(timeline.frames[frame]?.events ?? [], names);
-  return [head, ...phrases].join(' · ');
+/** A move of the log with the frame it produces and that frame's events. */
+export interface PlayedMove {
+  readonly frame: number;
+  readonly move: Move;
+  readonly events: readonly GameEvent[];
+}
+
+/** The built moves from frame `start` up to frame `end`. */
+export const playedMoves = (timeline: Timeline, start: number, end: number): readonly PlayedMove[] =>
+  timeline.frames.slice(start + 1, end + 1).map((frame, i) => ({
+    frame: start + 1 + i,
+    move: timeline.record.moves[start + i] as Move,
+    events: frame.events,
+  }));
+
+/** One move as a feed line. */
+export const moveText = (played: PlayedMove, names: SeatNames): string => {
+  const { frame, move } = played;
+  const head = move.kind === 'step' ? `Move ${String(frame)} · step ${String(move.count)}` : `Move ${String(frame)} · end turn`;
+  return [head, ...phrasesOf(played.events, names)].join(' · ');
 };
 
 /** The turn containing frame `at`: its 1-based number. */
@@ -76,11 +89,10 @@ export const feedRows = (timeline: Timeline, shown: number, names: SeatNames, sp
     const start = turnStarts[turn - 1] as number;
     const mover = frames[start]?.state.activePlayer;
     if (mover === undefined) break;
-    const end = Math.min(turnStarts[turn] ?? length, frames.length - 1);
-    const frameIds = Array.from({ length: end - start }, (_, i) => start + i + 1);
-    const steps = frameIds.filter((f) => timeline.record.moves[f - 1]?.kind === 'step').length;
+    const played = playedMoves(timeline, start, turnStarts[turn] ?? length);
+    const steps = played.filter((p) => p.move.kind === 'step').length;
     const phrases = phrasesOf(
-      frameIds.flatMap((f) => frames[f]?.events ?? []),
+      played.flatMap((p) => p.events),
       names,
     );
     const isCurrent = turn === current;
@@ -90,7 +102,7 @@ export const feedRows = (timeline: Timeline, shown: number, names: SeatNames, sp
       current: isCurrent,
       seekTo: start,
       moves: isCurrent
-        ? frameIds.map((frame) => ({ frame, text: moveText(timeline, frame, names), current: frame === shown }))
+        ? played.map((p) => ({ frame: p.frame, text: moveText(p, names), current: p.frame === shown }))
         : [],
     });
   }

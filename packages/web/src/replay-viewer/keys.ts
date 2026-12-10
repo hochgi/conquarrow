@@ -22,13 +22,13 @@ export interface KeyInput {
   readonly focus: FocusKind;
 }
 
-const FIELDS: ReadonlySet<string> = new Set(['INPUT', 'SELECT', 'TEXTAREA']);
+const FIELDS: ReadonlySet<unknown> = new Set(['INPUT', 'SELECT', 'TEXTAREA']);
 
 /** The focus kind of an element, from its tag name. */
-export const focusKindOf = (element: { readonly tagName: string } | null): FocusKind => {
-  if (element === null) return 'none';
-  if (FIELDS.has(element.tagName)) return 'field';
-  return element.tagName === 'BUTTON' ? 'button' : 'none';
+export const focusKindOf = (element: { readonly tagName?: unknown } | null): FocusKind => {
+  const tag = element?.tagName;
+  if (FIELDS.has(tag)) return 'field';
+  return tag === 'BUTTON' ? 'button' : 'none';
 };
 
 export const keyCommand = (input: KeyInput, bindings: readonly KeyBinding[]): KeyCommand | undefined => {
@@ -48,10 +48,8 @@ export interface KeyEventLike {
   preventDefault(): void;
 }
 
-const tagOf = (target: unknown): { readonly tagName: string } | null =>
-  typeof target === 'object' && target !== null && typeof (target as { tagName?: unknown }).tagName === 'string'
-    ? (target as { readonly tagName: string })
-    : null;
+const tagOf = (target: unknown): { readonly tagName?: unknown } | null =>
+  typeof target === 'object' && target !== null ? target : null;
 
 /** A key on the viewer: dispatch its command and keep the browser from acting on it. */
 export const handleViewerKey = (

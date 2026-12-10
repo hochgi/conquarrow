@@ -61,11 +61,7 @@ export const hudReplay = (board: {
   const log = withWinner(board.log, board.winner);
   const winner = board.winner === undefined ? undefined : String(board.winner);
   return {
-    offers: entryOffers(
-      'hud',
-      { board: { winner, log, ...(online === undefined ? {} : { online }) } },
-      VIEWER_CONFIG,
-    ),
+    offers: entryOffers('hud', { board: { winner, log, online } }, VIEWER_CONFIG),
     onWatch: watchReplay,
   };
 };

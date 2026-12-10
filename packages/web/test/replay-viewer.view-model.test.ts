@@ -10,7 +10,7 @@ import type { Move, PlayerId } from '@conquarrow/contracts';
 import { makeMatch as openTimelineMatch } from '@conquarrow/geometry-tiling';
 import { createViewport } from '../src/viewport';
 import { VIEWER_CONFIG } from '../src/replay-viewer/config';
-import { eventPhrase, feedRows, moveText, turnAt } from '../src/replay-viewer/feed';
+import { eventPhrase, feedRows, moveText, playedMoves, turnAt } from '../src/replay-viewer/feed';
 import { seatNamesOf, seatViewsOf } from '../src/replay-viewer/labels';
 import { initialModel, type ViewerModel } from '../src/replay-viewer/machine';
 import { recordFromMatchLog, type ReplayRecord, type ReplaySeat } from '../src/replay-viewer/source';
@@ -235,8 +235,31 @@ describe('the feed (C14, E24, E26)', () => {
     const step = moves.findIndex((m) => m.kind === 'step');
     const end = moves.findIndex((m) => m.kind === 'endTurn');
     const m = moves[step] as Extract<Move, { kind: 'step' }>;
-    expect(moveText(timeline, step + 1, names).startsWith(`Move ${String(step + 1)} · step ${String(m.count)}`)).toBe(true);
-    expect(moveText(timeline, end + 1, names)).toBe(`Move ${String(end + 1)} · end turn`);
+    expect(moveText({ frame: step + 1, move: m, events: [] }, names)).toBe(`Move ${String(step + 1)} · step ${String(m.count)}`);
+    expect(moveText({ frame: end + 1, move: { kind: 'endTurn' }, events: [] }, names)).toBe(`Move ${String(end + 1)} · end turn`);
+    const out = { kind: 'seatVanished', player: C, arrows: [] } as const;
+    expect(moveText({ frame: 9, move: { kind: 'endTurn' }, events: [out, out] }, names)).toBe(`Move 9 · end turn · ${names(C)} is out`);
+  });
+
+  it('playedMoves pairs each built frame with its move and events, and stops at the buffer', () => {
+    const played = playedMoves(timeline, 2, 5);
+    expect(played.map((p) => p.frame)).toEqual([3, 4, 5]);
+    expect(played.map((p) => p.move)).toEqual(moves.slice(2, 5));
+    expect(played.map((p) => p.events)).toEqual(timeline.frames.slice(3, 6).map((f) => f.events));
+    const partial = built(record(), 4);
+    expect(playedMoves(partial, 2, 9).map((p) => p.frame)).toEqual([3, 4]);
+  });
+
+  it('a row and the current move list carry the events of their moves (real fixture)', () => {
+    const log = fixtureLog(FIXTURES[4]);
+    const r = recordFromMatchLog(log, VIEWER_CONFIG);
+    if (!r.ok) throw new Error('parse');
+    const t = built(r.record);
+    const k = t.frames.findIndex((f) => f.events.some((e) => e.kind === 'combat'));
+    const ns = seatNamesOf(t.record, t.frames[0]?.state.players ?? []);
+    const row = feedRows(t, k, ns, 0)[0];
+    expect(row?.text).toContain('attacked');
+    expect(row?.moves.find((mv) => mv.frame === k)?.text).toContain('attacked');
   });
 
   it('turnAt clamps a label past the last turn start', () => {

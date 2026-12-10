@@ -30,10 +30,9 @@ const seatFor = (record: ReplayRecord, letter: string): ReplaySeat | undefined =
   record.seats.find((s) => s.player === letter);
 
 const baseLabel = (seat: ReplaySeat | undefined, letter: string): string => {
-  const kind = seat?.kind;
-  if (kind === undefined) return `Player ${letter}`;
-  const ownerName = kind === 'agent' ? seat?.owner : seat?.name;
-  return seatLabel({ letter, kind, relation: 'other', ownerName });
+  if (seat?.kind === undefined) return `Player ${letter}`;
+  const ownerName = seat.kind === 'agent' ? seat.owner : seat.name;
+  return seatLabel({ letter, kind: seat.kind, relation: 'other', ownerName });
 };
 
 /** Labels for every seat of the board, by player id. */

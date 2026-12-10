@@ -57,9 +57,10 @@ export const isComplete = (timeline: Timeline): boolean => bufferedOf(timeline) 
 /** E28: turn starts within the first `length` moves. */
 export const turnStartsOf = (moves: readonly Move[], length: number): readonly number[] => {
   const starts = [0];
-  for (let i = 0; i < length - 1; i += 1) {
-    if (moves[i]?.kind === 'endTurn') starts.push(i + 1);
-  }
+  // A turn starts after an endTurn only when a move follows it.
+  moves.slice(0, Math.max(0, length - 1)).forEach((move, i) => {
+    if (move.kind === 'endTurn') starts.push(i + 1);
+  });
   return starts;
 };
 
@@ -67,8 +68,8 @@ export const turnStartsOf = (moves: readonly Move[], length: number): readonly n
 export const turnLabelsOf = (moves: readonly Move[], length: number): readonly number[] => {
   const labels = [1];
   let turn = 1;
-  for (let i = 0; i < length; i += 1) {
-    if (moves[i]?.kind === 'endTurn') turn += 1;
+  for (const move of moves.slice(0, length)) {
+    if (move.kind === 'endTurn') turn += 1;
     labels.push(turn);
   }
   return labels;

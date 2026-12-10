@@ -181,7 +181,7 @@ interface Shape {
 
 const versionText = (value: unknown): string => {
   if (value === undefined) return 'none';
-  return typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value);
+  return typeof value === 'string' ? value : JSON.stringify(value);
 };
 
 /** Which of the three formats, or why none. */
