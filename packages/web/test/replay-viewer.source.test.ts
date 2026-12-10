@@ -97,6 +97,7 @@ describe('E6: versions', () => {
     [onlineDoc({ formatVersion: 3 }), '3', '1 or 2'],
     [onlineDoc({ formatVersion: '2' }), '2', '1 or 2'],
     [onlineDoc({ formatVersion: undefined }), 'none', '1 or 2'],
+    [onlineDoc({ formatVersion: { major: 3 } }), '{"major":3}', '1 or 2'],
     [localDoc({ formatVersion: 1 }), '1', '2'],
     [localDoc({ formatVersion: undefined }), 'none', '2'],
     [matchLogDoc({ version: 2 }), '2', '1'],
@@ -260,24 +261,24 @@ describe('labels are lenient (E22, invariant 18)', () => {
 
 describe('declared ends (E18, E19 inputs)', () => {
   it('an export without winner records "no winner"; a raw log without one is unknown', () => {
-    expect(ok(parse(onlineDoc({ activePlayer: 'B', turns: 4 }))).declared).toEqual({
+    expect(ok(parse(onlineDoc({ activePlayer: 'B', turns: 4 }))).declared).toStrictEqual({
       winner: null,
       activePlayer: 'B',
       turns: 4,
     });
-    expect(ok(parse(localDoc({ winner: 'C', activePlayer: 'C', turns: 9 }))).declared).toEqual({
+    expect(ok(parse(localDoc({ winner: 'C', activePlayer: 'C', turns: 9 }))).declared).toStrictEqual({
       winner: 'C',
       activePlayer: 'C',
       turns: 9,
     });
-    expect(ok(parse(matchLogDoc())).declared).toEqual({});
-    expect(ok(parse(matchLogDoc({ winner: 'B' }))).declared).toEqual({ winner: 'B' });
+    expect(ok(parse(matchLogDoc())).declared).toStrictEqual({});
+    expect(ok(parse(matchLogDoc({ winner: 'B' }))).declared).toStrictEqual({ winner: 'B' });
   });
 
   it('odd recorded ends are dropped, not errors', () => {
-    expect(ok(parse(onlineDoc({ winner: 4, activePlayer: 2, turns: '3' }))).declared).toEqual({ winner: null });
-    expect(ok(parse(onlineDoc({ turns: -1 }))).declared).toEqual({ winner: null, activePlayer: 'A' });
-    expect(ok(parse(onlineDoc({ turns: 2.5 }))).declared).toEqual({ winner: null, activePlayer: 'A' });
+    expect(ok(parse(onlineDoc({ winner: 4, activePlayer: 2, turns: '3' }))).declared).toStrictEqual({ winner: null });
+    expect(ok(parse(onlineDoc({ turns: -1 }))).declared).toStrictEqual({ winner: null, activePlayer: 'A' });
+    expect(ok(parse(onlineDoc({ turns: 2.5 }))).declared).toStrictEqual({ winner: null, activePlayer: 'A' });
   });
 
   it('O2 switch: with allowUnfinished false a game with no winner is refused', () => {

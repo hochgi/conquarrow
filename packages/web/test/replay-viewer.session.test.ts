@@ -124,8 +124,9 @@ describe('file (S2.1–S2.4)', () => {
       error: { code: 'too-large', limit: 100 },
     });
     expect(p.reads()).toBe(0);
-    const at = picked(rawLog, 100);
-    expect((await fileSource(at.file, withLimits({ maxBytes: 100_000 })).load()).ok).toBe(true);
+    const at = picked(rawLog);
+    const exact = new TextEncoder().encode(rawLog).length;
+    expect((await fileSource(at.file, withLimits({ maxBytes: exact })).load()).ok).toBe(true);
     expect(at.reads()).toBe(1);
   });
 
@@ -257,6 +258,7 @@ describe('routes (S5.5, S5.6, S5.7, E42, E47)', () => {
     ['#/g/grp/4/replay/4.5', { kind: 'replay', groupHash: G, gameNumber: N, at: 0 }],
     ['#/g/grp/4/replay/45/extra', { kind: 'lobby' }],
     ['#/g/grp/4/replays', { kind: 'lobby' }],
+    ['#/x#/g/grp/4/replay', { kind: 'lobby' }],
     ['#/replay', { kind: 'replay-local' }],
     ['#/replay/', { kind: 'lobby' }],
     ['#/g/grp/4', { kind: 'game', groupHash: G, gameNumber: N }],

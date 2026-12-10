@@ -47,6 +47,8 @@ describe('camera gestures (E40)', () => {
   it('a move from an unknown pointer does nothing', () => {
     const c = reduceCamera(at(base), { type: 'move', pointer: { id: 9, x: 1, y: 1 } }, VIEWER_CONFIG);
     expect(c).toEqual({ camera: at(base), manual: false });
+    const down = reduceCamera(at(base), { type: 'down', pointer: { id: 1, x: 100, y: 100 } }, VIEWER_CONFIG).camera;
+    expect(reduceCamera(down, { type: 'move', pointer: { id: 9, x: 1, y: 1 } }, VIEWER_CONFIG)).toEqual({ camera: down, manual: false });
   });
 
   it('a repeated down replaces that pointer; up and cancel remove only theirs', () => {

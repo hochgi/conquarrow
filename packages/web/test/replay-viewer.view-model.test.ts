@@ -358,6 +358,8 @@ describe('the ready view (C1, C8, C15, E15–E17, E21, E30)', () => {
     const stuck = { ...rules, legalMoves: () => [] };
     expect(endLineOf(t, 20, (p) => String(p), stuck)).toBe(COPY.endOfLog);
     expect(endLineOf(t, 19, (p) => String(p), stuck)).toBeUndefined();
+    const stopped: Timeline = { ...t, stop: { index: 20, reason: 'r' } };
+    expect(endLineOf(stopped, 20, (p) => String(p), rules)).toBe(COPY.endOfLog);
   });
 
   it('E16 an empty log: the empty notice, no end line, every transport control disabled', () => {

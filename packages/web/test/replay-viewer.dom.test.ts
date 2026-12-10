@@ -8,7 +8,7 @@
 
 import { act, createElement, StrictMode, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameNumber, GroupHash } from '@conquarrow/contracts';
 import type { WebOnlineHost } from '../src/online-host';
 import { makeLayout, makeMatch } from '@conquarrow/geometry-tiling';
@@ -479,6 +479,8 @@ describe('entry buttons on the lobby and the HUD (S5.1–S5.4)', () => {
 
     await render(createElement(Lobby, { ...props, replay: { offers: [], onWatch: noop }, online: { ...props.online, onWatch: undefined } } as unknown as LobbyProps));
     expect(container.querySelector('.lobby-replay')).toBeNull();
+    await render(createElement(Lobby, { ...props, replay: undefined, online: { ...props.online, onWatch: undefined } } as unknown as LobbyProps));
+    expect(container.querySelector('.lobby-replay')).toBeNull();
   });
 
   it('the HUD shows Watch replay when offered, and nothing otherwise', async () => {
@@ -511,6 +513,18 @@ describe('browser ports (browser.ts)', () => {
     replay.onWatch({ kind: 'last-match' });
     expect(window.location.hash).toBe('#/replay');
     expect(replayHandoff.current()).toEqual({ kind: 'last-match' });
+  });
+
+  it('lobbyReplay offers no last match when storage cannot be read', () => {
+    window.localStorage.setItem(LAST_MATCH_STORAGE_KEY, rawLog);
+    const spy = vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    try {
+      expect(lobbyReplay().offers.map((o) => o.id)).toEqual(['open-file']);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('hudReplay: online on a game route, local otherwise, nothing without a winner', () => {
