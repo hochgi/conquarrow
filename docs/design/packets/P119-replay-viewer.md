@@ -41,7 +41,7 @@ reading JSON.
    `rules.apply`; events from `logEventsOf`. The file's own `events`, `at`,
    `seat` and reply lines are ignored.
 4. **Build once, in slices, keep every frame.** Measured 2 to 3 ms per move,
-   3.2 MB for 895 frames. Seeking back is free; seeking forward past the buffer
+   about 3 MB for 895 frames. Seeking back is free; seeking forward past the buffer
    waits and says so; playback never outruns the buffer.
 5. **Pure core, thin shell.** All logic in `replay-viewer/*.ts`; a plain-TS
    controller with injected timers; stateless React components; one bridge hook

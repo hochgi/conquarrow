@@ -129,7 +129,7 @@ The export carries it for finished online games, and it is the best review tool 
 
 ### D4 — timeline: build once, in slices, keep every frame
 
-Measured on `2626ae0` (this machine, node): `rules.apply` costs 2.0–3.0 ms per move on the five long fixtures (616 to 895 moves, `mirror-s1` 820), `logEventsOf` about 0.25 ms per move, and all 895 states retained cost 3.2 MB of heap (the engine shares structure between states). A 6-seat game was not measurable from fixtures (the repo holds none); a deterministic random self-play measured 0.16 ms per move to 1500 moves, which says nothing about a real long 6-seat game. **The spec does not assume a 6-seat number; the test plan measures one** (invariants 14, 15).
+Measured on `2626ae0` (this machine, node): `rules.apply` costs 2.0–3.0 ms per move on the five long fixtures (616 to 895 moves, `mirror-s1` 820), `logEventsOf` about 0.25 ms per move, and retaining all 895 states cost about 3 MB of heap (a GC-sensitive reading: 0 to 3 MB across the five fixtures; the engine shares structure between states, so the cost of keeping every frame is small). A 6-seat game was not measurable from fixtures (the repo holds none); a deterministic random self-play measured 0.16 ms per move to 1500 moves, which says nothing about a real long 6-seat game. **The spec does not assume a 6-seat number; the test plan measures one** (invariants 14, 15).
 
 So an 895-move game takes about 2 s here and, at a conservative 4 to 6 times slower on a phone, 10 s. Building all of it in one call would freeze the UI. Therefore:
 
