@@ -79,7 +79,10 @@ Feature: Replay viewer, boundaries, hostile and broken input, interactions
         | R NaN or Infinity (as null in JSON) |
 
     Scenario: E8 a config makeMatch rejects
-      Given a config within the limits that makeMatch throws on, such as playerCount 1
+      Given a config within the limits that makeMatch throws on
+      # Implementation note (2026-12-10): no such config exists today. makeMatch clamps
+      # what the bound lets through, and playerCount 1 is outside the bound (bad-config
+      # before makeMatch runs). The test injects a throwing makeMatch.
       When the viewer opens it
       Then the error is "bad-config" with the thrown message, one line, clipped
       And no exception escapes

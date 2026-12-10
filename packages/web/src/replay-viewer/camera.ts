@@ -172,9 +172,9 @@ export const followViewport = (viewport: Viewport, points: readonly Point[], mar
 
 /** The board's size for a window: full width, a share of the height. */
 export const boardSize = (
-  window: { readonly innerWidth: number; readonly innerHeight: number },
+  screen: { readonly innerWidth: number; readonly innerHeight: number },
   config: ViewerConfig,
 ): { readonly width: number; readonly height: number } => ({
-  width: window.innerWidth,
-  height: Math.max(config.minBoardHeightPx, Math.round(window.innerHeight * config.boardHeightFraction)),
+  width: screen.innerWidth,
+  height: Math.max(config.minBoardHeightPx, Math.round(screen.innerHeight * config.boardHeightFraction)),
 });

@@ -108,7 +108,6 @@ export {
   SUBMIT_REFUSALS,
 } from './online-pages-port';
 export type {
-  GameExportFetch,
   OnlineGameBoard,
   OnlinePagesDeps,
   OnlinePagesEnv,

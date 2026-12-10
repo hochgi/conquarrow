@@ -9,7 +9,8 @@
 import { act, createElement, StrictMode, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { GameNumber, GroupHash, OnlineHostPort } from '@conquarrow/contracts';
+import type { GameNumber, GroupHash } from '@conquarrow/contracts';
+import type { WebOnlineHost } from '../src/online-host';
 import { makeLayout, makeMatch } from '@conquarrow/geometry-tiling';
 import { Hud, type HudProps } from '../src/Hud';
 import { Lobby, type LobbyProps } from '../src/Lobby';
@@ -535,7 +536,7 @@ describe('browser ports (browser.ts)', () => {
       promptSignIn: () => {
         prompts += 1;
       },
-    } as unknown as OnlineHostPort;
+    } as unknown as WebOnlineHost;
     const services = browserServices(host);
     expect(await services.fetchExport(G, N)).toEqual({ ok: true, text: 'grp/4' });
     services.promptSignIn();

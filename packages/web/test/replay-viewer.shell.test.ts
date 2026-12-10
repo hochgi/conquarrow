@@ -4,7 +4,7 @@
  * host; any other route is the App, unchanged; a hash change switches.
  */
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -79,5 +79,35 @@ describe('styles', () => {
       expect(css).toMatch(new RegExp(`\\.${name}[\\s,.:>{\\[]`));
     }
     expect(css).toContain(".replay-settings button[aria-pressed='true']");
+  });
+});
+
+describe('invariants 22 and 23: the shape of the code', () => {
+  const dir = join(__dirname, '../src/replay-viewer');
+  const files = readdirSync(dir);
+  const code = (name: string): string =>
+    readFileSync(join(dir, name), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+
+  it('the pure modules touch no React, DOM, network, storage or clock; browser.ts holds the ports', () => {
+    const pure = files.filter((f) => f.endsWith('.ts') && f !== 'browser.ts');
+    expect(pure.length).toBeGreaterThan(10);
+    for (const name of pure) {
+      expect(code(name), name).not.toMatch(/from 'react|\b(window|document|localStorage|fetch|Date|performance|setTimeout)\b/);
+    }
+    expect(code('browser.ts')).toMatch(/\bwindow\b/);
+  });
+
+  it('components hold no state or effect; ViewerHost.tsx is the only hook module', () => {
+    const components = files.filter((f) => f.endsWith('.tsx'));
+    expect(components).toContain('ViewerHost.tsx');
+    for (const name of components.filter((f) => f !== 'ViewerHost.tsx')) {
+      expect(code(name), name).not.toMatch(/\buse[A-Z]\w*\(/);
+    }
+  });
+
+  it('no Stryker disable in the new code', () => {
+    for (const name of files) expect(readFileSync(join(dir, name), 'utf8'), name).not.toContain('Stryker');
   });
 });

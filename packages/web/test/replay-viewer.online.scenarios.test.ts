@@ -25,7 +25,7 @@ import {
   unauthorized,
   type ScenarioRig,
 } from './session-expired.scenarios.support';
-import { createOnlineHost } from '../src/online-host';
+import { createOnlineHost, type WebOnlineHost } from '../src/online-host';
 import { stateChangedJson } from './online-shell.support';
 import { makePagesFakes } from './online-web.support';
 import { config3, generated, onlineDoc } from './replay-viewer.support';
@@ -49,9 +49,12 @@ const signedInOnReplay = async (hash = REPLAY_HASH): Promise<ScenarioRig> => {
   return rig;
 };
 
+/** The rig's host is `createOnlineHost`'s, typed by the shared support as the contracts port. */
+const webHost = (r: ScenarioRig): WebOnlineHost => r.host as WebOnlineHost;
+
 const sourceOn = (r: ScenarioRig, cache: ExportCache = createExportCache()) =>
   onlineSource(
-    { fetchExport: (g, n) => r.host.adapter().fetchExport(g, n), cache },
+    { fetchExport: (g, n) => webHost(r).adapter().fetchExport(g, n), cache },
     VIEWER_CONFIG,
     GROUP_HASH,
     GAME_ONE,

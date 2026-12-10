@@ -6,11 +6,12 @@
  * @see docs/spec/replay-viewer/replay-viewer.md
  */
 
-import type { GameState, OnlineHostPort } from '@conquarrow/contracts';
+import type { GameState } from '@conquarrow/contracts';
 import { makeMatch, makeTiling, makeLayout } from '@conquarrow/geometry-tiling';
 import { makeRules } from '@conquarrow/rules-core';
 import { LAST_MATCH_STORAGE_KEY, withWinner, type MatchLog } from '../matchLog';
 import { parsePagesHash } from '../online-hash';
+import type { WebOnlineHost } from '../online-host';
 import { boardSize } from './camera';
 import { VIEWER_CONFIG } from './config';
 import { createHandoff, entryOffers, watch, type HashPort, type ReplayEntryProps } from './entry';
@@ -74,7 +75,7 @@ const layout = makeLayout();
 const rules = makeRules(geometry);
 
 /** The services a session gets in the browser, over the shared online host. */
-export const browserServices = (host: OnlineHostPort | undefined): ViewerServices => ({
+export const browserServices = (host: WebOnlineHost | undefined): ViewerServices => ({
   config: VIEWER_CONFIG,
   geometry,
   layout,

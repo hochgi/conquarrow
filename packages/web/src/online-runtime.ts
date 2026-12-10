@@ -5,9 +5,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import type { OnlineHostPort } from '@conquarrow/contracts';
 import { createBrowserGis } from './online-gis';
-import { createOnlineHost } from './online-host';
+import { createOnlineHost, type WebOnlineHost } from './online-host';
 import {
   browserFetch,
   browserLocation,
@@ -27,7 +26,7 @@ const timer = (ms: number): Promise<void> =>
   });
 
 export interface PagesRuntime {
-  readonly host: OnlineHostPort;
+  readonly host: WebOnlineHost;
   dispose(): void;
 }
 
@@ -41,7 +40,7 @@ let shared: PagesRuntime | undefined;
 
 export const createPagesRuntime = (onChange: () => void): PagesRuntime => {
   const env = envFromVite();
-  const box: { host: OnlineHostPort | undefined } = { host: undefined };
+  const box: { host: WebOnlineHost | undefined } = { host: undefined };
 
   const deliver = (idToken: string): void => {
     const current = box.host;
@@ -106,12 +105,12 @@ export const createPagesRuntime = (onChange: () => void): PagesRuntime => {
 };
 
 export const usePagesHost = (): {
-  readonly host: OnlineHostPort | undefined;
+  readonly host: WebOnlineHost | undefined;
   readonly gen: number;
   readonly refresh: () => void;
 } => {
   const [gen, setGen] = useState(0);
-  const [host, setHost] = useState<OnlineHostPort | undefined>(undefined);
+  const [host, setHost] = useState<WebOnlineHost | undefined>(undefined);
   const refresh = useCallback(() => {
     setGen((n) => n + 1);
   }, []);

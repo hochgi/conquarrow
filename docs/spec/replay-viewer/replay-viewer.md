@@ -6,7 +6,7 @@
 **Builds on:** [match-log-v2](../match-log-v2/match-log-v2.md) (the export's line shape), [game-management](../game-management/game-management.md) D1 (`GET …/export`), [local-match-export](../local-match-export/local-match-export.md) (the local file), [library-archive](../library-archive/library-archive.md) (finished and archived rows), [online-move-log-replay](../online-move-log-replay/online-move-log-replay.md) (P49, a different feature, see [Terms](#terms))
 **Features:** [core](./replay-viewer.core.feature) · [edge cases](./replay-viewer.edge-cases.feature) · [message flows](./SCENARIOS.md)
 
-**Status:** spec, awaiting review. **Decisions (2026-12-10, Gilad):** all six open decisions go with the recommendation, and the `happy-dom` dev dependency is approved ([below](#decisions-2026-12-10-gilad)). No decision is open.
+**Status:** implemented, awaiting review ([as built](#as-built-2026-12-10)). **Decisions (2026-12-10, Gilad):** all six open decisions go with the recommendation, and the `happy-dom` dev dependency is approved ([below](#decisions-2026-12-10-gilad)). No decision is open.
 
 **No game rule. No server change.** Nothing is owed to SPEC §11. The viewer only calls `makeMatch(config)` and `rules.apply` (the same two calls resume, the exporter and the server use), and `logEventsOf` (P107). It reads; it never writes game state. If this disagrees with SPEC.md, SPEC wins.
 
@@ -100,6 +100,71 @@ The export carries it for finished online games, and it is the best review tool 
 
 **O6. Battle and closure animations in v1?**
 **Recommend: not in v1.** The `fx/` pipeline is driven from `App.tsx`'s clock and queue. Reusing it means either another large effect in a second component or refactoring `App.tsx`. The viewer shows each position and a one-line caption, and the feed lists the events. The existing `presentSteps` is the natural follow-up for a single forward step.
+
+## As built (2026-12-10)
+
+Implemented on branch `spec-replay-viewer`, awaiting review. This section is the map from the spec to the code, the places where the code differs from the text below and why, and where a change request after a live try lands.
+
+### Modules
+
+All under `packages/web/src/replay-viewer/`.
+
+| Module | Holds | Pure |
+|---|---|---|
+| `config.ts` | `VIEWER_CONFIG`: every tunable (paces, default pace, slice budget, tick timings, which events hold, key bindings, entry points, `allowUnfinished`, file and config limits, feed window, follow margin, zoom step, fit padding, board height) | yes |
+| `source.ts` | `parseReplaySource`, `recordFromMatchLog`, `checkConfig` (D1, D2, D3) | yes |
+| `timeline.ts` | `openTimeline`, `extendTimeline`, turn starts and labels, `divergence` (D4) | yes |
+| `cursor.ts` | the cursor reducer (D6) | yes |
+| `pacing.ts` | `tickDelayMs`, `paceLabel` (D7) | yes |
+| `labels.ts` | seat names and badges (E22, E23, E27) | yes |
+| `feed.ts` | event phrases, move lines, feed rows (D8) | yes |
+| `camera.ts` | gestures, fit, follow, board size (D12) | yes |
+| `keys.ts` | keys to commands (D13) | yes |
+| `machine.ts` | `update(model, msg) → {model, effects}`: the whole viewer as one pure state machine | yes |
+| `controller.ts` | runs the machine's effects (load, tick, build slice, sign in, leave) through injected ports | stateful, no I/O of its own |
+| `view-model.ts` | `viewOf(model)`, the [copy table](#copy) | yes |
+| `sources.ts` | online, file, last-match and live sources over injected ports; the per-tab export cache (D11) | yes |
+| `entry.ts` | `ENTRY_POINTS`, `entryOffers`, `watch`, the in-memory handoff for `#/replay` (D9) | yes |
+| `session.ts` | one replay route: picker or viewer, opening another log, sign-in flips, resize, dispose | stateful, no I/O of its own |
+| `browser.ts` | the browser's ports (`location.hash`, the last-match slot read only, timers, clock, size, the shared online host) | the one module that touches `window` |
+| `ReplayViewer.tsx`, `ViewerControls.tsx`, `ViewerFeed.tsx`, `ViewerStatus.tsx`, `ReplayOffers.tsx` | stateless components | no hooks |
+| `ViewerHost.tsx` | the one hook module: a session per route, `useSyncExternalStore` | |
+
+Plus `packages/web/src/Shell.tsx` (the route switch).
+
+### Where the code differs from the text below, and why
+
+1. **`limits.ts` and the pacing constants are folded into `config.ts`.** One typed object for every tunable is the seam for change requests (see below). `VIEWER_LIMITS` is `VIEWER_CONFIG.limits`; `VIEWER_CONFIG_LIMITS` is `VIEWER_CONFIG.configLimits`; `VIEWER_SLICE_MS` is `VIEWER_CONFIG.sliceMs`.
+2. **`fetchExport` is on the web adapter, not on the contracts port.** `online-pages.ts` returns a `WebPagesPort` (the contracts `OnlinePagesPort` plus `fetchExport`), and `online-host.ts` a `WebOnlineHost` whose `adapter()` is that port; `online-runtime.ts` carries the wider type. `packages/contracts` is unchanged (P113's tests pin that). The viewer needs the export's failure reason (401, 403, 404, failed); `exportGame` (*Download log*) now calls `fetchExport`, so there is still one export request path.
+3. **Events come from `resolveEvents`** (the function the live caption uses, P111), not `logEventsOf`. Same recomputation from the two states and the move; it yields `GameEvent`s, which the feed and the caption both phrase. Invariant 16 holds with that name.
+4. **`machine.ts` and `controller.ts` instead of one `controller.ts`.** All decisions are in the pure machine and tested without timers; the controller only performs effects.
+5. **Extra modules** `labels.ts`, `session.ts`, `browser.ts`, `ReplayOffers.tsx`; `camera-gesture.ts` and `follow.ts` are one `camera.ts`; `loaders.ts` is `sources.ts`.
+6. **D9 names.** `watchOffer` / `watchActions` became one declarative `ENTRY_POINTS` list read by `entryOffers(surface, context, config)`; a surface renders whatever it returns.
+7. **Extra copy**, each asserted verbatim: *This game has no winner yet, and this build opens finished games only.* (`unfinished`, reachable only if `allowUnfinished` is turned off), *Could not read that file. Choose it again.* (`read-failed`), *There is no last match saved on this device.* (`no-last-match`), *Loading the game…* (before the log arrives), *Final position* (the turn line at the end of a won game), *Turn n · label*, *Move k of N*, *Local match* / *Online game* (the title when the log has no name).
+8. **The `#/replay` handoff is read, not taken.** React's strict mode mounts twice in development, and Back then Forward remounts; taking it would lose the log. It is still memory only, so a refresh shows the picker (E47).
+9. **The HUD's *Watch replay* sits after the action row, not inside it**, so P77's fixed action slots do not move.
+10. **E8's example.** No config inside the bound makes `makeMatch` throw today (it clamps), and `playerCount 1` is outside the bound, so it is `bad-config` before `makeMatch` runs. The E8 test injects a throwing `makeMatch`.
+11. **The fit padding is 48 px** (24 clipped the homes slightly in the browser check).
+
+### Found while testing
+
+- `docs/playtest/playtest-2026-11-03*.json` (one of the five fixtures) stops at move 265 under today's rules: `rules.apply` throws *held by C, not the active player*. The viewer shows moves 0 to 265 and the stop notice. The other four fixtures replay whole to their recorded winner. The invariant 6 test checks the accepted prefix of every fixture against `replay()`.
+
+### Where a change request lands
+
+| Request after trying it live | Change |
+|---|---|
+| Faster or slower playback, other speeds, a different default | `VIEWER_CONFIG.paces`, `defaultPace`, `timing` |
+| Hold longer or shorter on a fight, a closure, an elimination; hold on other events | `VIEWER_CONFIG.timing.eventHoldMs`, `holdEvents` |
+| Other keys | `VIEWER_CONFIG.keys` (data; `keys.ts` reads it) |
+| Hide or add an entry point | `VIEWER_CONFIG.entryPoints` to hide; one entry in `ENTRY_POINTS` (`entry.ts`) to add, rendered by the surface already |
+| Open only finished games | `VIEWER_CONFIG.allowUnfinished = false` (the copy exists) |
+| Larger files or longer logs | `VIEWER_CONFIG.limits` |
+| Feed shows more or fewer turns; other wording | `VIEWER_CONFIG.feedWindow`; phrases in `feed.ts`; every other string in `COPY` (`view-model.ts`) |
+| Camera: zoom step, follow margin, padding, board height | `VIEWER_CONFIG.zoomStep`, `followMargin`, `fitPaddingPx`, `boardHeightFraction`, `minBoardHeightPx` |
+| A new control or behaviour (loop, jump to next fight, …) | one message in `ViewerMsg` and its case in `machine.ts` (pure, testable), one button in `ViewerControls.tsx` |
+| A new source (a URL, a pasted log) | one function returning a `ReplaySource` in `sources.ts`, one `ReplayTarget` kind in `entry.ts` |
+| Animations (O6) or agent reasoning (O5) | presentation of a frame and its events: `view-model.ts` and the components; the timeline already keeps every frame and its events |
 
 ## Decisions (web BSSN, decided here)
 
@@ -348,7 +413,7 @@ Things that usually force a suppression, and what this design does instead:
 
 **Phone checks (manual, listed in the PR body, not a gate):** play an 895-move 3-seat log at 8× on a phone and confirm the page stays responsive while it buffers; pinch and drag on the board while playing; rotate; the feed on a narrow screen.
 
-## Where the code lives (BSSN, decided here)
+## Where the code lives (BSSN, decided here; as built: see [As built](#as-built-2026-12-10))
 
 New, all under `packages/web/src/replay-viewer/` (the `src/` subfolders `fx/`, `input/`, `selection/`, `tutorial/` set the precedent):
 

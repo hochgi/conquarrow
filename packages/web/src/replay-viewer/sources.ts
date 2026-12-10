@@ -10,8 +10,9 @@
  * @see docs/spec/replay-viewer/replay-viewer.md
  */
 
-import type { GameExportFetch, GameNumber, GroupHash } from '@conquarrow/contracts';
+import type { GameNumber, GroupHash } from '@conquarrow/contracts';
 import type { MatchLog } from '../matchLog';
+import type { GameExportFetch } from '../online-pages';
 import type { ViewerConfig } from './config';
 import { parseReplaySource, recordFromMatchLog, type ReplayRecord, type SourceError } from './source';
 

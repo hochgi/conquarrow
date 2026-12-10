@@ -28,7 +28,6 @@ import type {
   SubmitOutcome,
   SubmitRefusal,
   UserHash,
-  GameExportFetch,
 } from '@conquarrow/contracts';
 import { DELETE_GAME_CONFIRM, FINISHED_PAGE, normalizeGameName, onlinePlanProblem } from '@conquarrow/contracts';
 import { isOnlineEnvReady } from './online-env';
@@ -267,7 +266,25 @@ const callerIsToMove = (state: AdapterState): boolean => {
   );
 };
 
-export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
+/** P119 D11: the export of one game, or why it could not be read. */
+export type GameExportFetch =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: 'unauthorized' | 'forbidden' | 'not-found' | 'failed' };
+
+/**
+ * The web adapter: the contracts port plus what only the web viewer reads, so
+ * `packages/contracts` stays unchanged (P119).
+ */
+export interface WebPagesPort extends OnlinePagesPort {
+  /**
+   * P119 D11: `GET /games/{g}/{n}/export` for any game, by its address. The body
+   * on a 200, or why not. A 401 drops the token as every authenticated read does;
+   * signed out, it is `unauthorized` with no request.
+   */
+  readonly fetchExport: (groupHash: GroupHash, gameNumber: GameNumber) => Promise<GameExportFetch>;
+}
+
+export const createOnlinePages = (deps: OnlinePagesDeps): WebPagesPort => {
   const { env, session, location, fetch: fetchHttp, openSocket, gis } = deps;
   const newId = deps.newId ?? defaultNewId;
   const wait = deps.wait ?? immediately;

@@ -6,9 +6,11 @@
 > item. No new always-on or per-request cost beyond the existing export route
 > that *Download log* already calls.
 
-**Status:** spec, awaiting review. **Decisions (2026-12-10, Gilad):** all six
-decided as recommended, and the `happy-dom` dev dependency approved
-([below](#decisions-2026-12-10-gilad)).
+**Status:** implemented, awaiting review (branch `spec-replay-viewer`).
+**Decisions (2026-12-10, Gilad):** all six decided as recommended, and the
+`happy-dom` dev dependency approved ([below](#decisions-2026-12-10-gilad)).
+As built, deviations and where change requests land:
+[spec, As built](../../spec/replay-viewer/replay-viewer.md#as-built-2026-12-10).
 **Depends on:** P10 (replay harness), P96 (export route), P107 (match log v2,
 `logEventsOf`), P112 (library and archive rows), P113 (local export), P90
 (local resume, the strict match-log parser).
@@ -51,7 +53,10 @@ reading JSON.
    memory for a finished game). The host stays quiet on a replay route. No
    endpoint, storage or deployment change.
 7. **`App.tsx` gets no logic.** A new `Shell` switches on the route; entry
-   points are props from one pure `watchOffer` helper.
+   points are one declarative list (`ENTRY_POINTS`) read by `entryOffers`.
+8. **Flexible for change requests.** Every tunable is one typed
+   `VIEWER_CONFIG`; behaviour is one pure state machine (`machine.ts`); the
+   spec's As built section lists where each likely request lands.
 
 ## Decisions (2026-12-10, Gilad)
 
@@ -71,8 +76,8 @@ go with the recommendation. Details in the
 ## Scope
 
 **In:** `packages/web/src/replay-viewer/` (new); `Shell.tsx`; `online-hash.ts`
-(route kinds); `online-pages.ts` and `online-host.ts` (`fetchExport`, a quiet
-replay route); `Lobby.tsx`, the library row and `Hud.tsx` (props);
+(route kinds); `online-pages.ts`, `online-host.ts` and `online-runtime.ts`
+(`fetchExport` on the web adapter's type, a quiet replay route); `Lobby.tsx`, the library row and `Hud.tsx` (props);
 `App.tsx` (spreads props, no logic); `main.tsx`; `styles.css`;
 `packages/web/package.json` (`happy-dom`, dev only); tests under
 `packages/web/test/`; this packet, `docs/design/02-work-packets.md`,

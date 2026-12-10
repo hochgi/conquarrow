@@ -65,13 +65,13 @@ export const moveText = (timeline: Timeline, frame: number, names: SeatNames): s
 export const turnAt = (timeline: Timeline, at: number): number =>
   Math.min(timeline.turnOf[at] ?? 1, timeline.turnStarts.length);
 
-/** Rows for turns `current − window … current + window` that have a built first frame. */
-export const feedRows = (timeline: Timeline, shown: number, names: SeatNames, window: number): readonly FeedRow[] => {
+/** Rows for turns `current − spread … current + spread` that have a built first frame. */
+export const feedRows = (timeline: Timeline, shown: number, names: SeatNames, spread: number): readonly FeedRow[] => {
   const { turnStarts, frames, length } = timeline;
   const current = turnAt(timeline, shown);
   const rows: FeedRow[] = [];
-  const first = Math.max(1, current - window);
-  const last = Math.min(turnStarts.length, current + window);
+  const first = Math.max(1, current - spread);
+  const last = Math.min(turnStarts.length, current + spread);
   for (let turn = first; turn <= last; turn += 1) {
     const start = turnStarts[turn - 1] as number;
     const mover = frames[start]?.state.activePlayer;
