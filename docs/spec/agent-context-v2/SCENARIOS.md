@@ -127,6 +127,8 @@ sequenceDiagram
 
 ## 6. One reply walks a stack twice (P109 D8)
 
+> **Amended by P118** ([mcp-batch-refusal SCENARIOS](../mcp-batch-refusal/SCENARIOS.md), spec awaiting review): 6a's two `an index is unknown or illegal now` branches and 6b's "lastError names the entries" gain the entry, the reason and what was applied; atomic vs prefix is open there. Until Gilad accepts it, the text below is current.
+
 Two exchanges. The door and the BYOK seat do not recover the same way. A malformed entry never reaches resolution: the whole reply is unusable first. After a usable reply, BYOK recovery is [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3. An empty `moves` with `endTurn: true` is that packet's pass, not a path here.
 
 The door leaf is the object store. The BYOK leaf is the injected chat completion (`fetchImpl`). A scripted `playLlmBotTurn` that does not probe that fetch is not a 6b path.
