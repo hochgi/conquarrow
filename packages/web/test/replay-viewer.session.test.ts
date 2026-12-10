@@ -365,11 +365,14 @@ describe('the route session (E47, E49, S7.2)', () => {
     expect(readyOf(view.controller.getSnapshot()).title).toBe('Friday game');
   });
 
-  it.each<[ReplayTarget, string]>([
-    [{ kind: 'last-match' }, 'last-match'],
-    [{ kind: 'live', log: fixtureLog() }, 'live'],
-    [{ kind: 'online', groupHash: G, gameNumber: N }, 'online'],
-  ])('a handed-over %j opens', async (target) => {
+  // The label comes first so %s titles the case: a %j title would carry the whole log,
+  // and Stryker's per-test name filter cannot take a 38 KB title (it made every mutant
+  // reached by this case a RuntimeError instead of killed or survived).
+  it.each<[string, ReplayTarget]>([
+    ['last-match', { kind: 'last-match' }],
+    ['live', { kind: 'live', log: fixtureLog() }],
+    ['online', { kind: 'online', groupHash: G, gameNumber: N }],
+  ])('a handed-over %s target opens', async (_label, target) => {
     const handoff = createHandoff();
     handoff.put(target);
     const s = servicesOf({ handoff, lastMatch: { read: () => rawLog } });
