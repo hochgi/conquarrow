@@ -6,7 +6,7 @@
 **Builds on:** [match-log-v2](../match-log-v2/match-log-v2.md) (the export's line shape), [game-management](../game-management/game-management.md) D1 (`GET …/export`), [local-match-export](../local-match-export/local-match-export.md) (the local file), [library-archive](../library-archive/library-archive.md) (finished and archived rows), [online-move-log-replay](../online-move-log-replay/online-move-log-replay.md) (P49, a different feature, see [Terms](#terms))
 **Features:** [core](./replay-viewer.core.feature) · [edge cases](./replay-viewer.edge-cases.feature) · [message flows](./SCENARIOS.md)
 
-**Status:** spec, awaiting review. **Open decisions:** 6 ([below](#open-decisions-gilads-to-make)), each with a recommendation. Everything else is decided here.
+**Status:** spec, awaiting review. **Decisions (2026-12-10, Gilad):** all six open decisions go with the recommendation, and the `happy-dom` dev dependency is approved ([below](#decisions-2026-12-10-gilad)). No decision is open.
 
 **No game rule. No server change.** Nothing is owed to SPEC §11. The viewer only calls `makeMatch(config)` and `rules.apply` (the same two calls resume, the exporter and the server use), and `logEventsOf` (P107). It reads; it never writes game state. If this disagrees with SPEC.md, SPEC wins.
 
@@ -54,7 +54,7 @@ It is built for his cost rule. The viewer adds **no endpoint, no storage and no 
 | **catch-up replay** | P49's word for a live board playing the moves it missed. Not this feature. In code the viewer's names start with `viewer` or live in `replay-viewer/`, so a search for `replay` stays unambiguous. |
 | **source** | Where a record comes from: an online game's export, a file, the last local match, or the match that just ended on this screen. |
 
-## Scope, v1 (proposed; the cuts are in [Open decisions](#open-decisions-gilads-to-make))
+## Scope, v1 (decided 2026-12-10)
 
 **In**
 - Watch a finished game from the lobby (Finished and Archived rows; Hidden too) and from the game-over HUD, online and local.
@@ -74,9 +74,9 @@ It is built for his cost rule. The viewer adds **no endpoint, no storage and no 
 - Refactoring `App.tsx`'s pointer handlers; the viewer gets its own pure gesture module and `App.tsx` is left alone.
 - Comparing two games, annotations, a chat or live "watch together".
 
-## Open decisions (Gilad's to make)
+## Decisions (2026-12-10, Gilad)
 
-Each has a recommendation. Until he answers, the spec and tests follow the recommendation; changing an answer later is a one-line change to the entry-point helper, the hash parser, or a constant, not to the pure core.
+Gilad, 2026-12-10: "skimmed over it. sounds good. you can /spec-to-ship this!" Every question below is **decided as recommended**: O1 all four entry points; O2 unfinished games are replayable wherever a log opens, labelled, never followed live, with no button on live rows; O3 the URL shape below; O4 no auto-play; O5 no agent `why` / `plan` in v1; O6 no animations in v1. The `happy-dom` dev dependency is approved. He will play with it live and may send change requests, so each answer is a value in `replay-viewer/config.ts` or one entry of the declarative entry-point list, not code in the pure core. The original options are kept below for the record.
 
 **O1. Where does the entry point live?**
 Options: (a) a *Watch* button on lobby rows whose status is `won` or `lost` (Finished, Archived, Hidden), (b) a *Watch replay* button in the game-over HUD beside *Download log*, online and local, (c) *Open a log file…* in the lobby, (d) *Review last match* in the lobby (the single `conquarrow:last-match` slot), (e) the replay only by URL.
@@ -360,7 +360,7 @@ Not touched: `packages/contracts`, `rules-core`, `geometry-*`, `online-api`, `in
 
 ## Out of scope
 
-See [Scope](#scope-v1-proposed-the-cuts-are-in-open-decisions). Also: any change to what a log records, backfilling pre-P107 logs, rewriting `App.tsx`, and live following of a game in progress.
+See [Scope](#scope-v1-decided-2026-12-10). Also: any change to what a log records, backfilling pre-P107 logs, rewriting `App.tsx`, and live following of a game in progress.
 
 ## Invariants
 
@@ -390,4 +390,4 @@ See [Scope](#scope-v1-proposed-the-cuts-are-in-open-decisions). Also: any change
 
 ## Counts
 
-16 core scenarios, 49 edge-case scenarios (E6, E7, E18, E22, E27, E28, E34, E38, E42 and E43 are outlines), 23 invariants, 7 `SCENARIOS.md` diagrams with 39 paths, 6 open decisions. 0 SPEC §11 items. 0 ADRs. No unexpected cost: no new AWS resource, one new devDependency.
+16 core scenarios, 49 edge-case scenarios (E6, E7, E18, E22, E27, E28, E34, E38, E42 and E43 are outlines), 23 invariants, 7 `SCENARIOS.md` diagrams with 39 paths, 0 open decisions (6 decided 2026-12-10 by Gilad). 0 SPEC §11 items. 0 ADRs. No unexpected cost: no new AWS resource, one new devDependency.

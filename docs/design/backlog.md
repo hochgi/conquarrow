@@ -286,9 +286,8 @@ detailed form of an item; this file is the short list and the order.
 
 - **Replay viewer (P119), spec awaiting review.** A read-only viewer for
   finished and archived games, online (the existing export) and local (a file,
-  the last match). [P119](packets/P119-replay-viewer.md) lists six open
-  decisions for Gilad (entry points, unfinished games, URL shape, auto-play,
-  agent reasoning, animations). Not in v1, each its own later packet: battle
+  the last match). [P119](packets/P119-replay-viewer.md); Gilad decided all six questions on
+  2026-12-10 as recommended. Not in v1, each its own later packet: battle
   and closure animations (reuse `presentSteps` for one forward step), agent
   `why` / `plan` in the feed (the export already carries them for finished
   games), a `Cache-Control` header for a finished game's export, and moving

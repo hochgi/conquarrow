@@ -6,8 +6,9 @@
 > item. No new always-on or per-request cost beyond the existing export route
 > that *Download log* already calls.
 
-**Status:** spec, awaiting review. **Open decisions:** six, with
-recommendations ([below](#open-decisions)).
+**Status:** spec, awaiting review. **Decisions (2026-12-10, Gilad):** all six
+decided as recommended, and the `happy-dom` dev dependency approved
+([below](#decisions-2026-12-10-gilad)).
 **Depends on:** P10 (replay harness), P96 (export route), P107 (match log v2,
 `logEventsOf`), P112 (library and archive rows), P113 (local export), P90
 (local resume, the strict match-log parser).
@@ -52,12 +53,13 @@ reading JSON.
 7. **`App.tsx` gets no logic.** A new `Shell` switches on the route; entry
    points are props from one pure `watchOffer` helper.
 
-## Open decisions
+## Decisions (2026-12-10, Gilad)
 
-(Gilad's. Details and options in the
-[spec](../../spec/replay-viewer/replay-viewer.md#open-decisions-gilads-to-make).)
+Gilad: "skimmed over it. sounds good. you can /spec-to-ship this!" All six
+go with the recommendation. Details in the
+[spec](../../spec/replay-viewer/replay-viewer.md#decisions-2026-12-10-gilad).
 
-| # | Question | Recommendation |
+| # | Question | Decided |
 |---|---|---|
 | O1 | Where do the entry points live? | Lobby row *Watch* (won and lost rows, including Archived and Hidden), game-over HUD *Watch replay* (online and local), lobby *Open a log file…*, lobby *Review last match* |
 | O2 | Can unfinished games be replayed? | Yes wherever a log can be opened (file, typed URL), labelled *in progress*, never followed live; no new button on live rows |
