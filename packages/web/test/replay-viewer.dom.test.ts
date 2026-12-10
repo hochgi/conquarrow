@@ -241,7 +241,10 @@ describe('the host: an online game, every control', () => {
 
     await click(button('Back to lobby'));
     expect(s.hashes).toEqual(['']);
-  });
+    // One walk through every control (about 40 awaited DOM events): about 1 s alone,
+    // but over vitest's 5 s default under Stryker's perTest coverage run. The bound
+    // only stops a hung test; it asserts nothing.
+  }, 30_000);
 
   it('keys reach the viewer; pointers and the wheel move the camera and turn follow off', async () => {
     const s = await openOnline();
