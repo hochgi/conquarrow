@@ -86,6 +86,8 @@ re-litigate them. No SPEC §11 item.
    stopper) is the **illegal tail**. Do not skip an illegal item to apply a
    later legal one.
 
+   > **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md)): apply semantics are unchanged; model-visible wording changes. `BATCH_RULE`, `lastError`, and `Your last reply:` name the first refused entry, why it failed, and what was applied; an applied match-ending entry stops the batch and any later entries are ignored, with `formatMatchEnded` when any were ignored. The match-ended rule is invariant 12; the original invariants stand.
+
 6. **Empty prefix → one `greedy-v1` remainder.** Unusable JSON, HTTP / fetch
    failure, every index illegal, or `moves: []` with `"endTurn": false`. Then
    `chooseTurnGreedy` (the frozen `chooseMove` loop) from the state after any
@@ -132,9 +134,10 @@ re-litigate them. No SPEC §11 item.
       earlier completion)
     A listed under-walk / pass / forced `endTurn` (no steps left, cap, empty
     offer) is a **hit**. Fallback is HTTP / parse / empty prefix only.
-    `lastError` may record illegal-tail indices or the empty-prefix reason
-    even on a hit; never secrets (API key, `Authorization`, proxy token,
-    raw key material). Match log still stores every applied `Move`.
+    `lastError` may record a P118 refusal sentence, a P118 match-ended note,
+    or the empty-prefix reason even on a hit; never secrets (API key,
+    `Authorization`, proxy token, raw key material). Match log still stores
+    every applied `Move`.
 
 14. **P38 mid-batch win.** After each applied step, if `winner` is set:
     stop. Do not apply the rest of the batch. Do not `endTurn`. Do not
@@ -229,8 +232,10 @@ llmFallbacks = fellBack ? 1 : 0
 ```
 
 `applyMapped`: out-of-range / unmapped index is an illegal item. Stop at the
-first item that is not in `legalMoves(now)` under `movesEqual`. Log every
-illegal-tail index on `lastError` (no secrets).
+first item that is not in `legalMoves(now)` under `movesEqual`. Put the P118
+refusal sentence on `lastError`, and render it as `Your last reply:` on a
+re-prompt (no secrets). Entries after an applied match-ending entry are
+ignored; when any are ignored, `lastError` holds `formatMatchEnded`.
 
 Wrong seat or `winner` already set at entry: `{ state, moves: [], llmHits: 0,
 llmFallbacks: 0, lastError: undefined }` — unchanged from P15.

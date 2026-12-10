@@ -37,7 +37,7 @@ sequenceDiagram
   else empty moves and endTurn false while a step remains
     Door-->>Agent: the current offer, version unchanged (unchanged)
   else an entry is refused before the match ends
-    Door->>Builder: explainRefusal(offer, position at entry k, entry k)
+    Door->>Builder: explainRefusal(rules, offer, position at entry k, entry k, k, of)
     Builder-->>Door: RefusalDetail (entry, of, submitted, step, code, reason, hint)
     Door->>Builder: formatRefusal(detail, nothing applied)
     Builder-->>Door: sentence ending "Nothing was applied#59; state and version are unchanged."
@@ -83,7 +83,7 @@ sequenceDiagram
   else every entry applies
     Note over Seat: unchanged, no Your last reply line
   else an entry is refused
-    Seat->>Builder: explainRefusal(offer, position at entry k, entry k)
+    Seat->>Builder: explainRefusal(rules, offer, position at entry k, entry k, k, of)
     Builder-->>Seat: RefusalDetail
     Seat->>Builder: formatRefusal(detail, outcome)
     Builder-->>Seat: sentence

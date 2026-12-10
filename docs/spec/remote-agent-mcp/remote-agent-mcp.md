@@ -194,15 +194,18 @@ that carries an `offer`. See [agent-board-map](../agent-board-map/agent-board-ma
 - Legal prefix and `endTurn: true`, or no legal step remains after that prefix: `{ applied: true, version, stop: true }`, one block, no offer. *(P95 D2: the server advance passes a seat with no legal step on every read, so a seat that starts its turn pass-only is passed before the agent is asked; P95 D4 adds `summary` when the move ends the game.)*
 - Empty `moves` and `endTurn: false` while a legal step remains: not an error. State unchanged, no version bump: `{ stop: false, blocks: ["offer"] }`, then the current offer block.
 
-> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), spec awaiting review): a refused entry is named (index, entry as sent, reason, what was applied) instead of the fixed string `an index is unknown or illegal now`. The reply stays all or nothing (MCP atomic, decided 2026-12-10); entries after an entry that ends the match are ignored on both seats. Until Gilad accepts P118, the text below is current.
+> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), shipped): a refused entry is named (index, entry as sent, reason, what was applied) instead of the fixed string `an index is unknown or illegal now`. The reply stays atomic on a refusal (MCP atomic, decided 2026-12-10); entries after an entry that ends the match are ignored on both seats.
 
-A reply is all or nothing. The server rebuilds the offer from S3 and does not
+A reply is atomic on a refused entry. The server rebuilds the offer from S3 and does not
 trust indices against text the model saw earlier. Bad JSON, a non-integer
 index, an unknown index, or a step that is illegal at the moment it would be
-applied: write nothing, even if an earlier index in the same reply was legal.
-This is not the web loop. The web may apply a legal prefix and then fall back
-to greedy; the server must not. The shared package is the text and the parser,
-not `playLlmBotTurn`.
+applied: write nothing, even if an earlier index in the same reply was legal;
+the answer names the first refused entry, why it was refused, and what was
+applied. This is not the web loop. The web may apply a legal prefix and then
+fall back to greedy; the server must not. The shared package is the text and
+the parser, not `playLlmBotTurn`. Once an applied entry ends the match, later
+entries are ignored on both seats; they are not tried, applied, or refused. The
+ending entry and the entries before it stand.
 
 The client does not send `If-Match`. The server conditional-puts the raw it
 just read. A lost race is not retried inside the tool: readable error,
@@ -388,7 +391,7 @@ play, MCP Apps, and a rendered button.
 7. If the caller is not a bound human presenting a Google ID token, then the system shall reject Start and shall write nothing.
 8. When `observe` runs before Start, the system shall return `stop: true`, no offer, and shall not write a game object.
 9. While it is not the caller's agent seat to move, or the game is over, the system shall return `stop: true` and no offer, and a `move` shall leave state and version unchanged.
-10. When a `move` reply has an index that is unknown or illegal now, the system shall leave state and version unchanged.
+10. When a `move` reply has an entry that is unknown or illegal now, the system shall leave state, version and log unchanged and shall name the first refused entry, why it was refused, and that nothing was applied. When an applied entry ends the match, later entries are ignored, and the result says at which entry the match ended, who won, and which entries were ignored.
 11. When a `move` reply is a legal prefix and `endTurn` is false and a legal step remains, the system shall persist that prefix only, shall not end the turn, and shall return the new offer with `stop: false`.
 12. When a persisted agent `move` ends the seat's turn, the system shall play following heuristic seats in that same call until the next seat is human or agent or the game is over, shall write one version, and shall not play another agent.
 13. When the agent door persists, the system shall wake every bound human's sockets and the acting user's, and when the browser door persists, the system shall not wake the caller's sockets. *(P95 D6: the browser door now wakes the caller too.)*

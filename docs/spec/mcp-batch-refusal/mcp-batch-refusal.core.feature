@@ -30,9 +30,9 @@ Feature: A refused agent batch names the entry, the reason, and what was applied
       Then row 3 applies
       And the refusal names entry 1 of 2
       And the code is "rejected"
-      And the reason is the engine's message "the group on <from> has spent 1 of its 1"
+      And the reason is the engine's verbatim `ContractViolation` message for why row 7 is not legal now, clipped
       And the step shown is row 7's from, exit and count
-      And a hint says rows keep the numbers of the offer B answered and entry 0 did not renumber them
+      And a hint says rows keep the numbers of the offer B answered and entries 0-0 did not renumber them
 
     Scenario: C3 a step object from where a stack landed, over its allowance, is rejected
       Given row 3 steps a stack onto arrow X
@@ -114,11 +114,11 @@ Feature: A refused agent batch names the entry, the reason, and what was applied
     Scenario: C15 a move that makes another player win
       Given B holds no territory but still has heads, so B is already lost by the predicate and the loss has not been resolved
       And only one other seat, D, is not lost
-      And entry 1 is any step by B
+      And entry 0 is any step by B
       When B replies with entries 0, 1 and 2
-      Then entry 1 is applied and the match is won by D
-      And entry 2 is ignored
-      And the result says "The match ended at entry 1 (D won). Entry 2 was ignored."
+      Then entry 0 is applied and the match is won by D
+      And entries 1 and 2 are ignored
+      And the result says "The match ended at entry 0 (D won). Entries 1-2 were ignored."
 
     Scenario: C16 the match ends at the first entry
       Given entry 0 ends the match

@@ -5,7 +5,7 @@
 > match-log move line, infra or AWS change. No new `SPEC.md` §11 item. No new
 > always-on cost.
 
-**Status:** spec, awaiting review. **All three decisions are decided (2026-12-10, Gilad)** ([below](#decisions-2026-12-10-gilad)).
+**Status:** shipped. **All three decisions are decided (2026-12-10, Gilad)** ([below](#decisions-2026-12-10-gilad)).
 **Depends on:** P92 (remote agent MCP), P108 / P109 (agent context v2, D7 one builder, D8 step objects), P117 (offer facts both seats share), `byok-batch-turn` invariants 2 and 3.
 **Issue:** [#162](https://github.com/hochgi/conquarrow/issues/162) (first of the playtest-000007 series to touch the *reply* side; related #161 / #163 shipped as P117).
 **Spec:** [mcp-batch-refusal](../../spec/mcp-batch-refusal/mcp-batch-refusal.md),
@@ -28,7 +28,7 @@ is false for BYOK today.
 ## Decisions
 
 1. **One pure explainer.** `@conquarrow/byok-offer` gains `explainRefusal`
-   (offer, position at the entry, entry → `RefusalDetail`) and `formatRefusal`
+   (`rules`, `offer`, position at k, kth `entry`, k, `of` → `RefusalDetail`) and `formatRefusal`
    (`RefusalDetail`, outcome → one sentence). Closed code set: `unknown_row`,
    `end_turn_row`, `rejected` (the engine's own `ContractViolation` message,
    verbatim and clipped), `not_offered` (defensive). Detail carries the zero-based entry index, the reply
@@ -102,4 +102,4 @@ any refusal, audit or event logging (separate issue #173, not building yet), a d
 `pnpm verify`; `pnpm test:mutation:changed`; reviewer reads spec ↔ tests ↔ code,
 every `SCENARIOS.md` path and every suppression. Report the Stryker score with
 and without ignored mutants. PR `🤖:`. No §11, ADR or SPEC edit. Docs say
-"awaiting review" until Gilad accepts.
+**shipped**.

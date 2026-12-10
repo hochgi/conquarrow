@@ -7,8 +7,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContractViolation, endTurn } from '@conquarrow/contracts';
 import type { Move, PlayerId } from '@conquarrow/contracts';
-import { endTurn } from '@conquarrow/contracts';
 import { makeMatch } from '@conquarrow/geometry-tiling';
 import { clearByokPlans, offerText, recentFromMoves, type OfferAbout } from '@conquarrow/byok-offer';
 import { playLlmBotTurn } from '../src/byokBot';
@@ -179,8 +179,17 @@ describe('SCENARIOS.md 6 — a BYOK reply walks a stack twice (P109 D8)', () => 
   it('alt not legal now: the second step first stops the batch there; the error names the entry', async () => {
     const state = makeMatch(THREE_MATCH);
     const { index, second } = chainOf(state);
-    const spy = mockChat([JSON.stringify({ moves: [asObject(second), index], endTurn: true })]);
+    const submitted = asObject(second);
+    let reason = '';
+    try {
+      rules.apply(state, { kind: 'step', from: second.from, exit: second.exit, count: second.count });
+    } catch (error) {
+      reason = error instanceof ContractViolation ? error.message : '';
+    }
+    const spy = mockChat([JSON.stringify({ moves: [submitted, index], endTurn: true })]);
     const turn = await playLlmBotTurn(geometry, rules, state, state.activePlayer, readyConfig(), spy);
-    expect(turn.lastError).toBe(`illegal tail indices: ${JSON.stringify(asObject(second))}, ${String(index)}`);
+    expect(turn.lastError).toBe(
+      `entry 0 of 2 (step from=${submitted.from} exit=${submitted.exit} count=${String(submitted.count)}) is refused: ${reason}. Nothing was applied.`,
+    );
   });
 });

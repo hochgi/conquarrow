@@ -167,7 +167,7 @@ a trail ends where it started, which no single step can do.
 
 ### D8 — one reply may walk a stack more than once (P109)
 
-> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), spec awaiting review): both seats are told which entry was refused, why, and what was applied, and `BATCH_RULE` is reworded. The door stays all or nothing (MCP atomic, decided 2026-12-10); entries after an entry that ends the match are ignored on both seats. Until Gilad accepts P118, the bullets below are current.
+> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), shipped): both seats are told which entry was refused, why, and what was applied, and `BATCH_RULE` is reworded. The door stays all or nothing on a refusal (MCP atomic, decided 2026-12-10); entries after an entry that ends the match are ignored on both seats.
 
 Gilad (2026-11-29): a 4-stack on its own tile at the enemy edge, with three
 steps, cannot loop out through enemy ground and back to close in one offer
@@ -177,14 +177,14 @@ then step back, and both should fit in one reply.
 - A `moves` entry is either an **integer** (a row of the offer the reply answers) or a **step** `{"from": "<arrow id>", "exit": "<arrow id>", "count": n}`.
 - `resolveEntry(offer, entry)` (byok-offer) turns an entry into a step: an integer is the offer row (a step row only), a step object is itself. Anything else resolves to nothing.
 - Every entry is resolved and checked **when it is reached**, against the position at that moment: it must be one of `rules.legalMoves(now)`. So the stack's allowance minus its `spent` is the budget, exactly as for a human; nothing new is counted.
-- The door is still all or nothing. An unusable reply, an entry that resolves to nothing, or an entry that is not legal now writes nothing, even when an earlier entry in that reply was legal.
-- A BYOK seat still follows [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3. An unusable reply, or a usable reply whose prefix is empty, finishes the remaining seat-turn with `greedy-v1`. A nonempty legal prefix followed by an entry that fails is kept: the bad entry is not applied, `endTurn` is ignored, and the seat re-prompts (or forces `endTurn` when no legal step remains). It does not greedy-fallback after a nonempty prefix.
+- The door is still all or nothing on a refusal. An unusable reply, an entry that resolves to nothing, or an entry that is not legal now writes nothing, even when an earlier entry in that reply was legal; the answer names the first refused entry, why it was refused, and what was applied. Entries after an entry that ends the match are ignored, not refused; the match-ended note names them.
+- A BYOK seat still follows [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3. An unusable reply, or a usable reply whose prefix is empty, finishes the remaining seat-turn with `greedy-v1`. A nonempty legal prefix followed by an entry that fails is kept: the bad entry is not applied, `endTurn` is ignored, and the seat re-prompts (or forces `endTurn` when no legal step remains) with `Your last reply:` carrying what failed, why, and what was applied. It does not greedy-fallback after a nonempty prefix. Entries after an entry that ends the match are ignored, not refused.
 - Both use `resolveEntry` and the same legality check once the reply is usable. A malformed entry (not an integer and not a step object) never reaches that check.
 - `move.inputSchema.moves.items` is `oneOf` an integer ≥ 0 or that object (`from`, `exit` strings, `count` integer ≥ 1, all required).
 - The log's `agentReply.moves` keeps the entries as sent; `resolved` keeps the applied steps (P107).
 - The batch rule says it:
 
-> Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached; one that is not legal then spoils the reply.
+> Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached. The first one that is not legal stops the reply there: the answer names it, says why, and says what was applied.
 
 ## EARS
 

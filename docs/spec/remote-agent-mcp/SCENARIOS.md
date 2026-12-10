@@ -249,7 +249,7 @@ locks, no plan echo. The web prompt with those cleared is the same string.
 text map block, or both beside the offer on this seat's turn, and on a `move`
 that returns an offer ([agent-board-map](../agent-board-map/SCENARIOS.md), P93).
 
-> **Amended by P118** ([mcp-batch-refusal SCENARIOS](../mcp-batch-refusal/SCENARIOS.md), spec awaiting review): the `an index is unknown or illegal now` branch below gains the entry, the reason and what was applied; MCP stays atomic (decided 2026-12-10); entries after an entry that ends the match are ignored on both seats.
+> **Amended by P118** ([mcp-batch-refusal SCENARIOS](../mcp-batch-refusal/SCENARIOS.md), shipped): the refused-entry branch below names the entry, the reason and what was applied; MCP stays atomic (decided 2026-12-10); entries after an entry that ends the match are ignored on both seats.
 
 ## 10. move
 
@@ -260,9 +260,15 @@ sequenceDiagram
   participant S3
   participant Ws as PostToConnection
   IDE->>Mcp: tools/call move with moves, endTurn, optional why and plan
-  alt an index is unknown or illegal now
-    Mcp-->>IDE: readable error, stop false
-    Note over S3: version unchanged, no agentReply line
+  alt an applied entry ends the match
+    Mcp->>S3: one conditional put of the position after the ending entry, log lines
+    Mcp->>Ws: one stateChanged
+    Mcp->>S3: append one agentReply line
+    Mcp-->>IDE: applied true, stop true, summary, matchEnded, match-ended note; later entries ignored
+    Note over S3: no later entry is tried, applied, or refused
+  else an entry is refused before the match ends
+    Mcp-->>IDE: error sentence, stop false, refused applied 0, no offer
+    Note over S3: version unchanged, no agentReply line, nothing applied
   else not this seat to move
     Mcp-->>IDE: stop true, reason not-your-turn
     Note over S3: version unchanged
@@ -287,9 +293,12 @@ sequenceDiagram
   end
 ```
 
-The reply is all or nothing. The server rebuilds the offer from S3. It does
-not apply a legal prefix and then keep an illegal tail. It does not call
-`POST /moves` and it does not invoke the WebSocket Lambda.
+A refused reply is all or nothing. The server rebuilds the offer from S3. It does
+not apply a legal prefix and then keep an illegal tail. On a refusal nothing is
+applied; the answer names the first refused entry, why it was refused, and what
+was applied. It does not call `POST /moves` and it does not invoke the
+WebSocket Lambda. Once an applied entry ends the match, later entries are
+ignored, not refused, and the match-ended note names them.
 
 ## 11. Who gets the ping
 

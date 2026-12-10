@@ -143,9 +143,10 @@ Feature: Refused-batch detail — boundaries, hostile input, interactions
 
     Scenario Outline: E16 a step is reported refused iff it is not offered
       Given a position and the step <step>
-      When explainRefusal and rules.apply are asked about it
-      Then the step is "rejected" or "not_offered" iff it is not in rules.legalMoves
-      And rules.apply throws iff it is not in rules.legalMoves
+      When rules.apply is asked about it
+      Then rules.apply throws iff it is not in rules.legalMoves
+      And, when explainRefusal is called for a refused step, it reports "rejected" or "not_offered" iff it is not in rules.legalMoves
+      And explainRefusal has no accepted result for a step that applies; it returns detail for a refusal only
 
       Examples:
         | step                                                    |

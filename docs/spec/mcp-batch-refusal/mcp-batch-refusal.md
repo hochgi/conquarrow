@@ -6,7 +6,7 @@
 **Amends:** [remote-agent-mcp](../remote-agent-mcp/remote-agent-mcp.md) invariant 10 and the "all or nothing" paragraph, [agent-context-v2](../agent-context-v2/agent-context-v2.md) D8 and SCENARIOS 6a / 6b, [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) (only the text the model sees; the apply semantics stay)
 **Features:** [core](./mcp-batch-refusal.core.feature) · [edge cases](./mcp-batch-refusal.edge-cases.feature) · [message flows](./SCENARIOS.md)
 
-**Status:** spec, **awaiting review** until Gilad accepts. **Decisions (2026-12-10, Gilad):** MCP stays **atomic** (option a); entries after an entry that ends the match are **ignored on both seats**; no refusal logging is built, and an audit log is tracked separately ([Decisions](#decisions-2026-12-10-gilad)). No decision is open.
+**Status:** shipped. **Decisions (2026-12-10, Gilad):** MCP stays **atomic** (option a); entries after an entry that ends the match are **ignored on both seats**; no refusal logging is built, and an audit log is tracked separately ([Decisions](#decisions-2026-12-10-gilad)). No decision is open.
 
 **No game rule.** Nothing is owed to SPEC §11. `apply`, `legalMoves`, `contracts` and the match log's move lines are read, never changed. If this disagrees with SPEC.md, SPEC wins.
 
@@ -16,13 +16,16 @@ When an agent's `move` reply has an entry that is unknown or not legal at the mo
 
 This packet adds one pure explainer, in `@conquarrow/byok-offer`, that turns "entry k of the reply did not apply" into a structured detail plus one sentence. The MCP door and the BYOK seat both build that sentence from that one function, so identical context holds by construction ([agent-context-v2 D7](../agent-context-v2/agent-context-v2.md)). It does not change which entries are legal.
 
-## What exists today (grounded in `upstream/main` @ `5c9c5da`)
+## Shared machinery
 
-| Seat | Behaviour on a bad entry | Where | What the agent or model is told |
-|---|---|---|---|
-| **MCP door** | **Atomic.** The first entry that does not resolve or is not legal now voids the whole reply. State, version and log stay unchanged. | `applyPrefix` `packages/online-api/src/mcp-door.ts:1393-1412` returns `undefined`; the caller answers at `:1336-1339` | `{ error: 'an index is unknown or illegal now', stop: false }`, `isError: true`, no offer, no entry, no reason |
-| **BYOK seat** | **Legal prefix kept.** The failing entry and everything after it is dropped. A nonempty prefix re-prompts from the post-prefix state (or forces `endTurn` when no step remains). An **empty** prefix falls back to the greedy heuristic for the rest of the seat-turn. `endTurn` is ignored while a tail is illegal. | `applyMappedPrefix` `packages/web/src/byokBot.ts:433-458`, `afterPrefix` `:476-` (`:490-503` empty prefix), loop `:591-` | Nothing about the failure. `lastError = "illegal tail indices: …"` (`:485`) goes to telemetry only; the next prompt has the new offer and no explanation |
-| **Both** | Same text: `BATCH_RULE` (`packages/byok-offer/src/prompt.ts:41`) says one entry "that is not legal then spoils the reply". True for MCP, false for BYOK | | |
+Both seats read `rules.legalMoves` / `apply`, `resolveEntry`, `explainRefusal`,
+`formatRefusal`, `formatMatchEnded`, `BATCH_RULE`, `OfferAbout.refusal`, and
+`Your last reply`. **MCP:** atomic, `refused.applied=0`, `matchEnded`, and
+nothing applied. **BYOK:** legal prefix kept, `lastError`, `Your last reply`,
+re-prompt or force `endTurn`, or empty-prefix `greedy-v1`; printed in
+[Output shape](#output-shape). Later entries after an applied match-ending
+entry are ignored on both seats. `applyPrefix` (MCP) and `applyMappedPrefix`
+(BYOK) stop at the first refused or match-ending entry.
 
 Resolution and legality, shared by both seats:
 
@@ -115,11 +118,11 @@ The exact wording is pinned by tests written from these templates; a reviewer ch
 - Nonempty prefix with an illegal tail → the BYOK re-prompt carries `refusal` (outcome: prefix applied). BYOK has no version, so its outcome sentence does not print one.
 - Empty prefix → the seat falls back to the greedy heuristic and **does not re-ask the model** (unchanged, `byok-batch-turn` invariant 3); the sentence goes to `lastError` and nowhere else. The model is never asked again, so there is nobody to be told.
 - `lastError` for a tail refusal becomes the refusal sentence, replacing `illegal tail indices: …`.
-- Only the latest reply's refusal is shown. A later clean reply clears it.
+- Only the latest reply's refusal is shown. A later clean reply clears `OfferAbout.refusal`, removing `Your last reply`. It does not reset returned `lastError`, which records a refusal or match-ended note from earlier in the seat-turn when one occurred.
 
 ### `BATCH_RULE`
 
-Today: "Every entry is checked when it is reached; one that is not legal then spoils the reply." That is wrong for BYOK today, which keeps its legal prefix. Proposed text, true for **both** seats (MCP atomic, BYOK prefix), kept as the single shared constant:
+One shared constant, true for **both** seats (MCP atomic, BYOK prefix):
 
 > Every entry is checked when it is reached. The first one that is not legal stops the reply there: the answer names it, says why, and says what was applied.
 
@@ -149,13 +152,9 @@ Gilad: "once a move causes winning (regardless if to you, or someone else - e.g.
 **Probed on `upstream/main` @ `5c9c5da`** (a scratch test, deleted afterwards), for Gilad's "suicide attack" example:
 
 - **Your own move can make another player win. Verified.** A 3-seat position where A owns no territory (T=0) but still has 3 heads, C has no territory and no heads, and B is healthy. A is already lost by the predicate, but the loss has only been resolved on the tail of an applied move, so A can still be offered and play a step. When A steps (count 1, 2 or 3), the tail of `apply` vanishes A and sets `winner` to B, the only surviving seat. Probed result: after the step A has H=0 and `winner` is B.
-- **An attack that removes the attacker's own last head: not found.** A has one territory arrow that borders no spawner (T=1, S=0) and a 2-head stack; its `count=1` attack on a 5-head B stack on neutral ground costs A the attacking head, leaving A with T=1, S=0, H=1, which is not lost, so the match goes on. Stay-behind (SPEC §6.2) keeps one head on `from`, and self-convert steps are refused ([refuse-self-convert](../refuse-self-convert/refuse-self-convert.md)). **Flag for Gilad:** if "suicide attack" means some other mechanism, the rule above is unchanged (it depends only on `winner` being set after an entry), but the C15 fixture should use that mechanism.
+- **An attack that removes the attacker's own last head: not found.** A has one territory arrow that borders no spawner (T=1, S=0) and a 2-head stack; its `count=1` attack on a 5-head B stack on neutral ground costs A the attacking head, leaving A with T=1, S=0, H=1, which is not lost, so the match goes on. Stay-behind (SPEC §6.2) keeps one head on `from`, and self-convert steps are refused ([refuse-self-convert](../refuse-self-convert/refuse-self-convert.md)). No other mechanism is inferred; match ends whenever `winner` is set after an applied entry.
 
-**Today, read from the code.**
-- **MCP door:** `applyPrefix` (`packages/online-api/src/mcp-door.ts:1393-1412`) checks `legalNow` for the next entry; after a win `legalMoves` is empty, so the next entry fails and the door voids the **whole** reply, ending entry included (`:1336-1339`).
-- **BYOK:** `applyMappedPrefix` stops at the win (`packages/web/src/byokBot.ts:444`) and `afterPrefix` returns `stop` when `at.winner` is set (`:487-489`). Later entries are **not** added to `illegalIndices`, so BYOK already ignores them silently, but says nothing about it.
-
-**Proposed, both seats.** The walk stops after the entry that set `winner`. Later entries are recorded as `ignored: { from: N+1, to: n-1 }` (entry indices, zero-based) and the result carries a match-ended note. It is a **success**, not an error: `isError` is not set for this reason, `stop: true`, and the summary is included as on today's game-over answer (`mcp-door.ts:1366-1369`).
+**Current, both seats.** The walk stops after the entry that set `winner`. Later entries are recorded inclusive as `ignored: [N+1, n-1]` (entry indices, zero-based) when any exist and the result carries a match-ended note. It is a **success**, not an error: `isError` is not set for this reason, `stop: true`, and the summary is included.
 
 Note text (one shared builder, so both seats print the same words):
 
@@ -187,7 +186,7 @@ flowchart TD
   E -- yes --> NEXT{"more entries and no winner?"}
   NEXT -- yes --> W
   NEXT -- no --> OK["success paths (unchanged)"]
-  E -- no --> X["explainRefusal(offer, position at k, entry k)"]
+  E -- no --> X["explainRefusal(rules, offer, position at k, entry k, k, of)"]
   X --> S["formatRefusal(detail, outcome)"]
   S --> A1["MCP (atomic, decided): nothing applied, error + refused"]
   S --> BY["BYOK: keep legal prefix, Your last reply line, re-prompt or greedy"]
@@ -225,7 +224,7 @@ flowchart TD
 8. When an entry is refused, the MCP door shall leave state, version and the log unchanged (atomic, decided 2026-12-10).
 9. When a BYOK reply has a nonempty legal prefix and a refused entry, the BYOK seat shall keep that prefix, and the sentence shall say which entries were applied.
 10. Building a refusal shall be a read: it shall not write the store, the log, or any state, and shall not change what is legal.
-11. For a resolved step, `rejected` or `not_offered` shall be reported **iff** the step is not a member of `rules.legalMoves(position)`; `apply` throws iff the step is not offered.
+11. For a resolved step, when `explainRefusal` is called for a refusal, `rejected` or `not_offered` shall be reported **iff** the step is not a member of `rules.legalMoves(position)`; `apply` throws iff the step is not offered. `explainRefusal` returns detail for a refusal, not an accepted result.
 12. The hint shall be present iff the submitted entry is an integer, `entry ≥ 1`, and the code is not `end_turn_row`.
 13. `BATCH_RULE` shall be the one shared constant and shall be true of both seats.
 14. Not-your-turn, game-over, lost-write and `reply is not usable` answers shall keep their current shapes.

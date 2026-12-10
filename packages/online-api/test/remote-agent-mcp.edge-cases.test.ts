@@ -351,6 +351,11 @@ describe('observe and move refuse without writing', () => {
     await withRig(async (rig) => {
       const groupHash = started(rig, atSeat(opening(3), 1), three(), 3);
 
+      const seated = atSeat(opening(3), 1);
+      const offer = rules.legalMoves(seated);
+      let last = -1;
+      for (const [index, row] of offer.entries()) if (row.kind === 'step') last = index;
+      const reason = `row 99 is not in the offer (rows 0-${String(last)})`;
       const result = await postDoor(
         rig,
         toolsCall('move', { handle: inviteHandle(), moves: [99], endTurn: true }),
@@ -360,9 +365,11 @@ describe('observe and move refuse without writing', () => {
       const text = toolJson(result);
 
       expect(content?.isError).toBe(true);
-      expect(typeof text?.['error']).toBe('string');
-      expect(String(text?.['error']).length).toBeGreaterThan(0);
-      expect(text?.['stop']).toBe(false);
+      expect(text).toMatchObject({
+        error: `entry 0 of 1 (row 99) is refused: ${reason}. Nothing was applied; state and version are unchanged.`,
+        stop: false,
+        refused: { entry: 0, of: 1, submitted: 99, code: 'unknown_row', reason, applied: 0 },
+      });
       expect(storedVersion(rig, groupHash, GAME)).toBe(3);
       expect(logRaw(rig, groupHash, GAME) ?? '').not.toContain('agentReply');
     });
@@ -380,9 +387,17 @@ describe('observe and move refuse without writing', () => {
         accessToken(rig, CAROL.sub),
       );
 
+      const offer = rules.legalMoves(state);
+      let last = -1;
+      for (const [index, row] of offer.entries()) if (row.kind === 'step') last = index;
+      const reason = `row 99 is not in the offer (rows 0-${String(last)})`;
       expect(storedVersion(rig, groupHash, GAME)).toBe(3);
       expect(storedActive(rig, groupHash, GAME)).toBe(String(state.players[1]));
-      expect(toolJson(result)?.['stop']).toBe(false);
+      expect(toolJson(result)).toMatchObject({
+        stop: false,
+        error: `entry 1 of 2 (row 99) is refused: ${reason}. Rows keep the numbers of the offer you answered; entries 0-0 did not renumber them. Nothing was applied; state and version are unchanged.`,
+        refused: { entry: 1, of: 2, submitted: 99, code: 'unknown_row', applied: 0 },
+      });
     });
   });
 

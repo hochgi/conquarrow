@@ -253,12 +253,11 @@ detailed form of an item; this file is the short list and the order.
 - **Agent offer gaps from playtest 000007 (2026-12-07).** Tracked as GitHub
   issues, re-checked against main `5114982` on 2026-12-07. P117 ships
   [#161](https://github.com/hochgi/conquarrow/issues/161) +
-  [#163](https://github.com/hochgi/conquarrow/issues/163). Still open:
-  [#162](https://github.com/hochgi/conquarrow/issues/162) a refused MCP batch
-  names the failing entry and reason: specced as
-  [P118](packets/P118-mcp-batch-refusal-detail.md), spec awaiting review (MCP
-  stays atomic, and entries after an entry that ends the match are ignored on
-  both seats, both decided 2026-12-10);
+  [#163](https://github.com/hochgi/conquarrow/issues/163). P118 ships
+  [#162](https://github.com/hochgi/conquarrow/issues/162): a refused batch names
+  the first refused entry, why it was refused, and what was applied; MCP stays
+  atomic, BYOK keeps its legal prefix, `BATCH_RULE` is neutral, and entries
+  after a match-ending entry are ignored with a match-ended note. Still open:
   [#164](https://github.com/hochgi/conquarrow/issues/164) enemy moves, changed
   arrows and trail tips in the turn-start feed, and the 12-event cap;
   [#165](https://github.com/hochgi/conquarrow/issues/165) dry run for multi-step

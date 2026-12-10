@@ -127,7 +127,7 @@ sequenceDiagram
 
 ## 6. One reply walks a stack twice (P109 D8)
 
-> **Amended by P118** ([mcp-batch-refusal SCENARIOS](../mcp-batch-refusal/SCENARIOS.md), spec awaiting review): 6a's two `an index is unknown or illegal now` branches and 6b's "lastError names the entries" gain the entry, the reason and what was applied; MCP stays atomic (decided 2026-12-10); entries after an entry that ends the match are ignored on both seats. Until Gilad accepts it, the text below is current.
+> **Amended by P118** ([mcp-batch-refusal SCENARIOS](../mcp-batch-refusal/SCENARIOS.md), shipped): 6a's two `an index is unknown or illegal now` branches and 6b's "lastError names the entries" gain the entry, the reason and what was applied; MCP stays atomic (decided 2026-12-10); entries after an entry that ends the match are ignored on both seats. The text below carries P118.
 
 Two exchanges. The door and the BYOK seat do not recover the same way. A malformed entry never reaches resolution: the whole reply is unusable first. After a usable reply, BYOK recovery is [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3. An empty `moves` with `endTurn: true` is that packet's pass, not a path here.
 
@@ -147,13 +147,17 @@ sequenceDiagram
     Note over Store: write nothing
   else an entry resolves to nothing
     Note over Door: unknown row, or a row that is not a step
-    Door-->>Agent: error "an index is unknown or illegal now", stop false
+    Door-->>Agent: error <refusal sentence>, stop false, refused applied 0, no offer
     Note over Store: write nothing
   else an entry is not legal now
     Note over Door: wrong from, over the allowance, or gone. An earlier legal entry does not save the reply.
-    Door-->>Agent: error "an index is unknown or illegal now", stop false
+    Door-->>Agent: error <refusal sentence>, stop false, refused applied 0, no offer
     Note over Store: write nothing
-  else every entry is legal now
+  else an applied entry ends the match
+    Note over Door: stop at the win. Later entries are ignored, not refused.
+    Door->>Store: put the position after the ending entry, append the move lines and agentReply
+    Door-->>Agent: applied true, stop true, summary, matchEnded + match-ended note when entries were ignored
+  else every entry applies and the match goes on
     Door->>Store: put the position after every entry, append the move lines and agentReply
     Note over Store: agentReply.moves is the entries as sent. resolved is the applied steps, in order.
     Door-->>Agent: applied true, the new offer, stop false while the turn goes on
@@ -171,15 +175,17 @@ sequenceDiagram
   alt the text is not a usable batch
     Note over Seat: greedy-v1 finishes the seat-turn. No step from this reply. llmFallbacks is 1.
   else usable, and no entry applies
-    Note over Seat: unknown row, or not legal before any apply. greedy-v1 finishes the seat-turn. llmFallbacks is 1. lastError names the entries.
+    Note over Seat: unknown row, or not legal before any apply. greedy-v1 finishes the seat-turn. llmFallbacks is 1. lastError is the refusal sentence.
   else a legal prefix applied, then an entry fails
-    Note over Seat: the prefix stays. The bad entry is not applied. endTurn is ignored. llmFallbacks is 0.
+    Note over Seat: the prefix stays. The bad entry is not applied. endTurn is ignored. llmFallbacks is 0. lastError is the refusal sentence.
     alt no legal step remains
       Note over Seat: force endTurn. No further completion.
     else
-      Seat->>Model: chat/completions again, the post-prefix offer
+      Seat->>Model: chat/completions again, the post-prefix offer; Your last reply carries what failed, why, and what was applied
     end
+  else an applied entry ends the match
+    Note over Seat: stop at the win. Later entries are ignored, not refused. lastError is the match-ended note when entries were ignored. No further completion.
   else every entry is legal now
-    Note over Seat: both steps are played, in order. The second is checked against the position after the first.
+    Note over Seat: every entry is played, in order. Each is checked against the position after the entries before it. No Your last reply line.
   end
 ```

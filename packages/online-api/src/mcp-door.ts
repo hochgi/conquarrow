@@ -7,7 +7,7 @@
 
 import { createHash } from 'node:crypto';
 import { BlockList } from 'node:net';
-import type { GameState, InviteSeat, Move } from '@conquarrow/contracts';
+import type { GameState, InviteSeat, Move, PlayerId } from '@conquarrow/contracts';
 import { endTurn as endTurnMove, movesEqual } from '@conquarrow/contracts';
 import {
   AGENT_TEACHING_NOTE,
@@ -15,10 +15,14 @@ import {
   BOARD_OPTIONS,
   MAP_LEGEND,
   agentContext,
+  explainRefusal,
+  formatMatchEnded,
+  formatRefusal,
   offerText,
   replyEntries,
   resolveEntry,
   type BoardOption,
+  type RefusalDetail,
   type ReplyEntry,
 } from '@conquarrow/byok-offer';
 import { readOfferAbout } from './agent-about';
@@ -1334,8 +1338,8 @@ const move = async (
   // P107 D4: the reply's time is when it arrived, before any of its moves applied.
   const receivedAt = new Date(deps.clock()).toISOString();
   const applied = applyPrefix(turn.game, indices, deps.clock);
-  if (applied === undefined) {
-    return toolResult(id, { error: 'an index is unknown or illegal now', stop: false }, true);
+  if (!('game' in applied)) {
+    return refusalAnswer(id, applied.refusal);
   }
   const remain = stepsRemain(applied.game);
   const finish = endTurn || !remain || applied.game.winner !== undefined;
@@ -1365,7 +1369,7 @@ const move = async (
     await ping(deps, turn.invite.seats, userHash, version, turn.groupHash, turn.gameNumber);
     if (finalGame.winner !== undefined) {
       const summary = await summaryFor(deps, turn, finalGame);
-      return toolResult(id, { applied: true, version, stop: true, summary }, false);
+      return wonAnswer(id, version, summary, applied.matchEnded);
     }
     return toolResult(id, { applied: true, version, stop: true }, false);
   }
@@ -1390,21 +1394,77 @@ const move = async (
 
 const stringOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** Later entries of a reply that already set `winner`. Inclusive entry indices. */
+interface PrefixMatchEnded {
+  readonly entry: number;
+  readonly winner: PlayerId;
+  readonly ignored: readonly [number, number];
+}
+
+type ApplyPrefixResult =
+  | {
+      readonly game: GameState;
+      readonly logged: readonly LoggedMove[];
+      readonly matchEnded?: PrefixMatchEnded | undefined;
+    }
+  | { readonly refusal: RefusalDetail; readonly applied: number };
+
+/** MCP is atomic: a refusal names the entry and writes nothing. A win stops the walk. */
+const refusalAnswer = (id: unknown, detail: RefusalDetail): McpHttpResult => {
+  const sentence = formatRefusal(detail, { kind: 'mcp' });
+  return toolResult(id, { error: sentence, stop: false, refused: { ...detail, applied: 0 } }, true);
+};
+
+const wonAnswer = (
+  id: unknown,
+  version: number,
+  summary: Awaited<ReturnType<typeof summaryFor>>,
+  ended: PrefixMatchEnded | undefined,
+): McpHttpResult => {
+  const note = ended === undefined ? '' : formatMatchEnded(ended.entry, ended.winner, ended.ignored);
+  const matchEnded =
+    ended === undefined
+      ? {}
+      : { matchEnded: { entry: ended.entry, winner: String(ended.winner), ignored: ended.ignored } };
+  return toolResult(
+    id,
+    { applied: true, version, stop: true, summary, ...matchEnded },
+    false,
+    note === '' ? [] : [note],
+  );
+};
+
+const ignoredAfter = (
+  entry: number,
+  of: number,
+  winner: PlayerId,
+): PrefixMatchEnded | undefined => {
+  const first = entry + 1;
+  const last = of - 1;
+  if (first > last) return undefined;
+  return { entry, winner, ignored: [first, last] };
+};
+
 const applyPrefix = (
   state: GameState,
   indices: readonly ReplyEntry[],
   clock: () => number,
-): { readonly game: GameState; readonly logged: readonly LoggedMove[] } | undefined => {
+): ApplyPrefixResult => {
   const offer = rules.legalMoves(state);
   const logged: LoggedMove[] = [];
   let at = state;
-  for (const index of indices) {
+  for (const [k, entry] of indices.entries()) {
     // P109 D8: an offer row (steps only; endTurn is a flag) or a step object, legal at this moment.
-    const mapped = resolveEntry(offer, index);
-    if (mapped === undefined || !legalNow(at, mapped)) return undefined;
+    const mapped = resolveEntry(offer, entry);
+    if (mapped === undefined || !legalNow(at, mapped)) {
+      return { refusal: explainRefusal(rules, offer, at, entry, k, indices.length), applied: k };
+    }
     const applied = applyLogged(at, mapped, clock);
     at = applied.game;
     logged.push(applied.entry);
+    if (at.winner !== undefined) {
+      return { game: at, logged, matchEnded: ignoredAfter(k, indices.length, at.winner) };
+    }
   }
   return { game: at, logged };
 };

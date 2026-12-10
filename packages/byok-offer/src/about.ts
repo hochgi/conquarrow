@@ -32,6 +32,11 @@ export interface RecentLine {
 export interface OfferAbout {
   readonly seats?: readonly OfferSeat[];
   readonly recent?: readonly RecentLine[];
+  /**
+   * P118: the latest refusal sentence. `aboutHeadLines` renders it as
+   * `Your last reply: …`, and only when it is present. A clean reply omits it.
+   */
+  readonly refusal?: string;
 }
 
 /** D1: a name is one line of at most this many characters. */
@@ -182,8 +187,9 @@ export const recentFromMoves = (
   return recentLinesOf(geometry, start.state, moves.slice(start.index));
 };
 
-/** D1 + D2: the lines after the offer's first line. */
+/** D1 + D2, and P118's latest refusal on the line after the seat line. */
 export const aboutHeadLines = (state: GameState, about: OfferAbout | undefined): readonly string[] => [
+  ...(about?.refusal === undefined ? [] : [`Your last reply: ${about.refusal}`]),
   ...(about?.seats === undefined ? [] : seatTableLines(about.seats)),
   starvationLine(state),
 ];

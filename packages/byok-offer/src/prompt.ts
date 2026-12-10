@@ -39,7 +39,7 @@ const DENY_CLOSE_LEGEND =
 
 /** P108 D6: every index of one reply refers to the same offer. */
 export const BATCH_RULE =
-  'Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached; one that is not legal then spoils the reply.';
+  'Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached. The first one that is not legal stops the reply there: the answer names it, says why, and says what was applied.';
 /**
  * Keep the board summary small — huge spawner dumps make models restate state until max_tokens.
  * Caps tier-1 rows only: a vertex incident to the seat's stacks or offer is always listed (P75).
