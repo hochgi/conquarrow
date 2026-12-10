@@ -143,7 +143,7 @@ export const VIEWER_CONFIG: ViewerConfig = {
   feedWindow: 3,
   followMargin: OFFSCREEN_MARGIN_FRACTION,
   zoomStep: 1.25,
-  fitPaddingPx: 24,
+  fitPaddingPx: 48,
   boardHeightFraction: 0.6,
   minBoardHeightPx: 240,
 };

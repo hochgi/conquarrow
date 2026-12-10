@@ -179,7 +179,10 @@ interface Shape {
   readonly declared: DeclaredEnd;
 }
 
-const versionText = (value: unknown): string => (value === undefined ? 'none' : String(value));
+const versionText = (value: unknown): string => {
+  if (value === undefined) return 'none';
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : JSON.stringify(value);
+};
 
 /** Which of the three formats, or why none. */
 const shapeOf = (doc: Json): Shape | SourceError => {

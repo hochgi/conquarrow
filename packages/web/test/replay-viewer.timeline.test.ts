@@ -29,7 +29,6 @@ import {
   fixtureLog,
   generated,
   prng,
-  readText,
   replayAll,
   rules,
   withLimits,
@@ -175,7 +174,7 @@ describe('extendTimeline', () => {
   it('invariant 6: every fixture replays to replay() over its accepted prefix, and to its recorded winner', () => {
     const outcomes: string[] = [];
     for (const path of FIXTURES) {
-      const r = recordFromMatchLog(JSON.parse(readText(path)), VIEWER_CONFIG);
+      const r = recordFromMatchLog(fixtureLog(path), VIEWER_CONFIG);
       if (!r.ok) throw new Error(path);
       const t = build(open(r.record));
       const last = t.frames[t.length]?.state;

@@ -53,16 +53,16 @@ export type SessionView =
   | { readonly kind: 'viewer'; readonly controller: ViewerController<ViewerView> };
 
 export interface ReplaySession {
-  subscribe(listener: () => void): () => void;
-  getSnapshot(): SessionView;
-  openFile(file: PickedFile): void;
-  openTarget(target: ReplayTarget): void;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly getSnapshot: () => SessionView;
+  readonly openFile: (file: PickedFile) => void;
+  readonly openTarget: (target: ReplayTarget) => void;
   /** The host's sign-in state; a flip to signed-in retries an unauthorized load once. */
-  signedIn(now: boolean): void;
+  readonly signedIn: (now: boolean) => void;
   /** The window changed size: the board follows. */
-  resize(): void;
-  leave(): void;
-  dispose(): void;
+  readonly resize: () => void;
+  readonly leave: () => void;
+  readonly dispose: () => void;
 }
 
 export type ReplayRoute = Extract<PagesHash, { readonly kind: 'replay' | 'replay-local' }>;

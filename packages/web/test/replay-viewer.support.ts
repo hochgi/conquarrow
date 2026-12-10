@@ -12,6 +12,7 @@ import { makeRules } from '@conquarrow/rules-core';
 import type { MatchLog } from '../src/matchLog';
 import { VIEWER_CONFIG, type ViewerConfig } from '../src/replay-viewer/config';
 import type { TimelineDeps } from '../src/replay-viewer/timeline';
+import type { ViewerPorts } from '../src/replay-viewer/controller';
 
 export const geometry = makeTiling();
 export const rules = makeRules(geometry);
@@ -199,13 +200,7 @@ export const hostileTexts = (count: number, seed = 11): readonly string[] => {
 
 /** A fake timer and clock port: scheduled tasks run only when a test says so. */
 export interface FakeTimers {
-  readonly ports: {
-    schedule(delayMs: number, run: () => void): unknown;
-    cancel(handle: unknown): void;
-    now(): number;
-    promptSignIn(): void;
-    leave(): void;
-  };
+  readonly ports: ViewerPorts;
   /** Delays passed to `schedule`, in order. */
   readonly scheduled: number[];
   readonly cancelled: unknown[];
@@ -218,7 +213,7 @@ export interface FakeTimers {
   /** Run tasks with delay 0 (build slices) until none is left. */
   readonly drainSlices: (limit?: number) => number;
   /** Milliseconds the clock moves on every `now()` call. */
-  setNowStep(ms: number): void;
+  readonly setNowStep: (ms: number) => void;
 }
 
 export const fakeTimers = (): FakeTimers => {

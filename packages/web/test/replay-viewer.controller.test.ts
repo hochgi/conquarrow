@@ -348,7 +348,7 @@ describe('loading and sign-in (S1.5, S1.6, S1.9, E8, E44)', () => {
 
   it('shows loading, then the error with its actions', async () => {
     const source = sourceOf(no('unauthorized'));
-    const s = await start(record(), { source: { kind: 'online', load: source.load } });
+    const s = await start(record(), { source: { kind: 'online', load: () => source.load() } });
     expect(s.controller.getSnapshot()).toEqual({
       screen: 'error',
       text: 'Sign in to watch this game.',
@@ -547,7 +547,7 @@ describe('E48, S7.1: dispose', () => {
     s.timers.setNowStep(5);
     s.timers.run(0);
     s.act({ type: 'play' });
-    expect(s.timers.pending().sort()).toEqual([0, frameDelay(s.model())].sort());
+    expect([...s.timers.pending()].sort()).toEqual([0, frameDelay(s.model())].sort());
     const listener = { calls: 0 };
     s.controller.subscribe(() => {
       listener.calls += 1;

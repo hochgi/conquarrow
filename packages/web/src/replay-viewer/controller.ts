@@ -15,20 +15,20 @@ import { extendTimeline, isComplete } from './timeline';
 export type TimerHandle = unknown;
 
 export interface ViewerPorts {
-  schedule(delayMs: number, run: () => void): TimerHandle;
-  cancel(handle: TimerHandle): void;
-  now(): number;
-  promptSignIn(): void;
-  leave(): void;
+  readonly schedule: (delayMs: number, run: () => void) => TimerHandle;
+  readonly cancel: (handle: TimerHandle) => void;
+  readonly now: () => number;
+  readonly promptSignIn: () => void;
+  readonly leave: () => void;
 }
 
 export interface ViewerController<V> {
-  subscribe(listener: () => void): () => void;
+  readonly subscribe: (listener: () => void) => () => void;
   /** The view of the current model; the same object until the model changes. */
-  getSnapshot(): V;
-  model(): ViewerModel;
-  dispatch(msg: ViewerMsg): void;
-  dispose(): void;
+  readonly getSnapshot: () => V;
+  readonly model: () => ViewerModel;
+  readonly dispatch: (msg: ViewerMsg) => void;
+  readonly dispose: () => void;
 }
 
 export interface ControllerArgs<V> {
