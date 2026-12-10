@@ -36,6 +36,7 @@ import {
   generated,
   geometry,
   matchLogDoc,
+  localDoc,
   onlineDoc,
   rules,
   settle,
@@ -244,7 +245,7 @@ describe('entry points (S5.1–S5.4, D9)', () => {
   });
 });
 
-describe('routes (S5.5–S5.7, E42, E47)', () => {
+describe('routes (S5.5, S5.6, S5.7, E42, E47)', () => {
   it.each<[string, PagesHash]>([
     ['#/g/grp/4/replay', { kind: 'replay', groupHash: G, gameNumber: N, at: 0 }],
     ['#/g/grp/4/replay/', { kind: 'replay', groupHash: G, gameNumber: N, at: 0 }],
@@ -468,5 +469,42 @@ describe('the route session (E47, E49, S7.2)', () => {
     await settle();
     expect(s.timers.pending()).toEqual([]);
     createReplaySession(LOCAL, s.services).dispose();
+  });
+});
+
+describe('core scenarios end to end over the session', () => {
+  it('C3 a local match just won: Watch replay goes to #/replay, sends nothing, opens paused at move 0', async () => {
+    const log = fixtureLog();
+    const s = servicesOf();
+    const handoff = createHandoff();
+    const hashes: string[] = [];
+    watch({ hash: { get: () => '', set: (h) => hashes.push(h) }, handoff })({ kind: 'live', log });
+    expect(hashes).toEqual([REPLAY_LOCAL_HASH]);
+    const session = createReplaySession(LOCAL, { ...s.services, handoff });
+    const view = session.getSnapshot();
+    if (view.kind !== 'viewer') throw new Error('no viewer');
+    await settle();
+    s.timers.drainSlices();
+    expect(s.fetches).toEqual([]);
+    const ready = readyOf(view.controller.getSnapshot());
+    expect(ready.moveLine).toBe(`Move 0 of ${String(log.moves.length)}`);
+    expect(ready.controls.playing).toBe(false);
+  });
+
+  it('C5 a local export file opens at move 0 with the seat labels from its seats', async () => {
+    const s = servicesOf();
+    const session = createReplaySession(LOCAL, s.services);
+    session.openFile(picked(text(localDoc({ moves }))).file);
+    const view = session.getSnapshot();
+    if (view.kind !== 'viewer') throw new Error('no viewer');
+    await settle();
+    s.timers.drainSlices();
+    const ready = readyOf(view.controller.getSnapshot());
+    expect(ready.moveLine).toBe('Move 0 of 30');
+    expect(ready.seats).toEqual([
+      { letter: 'A', label: 'Player A' },
+      { letter: 'B', label: 'AI (B)', badge: 'AI (BYOK)', model: 'gpt-x' },
+      { letter: 'C', label: 'AI (C)', badge: 'AI' },
+    ]);
   });
 });

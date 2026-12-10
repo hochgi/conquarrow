@@ -133,7 +133,7 @@ describe('opening (S3.1, E29)', () => {
 });
 
 describe('playing (C8, C9, C13, C15, S3.3–S3.8, E32, E33, E36)', () => {
-  it('C8 play ticks one move per tick, each after tickDelayMs for the shown frame', async () => {
+  it('C8, S3.5 play ticks one move per tick, each after tickDelayMs for the shown frame', async () => {
     const s = await start();
     s.timers.drainSlices();
     s.act({ type: 'play' });
@@ -201,7 +201,7 @@ describe('playing (C8, C9, C13, C15, S3.3–S3.8, E32, E33, E36)', () => {
     expect(s.model().cursor.cursor).toBe(s.model().timeline?.turnStarts[1]);
   });
 
-  it('C15, S3.7 reaching the end stops playing, schedules nothing, and play restarts from 0', async () => {
+  it('C15, S3.4, S3.7 reaching the end stops playing, schedules nothing, and play restarts from 0', async () => {
     const s = await start();
     s.timers.drainSlices();
     s.act({ type: 'seek', to: 79 });

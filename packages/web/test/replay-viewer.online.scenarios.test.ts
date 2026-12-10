@@ -71,7 +71,7 @@ describe('S6.4, C1, C16, invariant 2: one export request per open', () => {
   });
 });
 
-describe('S1.1–S1.3, E45: the per-tab cache', () => {
+describe('S1.1, S1.2, S1.3, E45: the per-tab cache', () => {
   it('a finished export is held: the second open sends nothing', async () => {
     const r = await signedInOnReplay();
     const cache = createExportCache();
@@ -102,7 +102,7 @@ describe('S1.1–S1.3, E45: the per-tab cache', () => {
   });
 });
 
-describe('E43, S1.4–S1.9: the export answers', () => {
+describe('E43, S1.4, S1.5, S1.6, S1.7, S1.8, S1.9: the export answers', () => {
   it.each([
     [403, 'forbidden'],
     [404, 'not-found'],
@@ -160,7 +160,7 @@ describe('E44, S1.5, S1.6: sign-in recovery at the door', () => {
   });
 });
 
-describe('S6.1–S6.3, E46, invariant 3: a quiet host on a replay route', () => {
+describe('S6.1, S6.2, S6.3, E46, invariant 3: a quiet host on a replay route', () => {
   it.each([REPLAY_HASH, formatReplayHash(GROUP_HASH, GAME_ONE, 7), REPLAY_LOCAL_HASH])(
     'on %s: visibility, a stateChanged frame and the poll read nothing',
     async (hash) => {

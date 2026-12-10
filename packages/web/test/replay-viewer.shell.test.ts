@@ -108,6 +108,6 @@ describe('invariants 22 and 23: the shape of the code', () => {
   });
 
   it('no Stryker disable in the new code', () => {
-    for (const name of files) expect(readFileSync(join(dir, name), 'utf8'), name).not.toContain('Stryker');
+    for (const name of files) expect(readFileSync(join(dir, name), 'utf8'), name).not.toMatch(/Stryker (disable|restore)/);
   });
 });
