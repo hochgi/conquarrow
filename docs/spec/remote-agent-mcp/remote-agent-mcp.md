@@ -194,7 +194,7 @@ that carries an `offer`. See [agent-board-map](../agent-board-map/agent-board-ma
 - Legal prefix and `endTurn: true`, or no legal step remains after that prefix: `{ applied: true, version, stop: true }`, one block, no offer. *(P95 D2: the server advance passes a seat with no legal step on every read, so a seat that starts its turn pass-only is passed before the agent is asked; P95 D4 adds `summary` when the move ends the game.)*
 - Empty `moves` and `endTurn: false` while a legal step remains: not an error. State unchanged, no version bump: `{ stop: false, blocks: ["offer"] }`, then the current offer block.
 
-> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), spec awaiting review): a refused entry is named (index, entry as sent, reason, what was applied) instead of the fixed string `an index is unknown or illegal now`. Whether the reply stays all or nothing is Gilad's open decision there. Until he accepts it, the text below is current.
+> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), spec awaiting review): a refused entry is named (index, entry as sent, reason, what was applied) instead of the fixed string `an index is unknown or illegal now`. The reply stays all or nothing (MCP atomic, decided 2026-12-10); entries after an entry that ends the match are ignored on both seats. Until Gilad accepts P118, the text below is current.
 
 A reply is all or nothing. The server rebuilds the offer from S3 and does not
 trust indices against text the model saw earlier. Bad JSON, a non-integer

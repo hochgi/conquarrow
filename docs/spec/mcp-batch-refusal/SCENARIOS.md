@@ -15,10 +15,9 @@ as diagram participants of their own beyond the Builder lifeline. Tests live in
 `packages/byok-offer/test/refusal.*.test.ts` (rows, wording, caps, E16, E17).
 Every literal `;` inside mermaid is escaped `#59;`; none appears.
 
-Open decision 1 is drawn as an `alt` in diagram 1: `option A` (MCP atomic) and
-`option B` (MCP applies the legal prefix). A reviewer who accepts one deletes
-the other branch and its tagged scenarios. Open decision 2 (a step after a
-game-deciding entry) is drawn as an `alt` with both variants.
+Decisions (2026-12-10, Gilad): MCP stays **atomic**; entries after an entry that
+ends the match are **ignored on both seats**; no refusal logging is built. No
+decision is left open, so no branch below is an option any more.
 
 ## 1. MCP `move` with a refused entry
 
@@ -37,54 +36,31 @@ sequenceDiagram
     Note over Store: nothing written
   else empty moves and endTurn false while a step remains
     Door-->>Agent: the current offer, version unchanged (unchanged)
-  else every entry applies
-    Door->>Store: one conditional put of the position and log lines
-    Door-->>Agent: applied true and the offer, or stop true (unchanged)
-  else an entry is refused
+  else an entry is refused before the match ends
     Door->>Builder: explainRefusal(offer, position at entry k, entry k)
     Builder-->>Door: RefusalDetail (entry, of, submitted, step, code, reason, hint)
-    alt option A, MCP atomic
-      Door->>Builder: formatRefusal(detail, nothing applied)
-      Builder-->>Door: sentence
-      Note over Store: state, version and log unchanged, no write
-      Door-->>Agent: isError, error sentence, stop false, refused with applied 0, no offer
-    else option B, MCP applies the legal prefix, prefix empty
-      Door->>Builder: formatRefusal(detail, nothing applied)
-      Builder-->>Door: sentence
-      Note over Store: nothing written, same as option A
-      Door-->>Agent: isError, error sentence, stop false, refused with applied 0, no offer
-    else option B, prefix nonempty, a legal step remains, endTurn is not honoured
-      Door->>Builder: formatRefusal(detail, prefix applied)
-      Builder-->>Door: sentence
-      Door->>Store: one conditional put of entries 0..k-1, one version bump, one agentReply line
-      alt the conditional put loses
-        Door-->>Agent: error "the position changed; observe and try once", stop false
-        Note over Store: nothing written, no refusal detail
-      else the put wins
-        Door->>Builder: offerText(post-prefix position, about.refusal = sentence)
-        Builder-->>Door: offer with head line "Your last reply: ..."
-        Door-->>Agent: isError, error sentence, applied true, refused, the new offer
-      end
-    else option B, prefix nonempty, no legal step remains
-      Door->>Store: one conditional put of entries 0..k-1 then the turn ends and the burst
-      Door-->>Agent: isError, error sentence, applied true, stop true, refused, no offer
-    end
-  end
-  opt open decision 2, an earlier entry already decided the game
-    alt D2 ignore
-      Note over Door: later entries are ignored, the reply finishes as a win with the summary
-    else D2 refuse
-      Note over Door: the next entry is refused with code match_over, then the option branch above
-    end
+    Door->>Builder: formatRefusal(detail, nothing applied)
+    Builder-->>Door: sentence ending "Nothing was applied#59; state and version are unchanged."
+    Note over Store: atomic: state, version and log unchanged, no write
+    Door-->>Agent: isError, error sentence, stop false, refused with applied 0, no offer
+  else every entry up to the end applies, and an entry ends the match
+    Note over Door: the walk stops after the entry that set winner. Later entries are ignored, not refused.
+    Door->>Store: one conditional put of the position after the ending entry, log lines
+    Door->>Builder: formatMatchEnded(entry N, winner, ignored N+1..M)
+    Builder-->>Door: note "The match ended at entry N (winner won). Entries N+1-M were ignored."
+    Door-->>Agent: applied true, stop true, summary, matchEnded {entry, winner, ignored}, note (not an error)
+  else every entry applies and the match goes on
+    Door->>Store: one conditional put of the position and log lines
+    Door-->>Agent: applied true and the offer, or stop true (unchanged)
   end
 ```
 
 What the agent can rely on after a refusal:
 
 - `refused.entry` and `refused.of` say which entry and how many were sent. Both are zero-based and `entry < of`.
-- `refused.code` is one of `unknown_row`, `end_turn_row`, `rejected`, `not_offered`, `match_over`.
-- `refused.applied` is `0` (state, version and log unchanged) or the number of entries applied. The sentence says the same in words.
-- `isError` is always `true`. `stop` is `false` unless option B's last step ended the turn.
+- `refused.code` is one of `unknown_row`, `end_turn_row`, `rejected`, `not_offered`.
+- `refused.applied` is `0`: MCP is atomic, so state, version and log are unchanged. The sentence says the same in words.
+- On a refusal `isError` is always `true` and `stop` is `false`. A match that ended is not a refusal: it is a success with the match-ended note.
 - `rejected` text is the engine's own message, so it is a SPEC §6.2 / §6.3 sentence the engine already enforces (stay-behind, allowance, self-convert). Nothing new is invented.
 
 ## 2. BYOK seat turn with a refused entry
@@ -100,6 +76,10 @@ sequenceDiagram
   Model-->>Seat: reply text
   alt the text is not a usable batch
     Note over Seat: greedy-v1 finishes the seat-turn, no refusal detail (unchanged)
+  else an applied entry ends the match
+    Note over Seat: stop at the win. Later entries are ignored, not added to the illegal tail
+    Seat->>Builder: formatMatchEnded(entry N, winner, ignored)
+    Builder-->>Seat: match-ended note, kept in lastError. No further completion
   else every entry applies
     Note over Seat: unchanged, no Your last reply line
   else an entry is refused
@@ -122,12 +102,17 @@ sequenceDiagram
   end
 ```
 
-The BYOK seat keeps its prefix semantics under every option (option C, which
-would change that, is not specced). Only what the model is **told** changes.
-Under option A the MCP door and the BYOK seat still differ on whether the
-prefix is applied; they now agree on the sentence that says so. Under option B
-they agree on both, except that BYOK's empty prefix falls back to the greedy
-heuristic and the door cannot.
+The BYOK seat keeps its legal-prefix semantics. Only what the model is **told**
+changes. The MCP door (atomic) and the BYOK seat (prefix kept) still differ on
+whether the prefix is applied; they now agree on the sentence that says so, and
+`BATCH_RULE` is neutral between them. When the prefix is empty BYOK falls back to
+the greedy heuristic and the door cannot, because an agent seat is never driven
+by the heuristic chooser.
+
+When an applied entry ends the match, the BYOK seat stops at the win as it does
+today (`byokBot.ts:444`, `:487`). Later entries of that reply are ignored, not
+added to the illegal tail, and the match-ended note goes to `lastError`. No model
+is asked again, so there is no prompt line for it.
 
 ## Coverage map
 
@@ -135,11 +120,13 @@ heuristic and the door cannot.
 |---|---|---|
 | C1–C6, E1–E6 | 1 | an entry is refused (detail rows) |
 | C7 | 1 + 2 | same sentence on both |
-| C8, C13, E15 | 2 | prefix empty / prefix nonempty / latest only |
-| C9, E8a | 1 | option A |
-| C10, C11, E8b, E9, E10 | 1 | option B branches |
+| C8, C13, E9, E15 | 2 | BYOK prefix empty / prefix nonempty / latest only |
+| C9, E8, E10b | 1 | MCP atomic refusal |
 | C12, E13 | 1 + 2 | every entry applies / empty moves |
-| E7i, E7r | 1 | opt, open decision 2 |
+| C14–C17, E7, E7b, E7e | 1 | an entry ends the match, later entries ignored |
+| E7c | 2 | BYOK ignores trailing entries after the win |
+| E7d | 1 | a refusal before the match ends |
+| E10 | 1 | a lost conditional write |
 | E11, E12 | 1 | not this seat's turn, game over |
 | E14 | 1 | the reply is not usable |
 | E16, E17, E2, E3, E4 | pure byok-offer tests | explainer and caps |

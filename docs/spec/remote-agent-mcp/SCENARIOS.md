@@ -249,7 +249,7 @@ locks, no plan echo. The web prompt with those cleared is the same string.
 text map block, or both beside the offer on this seat's turn, and on a `move`
 that returns an offer ([agent-board-map](../agent-board-map/SCENARIOS.md), P93).
 
-> **Amended by P118** ([mcp-batch-refusal SCENARIOS](../mcp-batch-refusal/SCENARIOS.md), spec awaiting review): the `an index is unknown or illegal now` branch below gains the entry, the reason and what was applied; atomic vs prefix is open there.
+> **Amended by P118** ([mcp-batch-refusal SCENARIOS](../mcp-batch-refusal/SCENARIOS.md), spec awaiting review): the `an index is unknown or illegal now` branch below gains the entry, the reason and what was applied; MCP stays atomic (decided 2026-12-10); entries after an entry that ends the match are ignored on both seats.
 
 ## 10. move
 

@@ -257,7 +257,8 @@ detailed form of an item; this file is the short list and the order.
   [#162](https://github.com/hochgi/conquarrow/issues/162) a refused MCP batch
   names the failing entry and reason: specced as
   [P118](packets/P118-mcp-batch-refusal-detail.md), spec awaiting review (MCP
-  atomic vs BYOK prefix is Gilad's call; recommended atomic);
+  stays atomic, and entries after an entry that ends the match are ignored on
+  both seats, both decided 2026-12-10);
   [#164](https://github.com/hochgi/conquarrow/issues/164) enemy moves, changed
   arrows and trail tips in the turn-start feed, and the 12-event cap;
   [#165](https://github.com/hochgi/conquarrow/issues/165) dry run for multi-step

@@ -6,7 +6,7 @@
 **Amends:** [remote-agent-mcp](../remote-agent-mcp/remote-agent-mcp.md) invariant 10 and the "all or nothing" paragraph, [agent-context-v2](../agent-context-v2/agent-context-v2.md) D8 and SCENARIOS 6a / 6b, [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) (only the text the model sees; the apply semantics stay)
 **Features:** [core](./mcp-batch-refusal.core.feature) · [edge cases](./mcp-batch-refusal.edge-cases.feature) · [message flows](./SCENARIOS.md)
 
-**Status:** spec, **awaiting review** until Gilad accepts. **One decision is open and is Gilad's:** [MCP atomic or legal prefix](#open-decisions). Scenarios that depend on it carry `@option-a` or `@option-b`; everything untagged holds under either.
+**Status:** spec, **awaiting review** until Gilad accepts. **Decisions (2026-12-10, Gilad):** MCP stays **atomic** (option a); entries after an entry that ends the match are **ignored on both seats**; no refusal logging is built, and an audit log is tracked separately ([Decisions](#decisions-2026-12-10-gilad)). No decision is open.
 
 **No game rule.** Nothing is owed to SPEC §11. `apply`, `legalMoves`, `contracts` and the match log's move lines are read, never changed. If this disagrees with SPEC.md, SPEC wins.
 
@@ -42,7 +42,7 @@ Resolution and legality, shared by both seats:
 | **step** | the `StepMove` `resolveEntry` made of the entry, when it made one. Absent for `unknown_row` and `end_turn_row`. |
 | **refused entry** | the **first** entry that does not apply. Entries after it are never tried and never reported (invariant 6). |
 | **prefix** | entries `0 .. entry-1`, all of which applied. |
-| **code** | closed set: `unknown_row`, `end_turn_row`, `rejected`, `not_offered`, `match_over` (see below). |
+| **code** | closed set: `unknown_row`, `end_turn_row`, `rejected`, `not_offered` (see below). |
 | **reason** | one line of human text. For `rejected` it is the engine's own `ContractViolation` message, verbatim, clipped. |
 | **hint** | optional second sentence, only when the entry is an integer row at position ≥ 1: rows keep the numbers of the offer the reply answers; earlier entries did not renumber them. This is the stale-row trap `BATCH_RULE` warns about and the likely cause of both refusals in game 000007. |
 | **applied** | how many entries of this reply changed state. `0` means state and version are unchanged. |
@@ -56,7 +56,8 @@ Resolution and legality, shared by both seats:
 | `end_turn_row` | an integer entry that names the trailing `endTurn` row of `legalMoves` | `row N is endTurn; send endTurn:true instead of a row` |
 | `rejected` | a resolved step for which `rules.apply(at, step)` throws `ContractViolation` | the exception's message, verbatim |
 | `not_offered` | a resolved step that `apply` accepts but is not in `legalMoves(at)` (defensive; invariant 11 says it cannot happen) | `not one of the legal steps at this point` |
-| `match_over` | a step after an earlier entry decided the game **and** open decision 2 is "refuse" | `an earlier entry already won the match` |
+
+A step after an entry that **ended the match** is not a refusal code. It is ignored ([Decided 2](#decided-2-entries-after-an-entry-that-ends-the-match-are-ignored-on-both-seats)).
 
 ## Output shape
 
@@ -67,7 +68,7 @@ entry:     number              zero-based
 of:        number              moves.length
 submitted: number | {from, exit, count}   as sent; ids clipped to REFUSAL_ID_CAP
 step?:     {from, exit, count}  when resolved
-code:      'unknown_row' | 'end_turn_row' | 'rejected' | 'not_offered' | 'match_over'
+code:      'unknown_row' | 'end_turn_row' | 'rejected' | 'not_offered'
 reason:    string               one line, no CR or LF, at most REFUSAL_TEXT_CAP characters
 hint?:     string               present iff submitted is an integer and entry >= 1 (and code is not end_turn_row)
 ```
@@ -82,11 +83,11 @@ entry <k> of <n> (<what>) is refused: <reason>.<hint> <outcome>
 
 - `<what>`: integer with a step → `row 7: from=<F> exit=<E> count=<C>`; integer without a step → `row 99`; step object → `step from=<F> exit=<E> count=<C>`.
 - `<hint>` (when present): ` Rows keep the numbers of the offer you answered; entries 0-<k-1> did not renumber them.`
-- `<outcome>` is the only part that depends on the open decision (`outcome` is an input to the formatter, so one formatter serves either option):
-  - **nothing applied** (`@option-a`; and `@option-b` when the prefix is empty): `Nothing was applied; state and version are unchanged.`
-  - **prefix applied** (`@option-b`, prefix nonempty): `Entries 0-<k-1> were applied (version <v>); entry <k> and any after it were not.` (`Entry 0 was applied` when the prefix is one entry.) Appended when the reply said `endTurn: true`: ` endTurn was not honoured.`
+- `<outcome>` says what was applied **for the seat that sent the reply**. `outcome` is an input to the formatter, so one formatter serves both seats. MCP is atomic, so on the door it is always **nothing applied**; BYOK keeps its legal prefix, so on BYOK it can be **prefix applied**:
+  - **MCP (always), and BYOK when the prefix is empty:** MCP prints `Nothing was applied; state and version are unchanged.` BYOK has no version, so it prints `Nothing was applied.`
+  - **BYOK, prefix nonempty:** `Entries 0-<k-1> were applied; entry <k> and any after it were not.` (`Entry 0 was applied` when the prefix is one entry.) Appended when the reply said `endTurn: true`: ` endTurn was not honoured.`
 
-Example, `@option-a`, the stale-row case from game 000007's shape:
+Example, MCP, the stale-row case from game 000007's shape:
 
 ```
 entry 2 of 3 (row 7: from=<F> exit=<E> count=1) is refused: the group on <F> has spent 1 of its 1. Rows keep the numbers of the offer you answered; entries 0-1 did not renumber them. Nothing was applied; state and version are unchanged.
@@ -103,66 +104,77 @@ The exact wording is pinned by tests written from these templates; a reviewer ch
   refused: { ...RefusalDetail, applied: <number>, ... } }
 ```
 
-- `@option-a`: `applied: 0`. No `version` change, no offer block. (The agent still holds the offer it answered, and its rows are still valid because nothing changed. This is why no second `observe` is needed: the sentence says which entry to fix.)
-- `@option-b`, prefix nonempty: `applied: <k>`, `version` is the new version, and the result carries the **offer after the prefix** in the same blocks as a successful `move` that has steps remaining (so `board` works the same). When no legal step remains after the prefix, the turn ends as on a normal finishing move: `stop: true`, no offer. The `refused` field is still present.
-- `@option-b`, prefix empty: same as `@option-a`.
-- When an offer is attached, its head lines carry `Your last reply: <refusal sentence>` (see BYOK).
+- `applied: 0`. State, version and the log are unchanged. No offer block. (The agent still holds the offer it answered, and its rows are still valid because nothing changed. This is why no second `observe` is needed: the sentence says which entry to fix.)
+- The sentence's outcome is always `Nothing was applied; state and version are unchanged.`
 - Not-your-turn, game-over and lost-write answers keep their current shapes and take precedence over refusal detection (they are decided before entries are looked at, or after the write).
 
 ### BYOK, same text
 
 `OfferAbout` (`packages/byok-offer/src/about.ts:32`) gains an optional `refusal?: string`, rendered by `aboutHeadLines` as one line `Your last reply: <refusal sentence>` right after the `Seat …` line. Because the door and the BYOK seat both pass `about` into `renderUserPrompt` ([D7](../agent-context-v2/agent-context-v2.md)), the same sentence reaches both through the same builder.
 
-- Nonempty prefix with an illegal tail → the BYOK re-prompt carries `refusal` (outcome: prefix applied; the version is not a BYOK concept, so the BYOK outcome omits `(version <v>)`; see invariant 4 for what "equal" means).
+- Nonempty prefix with an illegal tail → the BYOK re-prompt carries `refusal` (outcome: prefix applied). BYOK has no version, so its outcome sentence does not print one.
 - Empty prefix → the seat falls back to the greedy heuristic and **does not re-ask the model** (unchanged, `byok-batch-turn` invariant 3); the sentence goes to `lastError` and nowhere else. The model is never asked again, so there is nobody to be told.
 - `lastError` for a tail refusal becomes the refusal sentence, replacing `illegal tail indices: …`.
 - Only the latest reply's refusal is shown. A later clean reply clears it.
 
 ### `BATCH_RULE`
 
-Today: "Every entry is checked when it is reached; one that is not legal then spoils the reply." That is wrong for BYOK today and wrong for MCP under `@option-b`. Proposed text, true under **both** options and for **both** seats, kept as the single shared constant:
+Today: "Every entry is checked when it is reached; one that is not legal then spoils the reply." That is wrong for BYOK today, which keeps its legal prefix. Proposed text, true for **both** seats (MCP atomic, BYOK prefix), kept as the single shared constant:
 
 > Every entry is checked when it is reached. The first one that is not legal stops the reply there: the answer names it, says why, and says what was applied.
 
-## Open decisions
+## Decisions (2026-12-10, Gilad)
 
-### 1. Should MCP stay atomic, or apply the legal prefix like BYOK? **(Gilad's call)**
+### Decided 1 — MCP stays atomic (option a)
 
-The refusal detail above works under either choice. Only `outcome`, the `applied` count, the offer attachment, the version bump and the scenarios tagged `@option-a` / `@option-b` change.
+Gilad decided option **(a)**: an MCP `move` reply with a refused entry changes nothing (state, version and log), and the answer names the entry, the reason and that nothing was applied. **(b), MCP applying the legal prefix like BYOK, is rejected:** it would reverse the documented "all or nothing" rule of [remote-agent-mcp](../remote-agent-mcp/remote-agent-mcp.md) ("This is not the web loop") and take away the "nothing happened" guarantee that a free model can rely on without reading carefully, while naming the entry already removes the blind-guess harm seen in game 000007.
 
-| | **(a) MCP atomic, name the entry** | **(b) MCP applies the legal prefix, reports the tail** | **(c) BYOK atomic too** |
-|---|---|---|---|
-| What changes | Door returns the detail; state, version and log unchanged. BYOK still keeps its prefix | Door keeps entries `0..k-1`, one version bump, attaches the new offer, ignores `endTurn` while a tail is refused | BYOK throws away its prefix and falls back or re-asks |
-| Guarantee to the agent | "A refusal never changes the game." Nothing to reconcile | "A refusal may have changed the game." Agent must read `applied` | as (a) for both seats |
-| Matches BYOK | **No.** The two seats keep different semantics (now at least both explain themselves) | **Yes**, except one case that cannot match (below) | Yes, but reverses [byok-batch-turn](../byok-batch-turn/byok-batch-turn.md) invariants 2 and 3 |
-| Risk | A long loop with one bad late entry costs the whole round, as in game 000007 | A multi-step combo (loop out, loop back to close) is half done when entry k fails; the agent must finish or repair it in the same turn. Free models that ignore `applied` will believe the board they planned | BYOK loses progress it keeps today |
-| Spec / code touched | `remote-agent-mcp` inv. 10 reworded, not reversed; 6a stays "writes nothing" | inv. 10, the "all or nothing" paragraph, 6a and `agent-context-v2` D8 reversed; log line gains a prefix-only `resolved` (already supported); `endTurn` rule | as (b) plus BYOK flow |
-| Size | S | S–M | M |
+The two seats therefore still differ in **what is applied**, and the sentence says so for each:
 
-A divergence that **no option removes**: when the prefix is **empty**, BYOK falls back to the greedy heuristic and MCP cannot, because an agent seat is never driven by the heuristic chooser ([remote-agent-mcp](../remote-agent-mcp/remote-agent-mcp.md), BSSN section). Under (b) an empty-prefix refusal therefore behaves like (a): nothing applied, the agent is told and calls again.
+| Seat | Refused entry after a legal prefix | Outcome sentence ends with |
+|---|---|---|
+| MCP door | nothing applied, whole reply refused | `Nothing was applied; state and version are unchanged.` |
+| BYOK | legal prefix kept, tail dropped | `Entries 0-<k-1> were applied; entry <k> and any after it were not.` (or `Nothing was applied.` when the prefix is empty) |
 
-**Recommendation: (a), then revisit (b) with evidence.**
+`BATCH_RULE` stays neutral ("the answer names it, says why, and says what was applied"), so one text is true for both. A divergence no wording removes: when the prefix is **empty**, BYOK falls back to the greedy heuristic and MCP cannot, because an agent seat is never driven by the heuristic chooser. Option (c), BYOK atomic too, is not taken.
 
-- The only observed harm is a *blind* refusal. Naming the entry and the reason removes that: the agent fixes one entry and resends. The cost of atomicity then is one extra call, not a lost guess.
-- Atomic gives a hard guarantee ("nothing happened") that free models can rely on without reading carefully. (b) trades that for saved rounds and needs agents to read `applied`.
-- The server is explicitly *not* the web loop ([remote-agent-mcp](../remote-agent-mcp/remote-agent-mcp.md), "This is not the web loop. The web may apply a legal prefix … the server must not."). (b) reverses a deliberate, documented choice on the strength of two anecdotes.
-- The neutral `BATCH_RULE` wording and the shared sentence already end the "same text, different semantics" surprise for the **model**: both seats are told exactly what happened.
-- (b) stays a small switch later: only `outcome`, one version bump and the offer attachment differ. Playtest with the named reasons first; if refusals still cost rounds, take (b). Do (c) never: it reverses a shipped, tested BYOK behaviour for no observed harm.
+### Decided 2 — entries after an entry that ends the match are ignored on both seats
 
-What favours (b): the stale-row trap makes the *late* entry the common failure, so a long batch is often 90% good; (b) keeps 90% and the agent loses nothing but the tail.
+Gilad: "once a move causes winning (regardless if to you, or someone else - e.g. 'suicide attack' losing you the last stack, when you have no shares)".
 
-Scenarios that depend on this choice: `@option-a` — C9, E8a; `@option-b` — C10, C11, E8b, E9, E10. Diagram 1 draws both as an `alt`. Everything else holds either way. Option (c) is **not specced** (not recommended); if chosen it needs its own BYOK scenarios and a reversal of byok-batch-turn invariants 2 and 3.
+**Rule.** Once any entry of a reply ends the match, whoever wins, every later entry of that reply is **ignored** on both seats: it is not tried, not applied and not refused. The ending entry and the entries before it stand. The result text says the match ended at entry N and that later entries were ignored.
 
-### 2. A step after an entry that already won the game (minor; Gilad's call)
+**How the engine ends the match (verified).** Losses are resolved on the tail of every applied move: `apply` = `resolveLosses(dispatch(...))` (`packages/rules-core/src/movement.ts:528-531`; P37, [immediate-loss](../immediate-loss/immediate-loss.md)). `resolveLosses` (`packages/rules-core/src/victory.ts:332-340`) removes every seat that qualifies, and `withWinner` (`victory.ts:308-313`) sets `winner` when exactly one seat survives. A seat is lost when `T = 0`, or when `S = 0` and `H = 0` (`lostFrom`, `victory.ts:155-160`). So the match ends on the ending move itself, whether the mover won it or the mover's own move eliminated the mover (the last seat standing is another player). After that, `legalMoves` returns nothing (`movement.ts:473`) and `apply` refuses any further move with `the match is over: <winner> has won` (`movement.ts:529`, `matchOver` `:78`).
 
-Read from the code, not yet exercised end to end: after an entry decides the game, `rules.legalMoves` returns no moves (`movement.ts:473`), so the door's `legalNow` is false for any later entry and `applyPrefix` voids the **whole** reply, including the winning step. BYOK instead stops quietly at the win (`byokBot.ts:444`).
+**Probed on `upstream/main` @ `5c9c5da`** (a scratch test, deleted afterwards), for Gilad's "suicide attack" example:
 
-- **D2-ignore (recommended):** entries after a game-deciding entry are ignored, not refused, on both seats; the reply finishes as a win. An agent cannot foresee that an entry wins, and voiding a winning batch for a trailing step is never what it meant. Scenario E7i, tagged `@d2-ignore`.
-- **D2-refuse:** keep today's door behaviour and name it with `match_over`. Scenario E7r, tagged `@d2-refuse`; BYOK stays quiet, so the seats differ.
+- **Your own move can make another player win. Verified.** A 3-seat position where A owns no territory (T=0) but still has 3 heads, C has no territory and no heads, and B is healthy. A is already lost by the predicate, but the loss has only been resolved on the tail of an applied move, so A can still be offered and play a step. When A steps (count 1, 2 or 3), the tail of `apply` vanishes A and sets `winner` to B, the only surviving seat. Probed result: after the step A has H=0 and `winner` is B.
+- **An attack that removes the attacker's own last head: not found.** A has one territory arrow that borders no spawner (T=1, S=0) and a 2-head stack; its `count=1` attack on a 5-head B stack on neutral ground costs A the attacking head, leaving A with T=1, S=0, H=1, which is not lost, so the match goes on. Stay-behind (SPEC §6.2) keeps one head on `from`, and self-convert steps are refused ([refuse-self-convert](../refuse-self-convert/refuse-self-convert.md)). **Flag for Gilad:** if "suicide attack" means some other mechanism, the rule above is unchanged (it depends only on `winner` being set after an entry), but the C15 fixture should use that mechanism.
 
-### 3. Record refused batches in the game log? (defer; not in this packet)
+**Today, read from the code.**
+- **MCP door:** `applyPrefix` (`packages/online-api/src/mcp-door.ts:1393-1412`) checks `legalNow` for the next entry; after a win `legalMoves` is empty, so the next entry fails and the door voids the **whole** reply, ending entry included (`:1336-1339`).
+- **BYOK:** `applyMappedPrefix` stops at the win (`packages/web/src/byokBot.ts:444`) and `afterPrefix` returns `stop` when `at.winner` is set (`:487-489`). Later entries are **not** added to `illegalIndices`, so BYOK already ignores them silently, but says nothing about it.
 
-Game 000007's analysis was blocked because "rejected batches are not in the export". Writing a playtest line for a refusal adds an S3 write on the failure path and a log-format change. A trap found while specifying: `parseLogLine` (`packages/online-api/src/game-log.ts:75-77`) skips only lines whose key is `agentReply`; any other bare key is parsed as a **move**. A new `agentRefusal` line would corrupt replay unless `parseLogLine` learns it, or the refusal rides on `agentReply` with a `refused` field. Recommend a follow-up issue; this packet only makes the detail available (`RefusalDetail` is already log-shaped). Under `@option-b` the stored `agentReply` already shows the refusal: `resolved` is shorter than `moves`.
+**Proposed, both seats.** The walk stops after the entry that set `winner`. Later entries are recorded as `ignored: { from: N+1, to: n-1 }` (entry indices, zero-based) and the result carries a match-ended note. It is a **success**, not an error: `isError` is not set for this reason, `stop: true`, and the summary is included as on today's game-over answer (`mcp-door.ts:1366-1369`).
+
+Note text (one shared builder, so both seats print the same words):
+
+```
+The match ended at entry <N> (<winner> won). Entries <N+1>-<M> were ignored.
+```
+
+- One later entry: `Entry <N+1> was ignored.`
+- The ending entry is the last entry: no note.
+- `<winner>` is the seat that won, which may be the mover or another seat.
+
+Where each seat shows it:
+- **MCP:** the JSON result of the winning `move` gains `matchEnded: { entry: N, winner, ignored: [first, last] }` and the sentence is appended to the result's text block. `endTurn` in the reply is moot: the match is over.
+- **BYOK:** the seat stops at the win as today, so no model is asked again. The note goes to `lastError` and to the game-over summary area only if one exists; BYOK does not re-prompt. (If no later entries exist nothing is added.)
+- **Interaction with a refusal:** if an entry is refused **before** any entry ends the match, the refusal rules above apply unchanged. A later entry after the match ends is never a refusal.
+
+### Decided 3 — no refusal logging; the game log is for replays
+
+Gilad: "game log is not a log. I'd keep those separate. a game/match log is for replays … What you talk of, is an audit/event log. Or even just a regular log. I'm not sure I want this yet … we're already exceeding free tier usage". Refused batches are **not logged** by P118, and the game log gets no new line type. Applicative / audit / event logging is tracked in a separate issue, [#173](https://github.com/hochgi/conquarrow/issues/173), marked **not building yet, cost-sensitive**. Reason it must stay out of the game log: `parseLogLine` (`packages/online-api/src/game-log.ts:75-77`) skips only lines keyed `agentReply`; any other line without a `move` key is parsed as a **bare move**, so a new record type there would corrupt replay.
 
 ## Flow
 
@@ -177,10 +189,10 @@ flowchart TD
   NEXT -- no --> OK["success paths (unchanged)"]
   E -- no --> X["explainRefusal(offer, position at k, entry k)"]
   X --> S["formatRefusal(detail, outcome)"]
-  S --> A{"open decision 1"}
-  A -- "(a)" --> A1["MCP: nothing applied, error + refused"]
-  A -- "(b)" --> B1["MCP: apply 0..k-1, bump version, ignore endTurn, error + refused + offer"]
-  S --> BY["BYOK: keep prefix, Your last reply line, re-prompt or greedy"]
+  S --> A1["MCP (atomic, decided): nothing applied, error + refused"]
+  S --> BY["BYOK: keep legal prefix, Your last reply line, re-prompt or greedy"]
+  W --> END{"an applied entry set winner?"}
+  END -- yes --> IG["stop; later entries ignored; match-ended note (decided 2)"]
 ```
 
 ## Where the code lives (BSSN, online/infra: decided here)
@@ -190,12 +202,14 @@ flowchart TD
 - `applyMappedPrefix` / `afterPrefix` (`byokBot.ts:433`, `:476`) call the same explainer for the first refused entry and pass the sentence to the next completion's `about.refusal` and to `lastError`.
 - `OfferAbout.refusal`, `aboutHeadLines` (byok-offer), `BATCH_RULE` text.
 - Tool description of `move` already embeds `BATCH_RULE` (`mcp-door.ts:1057`), so it follows the constant. No new tool, argument or result block name.
-- No `contracts`, `rules-core`, `geometry-*`, infra, AWS, ADR or SPEC.md change. No new always-on cost. No big behavioural shift: it is a better error and, under (b) only, a reversal of invariant 10 that the open decision flags.
+- The match-ended note is built by the same `byok-offer` module (`formatMatchEnded(entry, winner, ignored)`), from `state.winner` after each applied entry.
+- The walk in both seats (`applyPrefix`, `applyMappedPrefix`) stops after the entry that set `winner`, before looking at the next entry.
+- No `contracts`, `rules-core`, `geometry-*`, infra, AWS, ADR or SPEC.md change. No new always-on cost. No big behavioural shift: it is a better error, and the ignored trailing entries after a match end (decided 2) change an MCP reply from "voided" to "applied up to the win".
 
 ## Out of scope
 
 - A malformed reply (`reply is not usable`) still does not name the bad entry. It is the same blind-refusal shape; a follow-up can reuse the formatter with a new code. Not filed.
-- A refusal log line (open decision 3), a dry run ([#165](https://github.com/hochgi/conquarrow/issues/165)), enemy-move feed ([#164](https://github.com/hochgi/conquarrow/issues/164)), life-line tags ([#166](https://github.com/hochgi/conquarrow/issues/166)).
+- Any refusal, audit or event logging (decided 3; separate issue #173, not building yet), a dry run ([#165](https://github.com/hochgi/conquarrow/issues/165)), enemy-move feed ([#164](https://github.com/hochgi/conquarrow/issues/164)), life-line tags ([#166](https://github.com/hochgi/conquarrow/issues/166)).
 - Changing which entries are legal, the offer rows, or `resolveEntry`.
 - The `the position changed; observe and try once` lost-write error (`mcp-door.ts:1363`, `:1386`).
 
@@ -203,19 +217,22 @@ flowchart TD
 
 1. When an entry does not apply, the system shall name the **first** such entry by its zero-based index and the reply length.
 2. The system shall echo the entry as submitted, clipped to `REFUSAL_ID_CAP`, and the resolved step when one exists.
-3. The `code` shall be one of the five listed; `reason` shall be one line, at most `REFUSAL_TEXT_CAP` characters; for `rejected` it shall be the engine's `ContractViolation` message.
-4. The MCP `error` text, the MCP `refused` detail, the BYOK `Your last reply:` line and the BYOK `lastError` shall all come from `formatRefusal` over the same `RefusalDetail`. For the same detail and the same outcome they are the same string. (The BYOK outcome differs from the MCP one only by omitting the version.)
+3. The `code` shall be one of the four listed; `reason` shall be one line, at most `REFUSAL_TEXT_CAP` characters; for `rejected` it shall be the engine's `ContractViolation` message.
+4. The MCP `error` text, the MCP `refused` detail, the BYOK `Your last reply:` line and the BYOK `lastError` shall all come from `formatRefusal` over the same `RefusalDetail`. For the same detail and the same outcome they are the same string. (The BYOK outcome differs from the MCP one only in what it says was applied and in not printing a version.)
 5. The refusal shall say what was applied: `applied` and the outcome sentence.
 6. Entries after the refused one shall not be tried and shall not be reported as refused.
 7. When every entry applies, the system shall add no `refused` field and no `Your last reply:` line.
-8. `@option-a` — When an entry is refused, the door shall leave state, version and the log unchanged.
-9. `@option-b` — When an entry is refused after a nonempty legal prefix, the door shall apply exactly that prefix in one version bump, shall not honour `endTurn`, and shall attach the post-prefix offer (or end the turn when no legal step remains). When the prefix is empty it shall behave as `@option-a`.
+8. When an entry is refused, the MCP door shall leave state, version and the log unchanged (atomic, decided 2026-12-10).
+9. When a BYOK reply has a nonempty legal prefix and a refused entry, the BYOK seat shall keep that prefix, and the sentence shall say which entries were applied.
 10. Building a refusal shall be a read: it shall not write the store, the log, or any state, and shall not change what is legal.
 11. For a resolved step, `rejected` or `not_offered` shall be reported **iff** the step is not a member of `rules.legalMoves(position)`; `apply` throws iff the step is not offered.
 12. The hint shall be present iff the submitted entry is an integer, `entry ≥ 1`, and the code is not `end_turn_row`.
-13. `BATCH_RULE` shall be the one shared constant and shall be true of both seats and both options.
+13. `BATCH_RULE` shall be the one shared constant and shall be true of both seats.
 14. Not-your-turn, game-over, lost-write and `reply is not usable` answers shall keep their current shapes.
+15. When an applied entry sets `winner`, on either seat, the system shall not try, apply or refuse any later entry of that reply, and the entries up to and including that one shall stand.
+16. When later entries were ignored because the match ended, the result shall say at which entry the match ended, who won, and which entries were ignored; the match-ended note shall not be an error.
+17. P118 shall write no refusal record anywhere: not to the game log, not to CloudWatch, not to a new store.
 
 ## Counts
 
-See the end of [SCENARIOS.md](./SCENARIOS.md) and the feature files: 13 core scenarios, 20 edge-case scenarios (E16 is an outline), 14 invariants, 2 SCENARIOS.md diagrams (13 `alt`/`else` branches and 1 `opt` in diagram 1, 6 branches in diagram 2). 3 open decisions (1 major, 2 minor). 0 SPEC §11 items, 0 ADRs. No unexpected cost.
+See the end of [SCENARIOS.md](./SCENARIOS.md) and the feature files: 15 core scenarios, 23 edge-case scenarios (E16 is an outline), 17 invariants, 2 SCENARIOS.md diagrams. 0 open decisions: all three decided 2026-12-10 by Gilad. 0 SPEC §11 items, 0 ADRs. No unexpected cost.

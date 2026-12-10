@@ -9,15 +9,14 @@ Feature: Refused-batch detail — boundaries, hostile input, interactions
   Background:
     Given the generated tiling behind GeometryPort and the pure RulesPort
     And it is seat B's turn, B is an agent seat
-    # Tags: @option-a / @option-b depend on open decision 1.
-    # @d2-ignore / @d2-refuse depend on open decision 2.
+    # MCP is atomic (decided 2026-12-10, Gilad). BYOK keeps its legal prefix.
 
   Rule: Naming is exact at the edges
 
     Scenario: E1 the last entry is the refused one
       Given a reply of 4 entries where entries 0 to 2 are legal and entry 3 is not
       Then the refusal names entry 3 of 4
-      And entries 0-2 are described by the outcome sentence of the chosen option
+      And the outcome sentence says nothing was applied for MCP, and for BYOK that entries 0-2 were applied
 
     Scenario: E2 hostile or very long ids are clipped and stay on one line
       Given a step object whose from, exit and engine reason contain more than the id cap and contain CR, LF and a quote
@@ -47,52 +46,64 @@ Feature: Refused-batch detail — boundaries, hostile input, interactions
       Given entry 1 is a step object that is refused
       Then the refusal has no hint
 
-  Rule: A step after the deciding entry (open decision 2)
+  Rule: Entries after an entry that ends the match are ignored on both seats (decided 2026-12-10)
 
-    @d2-ignore
-    Scenario: E7i entries after a game-deciding entry are ignored
-      Given entry 1 captures the last enemy territory and wins the game
-      And entry 2 is any step
-      When B replies with moves [0, 1, 2]
-      Then the game is won and the reply finishes as a win with the summary
-      And no refusal is reported for entry 2
+    Scenario: E7 later entries are ignored even when one of them would have been refused
+      Given entry 1 ends the match
+      And entry 2 is an unknown row and entry 3 is a step object that is not legal
+      When B replies with moves that contain entries 0 to 3
+      Then the reply succeeds as a win with the summary
+      And there is no "refused" field
+      And the match-ended note says entries 2-3 were ignored
 
-    @d2-refuse
-    Scenario: E7r entries after a game-deciding entry are refused as match_over
-      Given entry 1 wins the game and entry 2 is any step
-      When B replies with moves [0, 1, 2]
-      Then the refusal names entry 2 of 3
-      And the code is "match_over"
-      And the outcome follows the open decision 1 option
+    Scenario: E7b exactly one trailing entry uses the singular
+      Given entry 0 ends the match and entry 1 follows
+      Then the note ends "Entry 1 was ignored."
+
+    Scenario: E7c BYOK ignores trailing entries after the win and records the note
+      Given a BYOK reply whose entry 1 ends the match and whose entries 2 and 3 follow
+      Then the BYOK seat stops at the win
+      And it does not fall back to greedy and does not ask the model again
+      And entries 2 and 3 are not added to the illegal tail
+      And lastError holds the match-ended note
+
+    Scenario: E7d a refusal before the match ends is still a refusal
+      Given entry 1 is refused and entry 2 would end the match
+      When B calls move on the MCP door
+      Then the refusal names entry 1
+      And nothing is applied, state and version are unchanged
+      And entry 2 is not tried
+
+    Scenario: E7e endTurn in a reply whose entry ends the match is moot
+      Given a reply with endTurn true whose entry 1 ends the match
+      Then the match is over and no extra endTurn move is logged
+      And the note lists the ignored entries after entry 1
 
   Rule: endTurn is never honoured past a refusal
 
-    @option-a
-    Scenario: E8a atomic: a refused reply with endTurn true does not end the turn
+    Scenario: E8 a refused MCP reply with endTurn true does not end the turn
       Given a reply with endTurn true and entry 1 refused
+      When B calls move on the MCP door
       Then the active seat is still B
       And the stored version is unchanged
+      And the sentence says nothing was applied
 
-    @option-b
-    Scenario: E8b prefix: a refused reply with endTurn true applies the prefix and does not end the turn
-      Given a reply with endTurn true, entry 0 legal and entry 1 refused
+    Scenario: E9 a BYOK reply with a legal prefix and a refused tail ignores endTurn and is re-prompted
+      Given a BYOK reply with endTurn true, entry 0 legal and entry 1 refused
       And a legal step remains after entry 0
-      Then entry 0 is applied and the active seat is still B
+      Then entry 0 stays applied and the seat is re-prompted
       And the sentence ends with "endTurn was not honoured."
 
-    @option-b
-    Scenario: E9 prefix that leaves no legal step passes the turn with the detail
-      Given entry 0 uses the last step B has and entry 1 is refused
-      When B calls move
-      Then the turn ends as on a normal finishing move, with "stop" true and no offer
-      And the "refused" field is present with "applied" 1
-
-    @option-b
     Scenario: E10 a lost conditional write answers as today and carries no refusal
-      Given a reply with a nonempty legal prefix and a refused entry
+      Given a reply whose every entry is legal
       And the conditional write loses the race
       Then the answer is the error "the position changed; observe and try once"
       And nothing was written
+
+    Scenario: E10b a refused MCP reply never reaches the write
+      Given a reply with a refused entry
+      Then the door writes nothing
+      And the answer is the refusal
 
   Rule: Existing answers keep their precedence and shape
 
@@ -147,7 +158,7 @@ Feature: Refused-batch detail — boundaries, hostile input, interactions
 
     Scenario: E17 building a refusal writes nothing
       Given a store that counts writes
-      When any refusal is built, including under option b before the commit
+      When any refusal is built
       Then the explainer performed no store write, no log append and no ping
       And the input state object is unchanged
 

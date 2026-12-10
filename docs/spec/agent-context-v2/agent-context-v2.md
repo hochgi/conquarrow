@@ -167,7 +167,7 @@ a trail ends where it started, which no single step can do.
 
 ### D8 — one reply may walk a stack more than once (P109)
 
-> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), spec awaiting review): both seats are told which entry was refused, why, and what was applied, and `BATCH_RULE` is reworded. Whether the door stays all or nothing is Gilad's open decision there; until he accepts it, the bullets below are current.
+> **Amended by P118** ([mcp-batch-refusal](../mcp-batch-refusal/mcp-batch-refusal.md), spec awaiting review): both seats are told which entry was refused, why, and what was applied, and `BATCH_RULE` is reworded. The door stays all or nothing (MCP atomic, decided 2026-12-10); entries after an entry that ends the match are ignored on both seats. Until Gilad accepts P118, the bullets below are current.
 
 Gilad (2026-11-29): a 4-stack on its own tile at the enemy edge, with three
 steps, cannot loop out through enemy ground and back to close in one offer

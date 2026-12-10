@@ -10,8 +10,7 @@ Feature: A refused agent batch names the entry, the reason, and what was applied
     Given the generated tiling behind GeometryPort and the pure RulesPort
     And it is seat B's turn, B is an agent seat, and B has a legal offer of step rows
     And the reply is {"moves": [...], "endTurn": false} unless a scenario says otherwise
-    # Tags: @option-a = MCP atomic, @option-b = MCP applies the legal prefix
-    # (open decision 1). Untagged scenarios hold under either.
+    # MCP is atomic (decided 2026-12-10, Gilad). BYOK keeps its legal prefix.
 
   Rule: The first entry that does not apply is named
 
@@ -70,7 +69,7 @@ Feature: A refused agent batch names the entry, the reason, and what was applied
       Given the same position, the same refused entry, and the same outcome
       When the MCP door answers and the BYOK seat builds its next prompt
       Then the MCP "error" equals formatRefusal of the detail
-      And the BYOK prompt has the line "Your last reply: " followed by the same sentence apart from the version
+      And the BYOK prompt has the line "Your last reply: " followed by the same sentence, except that the outcome clause is worded for that seat (BYOK prints no version)
       And both come from the same RefusalDetail
 
     Scenario: C8 BYOK with an empty prefix is not asked again and keeps the sentence in lastError
@@ -91,8 +90,7 @@ Feature: A refused agent batch names the entry, the reason, and what was applied
 
   Rule: The refusal says what was applied
 
-    @option-a
-    Scenario: C9 MCP atomic: nothing is applied
+    Scenario: C9 MCP atomic: nothing is applied, even when earlier entries were legal
       Given a reply whose entry 2 is refused and whose entries 0 and 1 are legal
       When B calls move
       Then the tool answer is an error with stop false
@@ -102,25 +100,39 @@ Feature: A refused agent batch names the entry, the reason, and what was applied
       And the sentence ends "Nothing was applied; state and version are unchanged."
       And the result has no offer block
 
-    @option-b
-    Scenario: C10 MCP prefix: the legal entries are applied once
-      Given a reply whose entry 2 is refused and whose entries 0 and 1 are legal
-      And a legal step remains after entry 1
-      When B calls move
-      Then entries 0 and 1 are applied in one version bump
-      And the tool answer is an error with stop false and "applied" true
-      And "refused.applied" is 2
-      And the sentence says entries 0-1 were applied at the new version
-      And the result carries the offer after entry 1, with the head line "Your last reply: …"
-      And the log has one agentReply line whose "resolved" has 2 steps and whose "moves" has the entries as sent
+  Rule: Entries after an entry that ends the match are ignored on both seats (decided 2026-12-10)
 
-    @option-b
-    Scenario: C11 MCP prefix with an empty prefix behaves like atomic
-      Given a reply whose entry 0 is refused
-      When B calls move
-      Then the stored version, state and log are unchanged
-      And "refused.applied" is 0
-      And the sentence ends "Nothing was applied; state and version are unchanged."
+    Scenario: C14 a self-win in the middle of a reply
+      Given entry 1 captures the last enemy territory and B wins the match
+      And entries 2 and 3 are further steps
+      When B replies with its 4 entries on the MCP door or as a BYOK seat
+      Then entries 0 and 1 are applied and the match is won by B
+      And entries 2 and 3 are not tried, not applied and not refused
+      And the result says "The match ended at entry 1 (B won). Entries 2-3 were ignored."
+      And the result is not an error and has stop true and the summary
+
+    Scenario: C15 a move that makes another player win
+      Given B holds no territory but still has heads, so B is already lost by the predicate and the loss has not been resolved
+      And only one other seat, D, is not lost
+      And entry 1 is any step by B
+      When B replies with entries 0, 1 and 2
+      Then entry 1 is applied and the match is won by D
+      And entry 2 is ignored
+      And the result says "The match ended at entry 1 (D won). Entry 2 was ignored."
+
+    Scenario: C16 the match ends at the first entry
+      Given entry 0 ends the match
+      And entries 1 and 2 follow
+      When B replies
+      Then entry 0 is applied and the match is over
+      And entries 1 and 2 are ignored
+      And the result says "The match ended at entry 0 (<winner> won). Entries 1-2 were ignored."
+
+    Scenario: C17 the match ends at the last entry
+      Given the last entry of a 3-entry reply ends the match
+      When B replies
+      Then all 3 entries are applied
+      And the result has no match-ended note and no ignored entries
 
   Rule: Success paths do not change
 

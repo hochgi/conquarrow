@@ -5,7 +5,7 @@
 > match-log move line, infra or AWS change. No new `SPEC.md` §11 item. No new
 > always-on cost.
 
-**Status:** spec, awaiting review. **One decision is Gilad's** ([below](#open-decisions)); the spec is written so the refusal detail works under either answer.
+**Status:** spec, awaiting review. **All three decisions are decided (2026-12-10, Gilad)** ([below](#decisions-2026-12-10-gilad)).
 **Depends on:** P92 (remote agent MCP), P108 / P109 (agent context v2, D7 one builder, D8 step objects), P117 (offer facts both seats share), `byok-batch-turn` invariants 2 and 3.
 **Issue:** [#162](https://github.com/hochgi/conquarrow/issues/162) (first of the playtest-000007 series to touch the *reply* side; related #161 / #163 shipped as P117).
 **Spec:** [mcp-batch-refusal](../../spec/mcp-batch-refusal/mcp-batch-refusal.md),
@@ -31,8 +31,7 @@ is false for BYOK today.
    (offer, position at the entry, entry → `RefusalDetail`) and `formatRefusal`
    (`RefusalDetail`, outcome → one sentence). Closed code set: `unknown_row`,
    `end_turn_row`, `rejected` (the engine's own `ContractViolation` message,
-   verbatim and clipped), `not_offered` (defensive), `match_over`
-   (decision 2 only). Detail carries the zero-based entry index, the reply
+   verbatim and clipped), `not_offered` (defensive). Detail carries the zero-based entry index, the reply
    length, the entry as submitted, the resolved step, code, reason and an
    optional stale-row hint (integer entry at position ≥ 1).
 2. **Identical context by construction.** The MCP `error` text, the MCP
@@ -41,8 +40,7 @@ is false for BYOK today.
    `explainRefusal` only reads: no store write, no log append, no `advance`
    ([#165](https://github.com/hochgi/conquarrow/issues/165)'s dry run reuses it
    and inherits the same purity rule).
-3. **Neutral `BATCH_RULE`.** One shared constant, true of both seats and both
-   options: "Every entry is checked when it is reached. The first one that is not
+3. **Neutral `BATCH_RULE`.** One shared constant, true of both seats: "Every entry is checked when it is reached. The first one that is not
    legal stops the reply there: the answer names it, says why, and says what was
    applied."
 4. **Bounded echo.** Agent-typed ids and engine text are clipped to named
@@ -52,25 +50,28 @@ is false for BYOK today.
    answers; which entries are legal; the offer rows; BYOK's prefix semantics and
    its greedy fallback on an empty prefix.
 
-## Open decisions
+## Decisions (2026-12-10, Gilad)
 
-1. **MCP atomic or legal prefix? (Gilad)** Recommendation **(a) keep MCP
-   atomic, name the entry**; revisit (b) after playtests with named reasons.
-   Reasons: the observed harm is a *blind* refusal, which naming fixes; atomic
-   gives a hard "nothing happened" guarantee free models can rely on; the
-   server was deliberately not made the web loop; (b) is a small later switch
-   (outcome sentence, one version bump, attach the offer). Full table in the
-   spec. (c) BYOK atomic: not recommended, not specced. No option can make an
-   empty-prefix refusal match BYOK, because an agent seat is never driven by the
-   heuristic chooser.
-2. **A step after an entry that already won the game.** Today the door voids
-   the whole winning reply (read from `movement.ts:473` and `mcp-door.ts:1404`,
-   not yet exercised end to end); BYOK stops quietly. Recommendation: ignore the
-   trailing entries on both seats (`@d2-ignore`); alternative `match_over`.
-3. **Log refused batches?** Defer to a follow-up issue. `parseLogLine`
-   (`game-log.ts:75-77`) treats any unknown line key as a bare move, so a new
-   `agentRefusal` line would corrupt replay unless it learns it. Not in this
-   packet.
+1. **MCP stays atomic (option a).** A refused MCP `move` reply changes nothing
+   (state, version, log) and the answer names the entry, the reason and that
+   nothing was applied. Option (b), MCP applying the legal prefix like BYOK, was
+   rejected: it would reverse the documented "all or nothing" rule of
+   remote-agent-mcp and remove the "nothing happened" guarantee. BYOK keeps its
+   legal-prefix behaviour, and the refusal text still says what was applied for
+   each seat.
+2. **Entries after an entry that ends the match are ignored on both seats,**
+   whoever wins, including a move by which the mover loses and another player
+   wins. The ending entry and the ones before it stand. The result text says
+   the match ended at entry N and which later entries were ignored; it is not an
+   error. Today the MCP door voids the whole winning reply (read from
+   `movement.ts:473` and `mcp-door.ts:1404`); BYOK already stops quietly
+   (`byokBot.ts:444`).
+3. **No refusal logging.** The game/match log is for replays and stays
+   separate. Applicative / audit / event logging is tracked in a separate issue,
+   [#173](https://github.com/hochgi/conquarrow/issues/173), **not building
+   yet, cost-sensitive**. `parseLogLine` (`game-log.ts:75-77`) parses any unknown
+   line key as a bare move, so a new record type in the game log would corrupt
+   replay.
 
 ## Scope
 
@@ -86,14 +87,14 @@ two `an index is unknown or illegal now` expectations),
 `packages/online-api/test/remote-agent-mcp.edge-cases.test.ts` (`A bad index …`,
 `A legal index followed by an illegal one …`).
 
-**Docs amended when an option is accepted:** `remote-agent-mcp` invariant 10 and
+**Docs to amend when the spec is accepted** (MCP stays atomic, so remote-agent-mcp invariant 10 is reworded, not reversed; the ignored-trailing-entries rule is added): `remote-agent-mcp` invariant 10 and
 the "all or nothing" paragraph and SCENARIOS 10; `agent-context-v2` D8 bullet
 "The door is still all or nothing", SCENARIOS 6a / 6b and its scenarios;
 `byok-batch-turn` (the model-visible text only). Each carries an "Amended by
 P118" note now so a reader of the old text is pointed here.
 
-**Out:** `reply is not usable` naming the bad entry (same shape, not filed), a
-refusal log line, a dry run (#165), the enemy-move feed (#164), life-line tags
+**Out:** `reply is not usable` naming the bad entry (same shape, not filed),
+any refusal, audit or event logging (separate issue #173, not building yet), a dry run (#165), the enemy-move feed (#164), life-line tags
 (#166), `contracts`, `rules-core`, `geometry-*`, any deploy.
 
 ## Verification
