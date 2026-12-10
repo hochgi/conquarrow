@@ -106,6 +106,13 @@ describe('opening (S3.1, E29)', () => {
     expect(s.model().slicePending).toBe(false);
   });
 
+  it('a slice stops as soon as exactly sliceMs has passed', async () => {
+    const s = await start();
+    s.timers.setNowStep(6); // start, then 6 (go on), 12 = sliceMs (stop) → two extends
+    s.timers.run(0);
+    expect(s.deps.applies()).toBe(2);
+  });
+
   it('a slice always builds at least one frame, even on a clock that jumps', async () => {
     const s = await start();
     s.timers.setNowStep(1000);
