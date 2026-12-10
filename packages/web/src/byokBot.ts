@@ -24,11 +24,15 @@ import {
   agentContext,
   agentPromptText,
   buildUserPrompt,
+  explainRefusal,
+  formatMatchEnded,
+  formatRefusal,
   movesForLlm,
   parseMoveBatchResult,
   rememberByokPlan,
   unusableReplyError,
   type ParsedMoveBatch,
+  type RefusalDetail,
   resolveEntry,
   type ReplyEntry,
   recentLinesOf,
@@ -300,6 +304,28 @@ const withTurnSoFar = (
     ? about
     : { ...about, recent: [...about.recent, ...recentLinesOf(geometry, start, moves)] };
 
+/** Drop a carried refusal without setting the optional field to `undefined`. */
+const withoutRefusal = (about: OfferAbout | undefined): OfferAbout | undefined => {
+  if (about?.refusal === undefined) return about;
+  const { refusal: _drop, ...rest } = about;
+  return rest;
+};
+
+/**
+ * The next prompt shows only the reply that just continued. A clean continue
+ * clears the line. Before the first reply, the caller's about is unchanged.
+ */
+const aboutForPrompt = (
+  base: OfferAbout | undefined,
+  refusal: string | undefined,
+  owned: boolean,
+): OfferAbout | undefined => {
+  if (!owned) return base;
+  // Stryker disable next-line ConditionalExpression -- condition→false is output-invariant: `{...base, refusal}` with `refusal` undefined leaves no `Your last reply`, just as `withoutRefusal` removes it; set-refusal scenarios kill condition→true.
+  if (refusal === undefined) return withoutRefusal(base);
+  return { ...base, refusal };
+};
+
 /** Tiny probe so the lobby can verify base URL + key + model before a match. */
 export type ByokProbeResult =
   | { readonly ok: true; readonly sample: string }
@@ -424,11 +450,24 @@ const greedyRemainder = (ctx: SeatTurnCtx, at: GameState, moves: Move[]): GameSt
 const stepIsLegalNow = (rules: RulesPort, state: GameState, move: Move): boolean =>
   rules.legalMoves(state).some((offered) => movesEqual(offered, move));
 
+interface MatchEndedNote {
+  readonly entry: number;
+  readonly winner: PlayerId;
+  readonly ignored: readonly [number, number];
+}
+
 interface MappedPrefix {
   readonly at: GameState;
   readonly applied: readonly Move[];
-  readonly illegalIndices: readonly ReplyEntry[];
+  readonly refusal?: RefusalDetail;
+  readonly matchEnded?: MatchEndedNote | undefined;
 }
+
+const ignoredAfter = (entry: number, of: number, winner: PlayerId): MatchEndedNote => {
+  const first = entry + 1;
+  const last = of - 1;
+  return { entry, winner, ignored: [first, last] };
+};
 
 const applyMappedPrefix = (
   rules: RulesPort,
@@ -437,26 +476,24 @@ const applyMappedPrefix = (
   indices: readonly ReplyEntry[],
 ): MappedPrefix => {
   const applied: Move[] = [];
-  const illegalIndices: ReplyEntry[] = [];
   let now = at;
-  let stopped = false;
-  for (const index of indices) {
-    if (now.winner !== undefined) break;
-    if (stopped) {
-      illegalIndices.push(index);
-      continue;
-    }
+  for (const [k, entry] of indices.entries()) {
     // P109 D8: an offer row or a step object, checked against the position now.
-    const mapped = resolveEntry(offer, index);
+    const mapped = resolveEntry(offer, entry);
     if (mapped === undefined || !stepIsLegalNow(rules, now, mapped)) {
-      stopped = true;
-      illegalIndices.push(index);
-      continue;
+      return {
+        at: now,
+        applied,
+        refusal: explainRefusal(rules, offer, now, entry, k, indices.length),
+      };
     }
     now = rules.apply(now, mapped);
     applied.push(mapped);
+    if (now.winner !== undefined) {
+      return { at: now, applied, matchEnded: ignoredAfter(k, indices.length, now.winner) };
+    }
   }
-  return { at: now, applied, illegalIndices };
+  return { at: now, applied };
 };
 
 const commitPrefix = (ctx: SeatTurnCtx, mapped: MappedPrefix, moves: Move[]): GameState => {
@@ -473,6 +510,22 @@ type AfterPrefix =
     }
   | { readonly kind: 'continue'; readonly at: GameState; readonly lastError: string | undefined };
 
+const refusalSentence = (mapped: MappedPrefix, endTurn: boolean): string | undefined => {
+  if (mapped.refusal === undefined) return undefined;
+  return formatRefusal(mapped.refusal, {
+    kind: 'byok',
+    endTurnIgnored: endTurn,
+  });
+};
+
+const matchEndedError = (mapped: MappedPrefix): string | undefined => {
+  // Stryker disable next-line ConditionalExpression -- `applyMappedPrefix` returns `matchEnded` for every applied match-ending entry; `formatMatchEnded` maps an empty `ignored` range to no note. Condition→false cannot occur with `matchEnded` absent at a match end.
+  if (mapped.matchEnded === undefined) return undefined;
+  const note = formatMatchEnded(mapped.matchEnded.entry, mapped.matchEnded.winner, mapped.matchEnded.ignored);
+  if (note !== '') return note;
+  return undefined;
+};
+
 const afterPrefix = (
   ctx: SeatTurnCtx,
   parsed: ParsedMoveBatch,
@@ -480,42 +533,24 @@ const afterPrefix = (
   moves: Move[],
 ): AfterPrefix => {
   const at = mapped.at;
-  const tailError =
-    mapped.illegalIndices.length > 0
-      ? `illegal tail indices: ${mapped.illegalIndices.map((entry) => JSON.stringify(entry)).join(', ')}`
-      : undefined;
   if (at.winner !== undefined) {
-    return { kind: 'stop', at, lastError: tailError, fellBack: false };
+    return { kind: 'stop', at, lastError: matchEndedError(mapped), fellBack: false };
   }
+  const sentence = refusalSentence(mapped, parsed.endTurn);
   if (mapped.applied.length === 0) {
-    if (parsed.endTurn && mapped.illegalIndices.length === 0) {
-      return {
-        kind: 'stop',
-        at: forceEndTurn(ctx, at, moves),
-        lastError: tailError,
-        fellBack: false,
-      };
+    if (parsed.endTurn && mapped.refusal === undefined) {
+      return { kind: 'stop', at: forceEndTurn(ctx, at, moves), lastError: sentence, fellBack: false };
     }
-    return {
-      kind: 'stop',
-      at: greedyRemainder(ctx, at, moves),
-      lastError: tailError,
-      fellBack: true,
-    };
+    return { kind: 'stop', at: greedyRemainder(ctx, at, moves), lastError: sentence, fellBack: true };
   }
-  if (mapped.illegalIndices.length > 0) {
-    return { kind: 'continue', at, lastError: tailError };
+  if (mapped.refusal !== undefined) {
+    return { kind: 'continue', at, lastError: sentence };
   }
   const remaining = movesForLlm(ctx.rules.legalMoves(at));
   if (remaining.length === 0 || parsed.endTurn) {
-    return {
-      kind: 'stop',
-      at: forceEndTurn(ctx, at, moves),
-      lastError: tailError,
-      fellBack: false,
-    };
+    return { kind: 'stop', at: forceEndTurn(ctx, at, moves), lastError: undefined, fellBack: false };
   }
-  return { kind: 'continue', at, lastError: tailError };
+  return { kind: 'continue', at, lastError: undefined };
 };
 
 export const playLlmBotTurn = async (
@@ -547,13 +582,16 @@ export const playLlmBotTurn = async (
   let completions = 0;
   let fellBack = false;
   let lastError: string | undefined;
+  let nextRefusal: string | undefined;
+  let refusalOwned = false;
   let promptTokens = 0;
   let completionTokens = 0;
   let lengthOuts = 0;
   let salvageParses = 0;
 
   while (at.winner === undefined && at.activePlayer === me) {
-    const offer = movesForLlm(rules.legalMoves(at));
+    const answered = rules.legalMoves(at);
+    const offer = movesForLlm(answered);
     if (offer.length === 0 || completions >= MAX_COMPLETIONS_PER_TURN) {
       at = forceEndTurn(ctx, at, moves);
       break;
@@ -561,7 +599,8 @@ export const playLlmBotTurn = async (
     if (completions === 7) console.warn('BYOK batch turn: 8th completion this seat-turn');
     completions += 1;
     const targets = syncTargetLocks(geometry, rules, at, me);
-    const prompt = buildUserPrompt(geometry, at, me, offer, config.reasoning, rules, targets, withTurnSoFar(geometry, about, state, moves));
+    const promptAbout = aboutForPrompt(withTurnSoFar(geometry, about, state, moves), nextRefusal, refusalOwned);
+    const prompt = buildUserPrompt(geometry, at, me, offer, config.reasoning, rules, targets, promptAbout);
     // P93 decision 14: the map rides on the first request of the seat-turn, as an MCP agent asks for "ascii" once per turn.
     const context = agentContext(prompt, geometry, at, me, completions === 1 ? 'ascii' : 'off');
     const fetched = await fetchLlmMoveBatch(config, agentPromptText(context), me, fetchImpl);
@@ -588,15 +627,19 @@ export const playLlmBotTurn = async (
       endTurn: parsed.endTurn,
       ...(parsedResult.plan !== undefined ? { plan: parsedResult.plan } : {}),
     });
-    const mapped = applyMappedPrefix(rules, at, offer, parsed.entries);
+    const mapped = applyMappedPrefix(rules, at, answered, parsed.entries);
     at = commitPrefix(ctx, mapped, moves);
     const decision = afterPrefix(ctx, parsed, mapped, moves);
     at = decision.at;
+    // A later clean reply does not wipe the latest refusal sentence (the turn's
+    // lastError). The next prompt's line is a separate field and does clear.
     if (decision.lastError !== undefined) lastError = decision.lastError;
     if (decision.kind === 'stop') {
       if (decision.fellBack) fellBack = true;
       break;
     }
+    refusalOwned = true;
+    nextRefusal = decision.lastError;
   }
 
   if (at.winner === undefined && at.activePlayer === me) {

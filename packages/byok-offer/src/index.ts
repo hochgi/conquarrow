@@ -85,3 +85,14 @@ export {
   type OfferSeatKind,
   type RecentLine,
 } from './about';
+export {
+  REFUSAL_ID_CAP,
+  REFUSAL_TEXT_CAP,
+  explainRefusal,
+  formatMatchEnded,
+  formatRefusal,
+  type RefusalCode,
+  type RefusalDetail,
+  type RefusalEcho,
+  type RefusalOutcome,
+} from './refusal';

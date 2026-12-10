@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endTurn } from '@conquarrow/contracts';
 import type { GameState, Move, StepMove } from '@conquarrow/contracts';
 import {
-  buildUserPrompt,
   movesForLlm,
   snapshotForPrompt,
   unusableReplyError,
@@ -19,7 +18,7 @@ import {
 import { playLlmBotTurn } from '../src/byokBot';
 import { chooseTurnGreedy } from '../src/botSearch';
 import * as botSearch from '../src/botSearch';
-import { clearTargetLocks, syncTargetLocks } from '../src/targets';
+import { clearTargetLocks } from '../src/targets';
 import {
   geometry,
   lastStepBoard,
@@ -91,20 +90,6 @@ const chainOf = (
   throw new Error('setup: no stack can step twice from where it landed');
 };
 
-/** The offer a later completion sends: no map, the position's legal steps. */
-const offerAt = (state: GameState): string => {
-  const me = state.activePlayer;
-  return buildUserPrompt(
-    geometry,
-    state,
-    me,
-    movesForLlm(rules.legalMoves(state)),
-    readyConfig().reasoning,
-    rules,
-    syncTargetLocks(geometry, rules, state, me),
-  );
-};
-
 const expectChat = (calls: readonly CompletionMessage[], count: number): void => {
   expect(calls).toHaveLength(count);
   expect(calls.map((call) => ({ method: call.method, path: call.path.endsWith('/chat/completions') }))).toEqual(
@@ -145,7 +130,12 @@ describe('SCENARIOS.md 6b — the BYOK seat keeps only a nonempty prefix', () =>
     expect(turn.moves).toEqual(chooseTurnGreedy(geometry, rules, state, me));
     expect(turn.llmFallbacks).toBe(1);
     expect(turn.llmHits).toBe(0);
-    expect(turn.lastError).toBe('illegal tail indices: 1000');
+    let last = -1;
+    for (const [index, move] of rules.legalMoves(state).entries()) if (move.kind === 'step') last = index;
+    const reason = `row 1000 is not in the offer (rows 0-${String(last)})`;
+    expect(turn.lastError).toBe(
+      `entry 0 of 1 (row 1000) is refused: ${reason}. Nothing was applied.`,
+    );
     expect(beam).not.toHaveBeenCalled();
   });
 
@@ -155,6 +145,13 @@ describe('SCENARIOS.md 6b — the BYOK seat keeps only a nonempty prefix', () =>
     const after = rules.apply(state, first);
     expect(offerSteps(after).length, 'setup: a legal step remains').toBeGreaterThan(0);
     const bad = overAllowance(first);
+    let reason = '';
+    try {
+      rules.apply(after, { kind: 'step', from: first.from, exit: first.exit, count: bad.count });
+    } catch (error) {
+      reason = error instanceof Error ? error.message : '';
+    }
+    const sentence = `entry 1 of 2 (step from=${bad.from} exit=${bad.exit} count=${String(bad.count)}) is refused: ${reason}. Entry 0 was applied; entry 1 and any after it were not. endTurn was not honoured.`;
     answerCompletion(rig, batch([index, bad], true));
     answerCompletion(rig, batch([], true));
     answerCompletion(rig, batch([], true));
@@ -168,8 +165,8 @@ describe('SCENARIOS.md 6b — the BYOK seat keeps only a nonempty prefix', () =>
     expect(turn.moves.at(-1)).toEqual(endTurn());
     expect(turn.llmFallbacks).toBe(0);
     expect(turn.llmHits).toBe(1);
-    expect(turn.lastError).toBe(`illegal tail indices: ${JSON.stringify(bad)}`);
-    expect(calls[1]?.user).toBe(offerAt(after));
+    expect(turn.lastError).toBe(sentence);
+    expect(calls[1]?.user).toContain(`Your last reply: ${sentence}`);
     expect(calls[1]?.user).toContain(
       JSON.stringify(snapshotForPrompt(geometry, after, me, movesForLlm(rules.legalMoves(after)))),
     );
@@ -184,6 +181,13 @@ describe('SCENARIOS.md 6b — the BYOK seat keeps only a nonempty prefix', () =>
     expect(lump, 'setup: the last legal step').toBeDefined();
     if (lump === undefined) return;
     const bad = overAllowance(lump);
+    const afterLump = rules.apply(state, lump);
+    let reason = '';
+    try {
+      rules.apply(afterLump, { kind: 'step', from: lump.from, exit: lump.exit, count: bad.count });
+    } catch (error) {
+      reason = error instanceof Error ? error.message : '';
+    }
     answerCompletion(rig, batch([lumpIndex, bad], true));
     answerCompletion(rig, batch([], true));
 
@@ -195,7 +199,9 @@ describe('SCENARIOS.md 6b — the BYOK seat keeps only a nonempty prefix', () =>
     expect(turn.state.activePlayer).not.toBe(me);
     expect(turn.llmFallbacks).toBe(0);
     expect(turn.llmHits).toBe(1);
-    expect(turn.lastError).toBe(`illegal tail indices: ${JSON.stringify(bad)}`);
+    expect(turn.lastError).toBe(
+      `entry 1 of 2 (step from=${bad.from} exit=${bad.exit} count=${String(bad.count)}) is refused: ${reason}. Entry 0 was applied; entry 1 and any after it were not. endTurn was not honoured.`,
+    );
   });
 
   it('6b else every entry is legal now: both steps in order, the second checked after the first', async () => {

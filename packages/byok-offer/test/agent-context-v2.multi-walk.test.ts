@@ -93,7 +93,7 @@ describe('E7 — resolveEntry', () => {
 describe('D8 — the batch rule says how', () => {
   it('names the step object and when entries are checked', () => {
     expect(BATCH_RULE).toBe(
-      'Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached; one that is not legal then spoils the reply.',
+      'Batch rule: an integer is a row of this offer; rows start where stacks stand now, and earlier steps in the reply do not update them. To walk a stack on from where it landed, give the step itself: {"from":"<arrow>","exit":"<arrow>","count":n}. Every entry is checked when it is reached. The first one that is not legal stops the reply there: the answer names it, says why, and says what was applied.',
     );
   });
 });

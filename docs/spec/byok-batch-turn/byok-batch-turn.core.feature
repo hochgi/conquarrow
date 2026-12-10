@@ -83,7 +83,7 @@ Feature: BYOK commits an ordered step batch per completion
       When playLlmBotTurn runs
       Then the first applied move is the step at L
       And index 99 was not applied
-      And lastError names the illegal index 99
+      And lastError is the refusal sentence naming entry 1, row 99, why it failed, and what was applied
       And fetch was called twice
       And the first completion's endTurn true was not honoured
       And llmHits is 1

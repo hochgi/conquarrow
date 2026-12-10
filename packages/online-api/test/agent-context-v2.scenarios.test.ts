@@ -303,22 +303,42 @@ describe('SCENARIOS.md 6a — the door is all or nothing', () => {
 
   it('6a alt an entry resolves to nothing: an unknown row writes nothing', async () => {
     await withRig(async (rig) => {
-      ready(rig);
+      const seeded = ready(rig);
+      const offer = rules.legalMoves(seeded.state);
+      let last = -1;
+      for (const [index, row] of offer.entries()) if (row.kind === 'step') last = index;
+      const reason = `row 1000 is not in the offer (rows 0-${String(last)})`;
       const result = await move(rig, { moves: [1000], endTurn: false });
-      expect(toolJson(result)).toMatchObject({ error: 'an index is unknown or illegal now', stop: false });
+      expect(toolJson(result)).toMatchObject({
+        error: `entry 0 of 1 (row 1000) is refused: ${reason}. Nothing was applied; state and version are unchanged.`,
+        stop: false,
+        refused: { entry: 0, of: 1, submitted: 1000, code: 'unknown_row', reason, applied: 0 },
+      });
       wroteNothing(rig);
     });
   });
 
   it('6a alt an entry is not legal now: an earlier legal entry still writes nothing', async () => {
     await withRig(async (rig) => {
-      const { index, first } = ready(rig);
-      // The row is legal now. The following step is over the allowance, so the reply is spoiled.
+      const { state, index, first } = ready(rig);
+      // The row is legal now. The following step is over the allowance, so the reply stops there.
+      const bad = { ...stepObject(first), count: first.count + 99 };
+      const at = rules.apply(state, first);
+      let reason = '';
+      try {
+        rules.apply(at, { kind: 'step', from: first.from, exit: first.exit, count: bad.count });
+      } catch (error) {
+        reason = error instanceof Error ? error.message : '';
+      }
       const result = await move(rig, {
-        moves: [index, { ...stepObject(first), count: first.count + 99 }],
+        moves: [index, bad],
         endTurn: true,
       });
-      expect(toolJson(result)).toMatchObject({ error: 'an index is unknown or illegal now', stop: false });
+      expect(toolJson(result)).toMatchObject({
+        error: `entry 1 of 2 (step from=${bad.from} exit=${bad.exit} count=${String(bad.count)}) is refused: ${reason}. Nothing was applied; state and version are unchanged.`,
+        stop: false,
+        refused: { entry: 1, of: 2, code: 'rejected', reason, applied: 0 },
+      });
       wroteNothing(rig);
     });
   });
