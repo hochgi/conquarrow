@@ -493,6 +493,26 @@ describe('core scenarios end to end over the session', () => {
     expect(ready.controls.playing).toBe(false);
   });
 
+  it('C2 an online game just won: Watch replay goes to its replay hash, sends one export GET, opens paused at move 0', async () => {
+    const s = servicesOf();
+    const hashes: string[] = [];
+    const [offer] = entryOffers('hud', { board: { winner: 'C', log: fixtureLog(), online: { groupHash: G, gameNumber: N } } }, VIEWER_CONFIG);
+    if (offer === undefined) throw new Error('no offer');
+    watch({ hash: { get: () => '', set: (h) => hashes.push(h) }, handoff: createHandoff() })(offer.target);
+    expect(hashes).toEqual([formatReplayHash(G, N)]);
+    const route = parsePagesHash(hashes[0] ?? '');
+    if (route.kind !== 'replay') throw new Error(`not a replay route: ${route.kind}`);
+    const session = createReplaySession(route, s.services);
+    const view = session.getSnapshot();
+    if (view.kind !== 'viewer') throw new Error('no viewer');
+    await settle();
+    s.timers.drainSlices();
+    expect(s.fetches).toEqual(['grp/4']);
+    const ready = readyOf(view.controller.getSnapshot());
+    expect(ready.moveLine).toBe('Move 0 of 30');
+    expect(ready.controls.playing).toBe(false);
+  });
+
   it('C5 a local export file opens at move 0 with the seat labels from its seats', async () => {
     const s = servicesOf();
     const session = createReplaySession(LOCAL, s.services);
