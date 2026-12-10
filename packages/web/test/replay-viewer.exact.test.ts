@@ -10,7 +10,7 @@ import type { PlayerId } from '@conquarrow/contracts';
 import { makeLayout, makeMatch as openTimelineMatch } from '@conquarrow/geometry-tiling';
 import { createViewport } from '../src/viewport';
 import { arrowCentroid } from '../src/replay-viewer/camera';
-import { VIEWER_CONFIG } from '../src/replay-viewer/config';
+import { VIEWER_CONFIG, type Pace } from '../src/replay-viewer/config';
 import { initialModel } from '../src/replay-viewer/machine';
 import { samePace } from '../src/replay-viewer/pacing';
 import { parseReplaySource, type ReplayRecord } from '../src/replay-viewer/source';
@@ -72,6 +72,15 @@ describe('predicates, on the inputs where their branches disagree', () => {
     expect(samePace(turns, turns)).toBe(true);
     expect(samePace(turns, rate)).toBe(false);
     expect(samePace(rate, turns)).toBe(false);
+  });
+
+  it('samePace compares kinds, not a rate a turns pace happens to carry', () => {
+    const rate = { kind: 'rate', rate: 2 } as const;
+    const wideTurns = { kind: 'turns' as const, rate: 2 };
+    const turnsCarryingRate: Pace = wideTurns;
+    expect(turnsCarryingRate.kind).toBe('turns');
+    expect(samePace(rate, turnsCarryingRate)).toBe(false);
+    expect(samePace(turnsCarryingRate, rate)).toBe(false);
   });
 
   it('arrowCentroid is the mean of a known polygon, not of its negation', () => {
