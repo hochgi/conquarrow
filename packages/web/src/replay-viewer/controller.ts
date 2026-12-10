@@ -9,7 +9,7 @@
 import type { Viewport } from '../viewport';
 import { initialModel, update, type MachineEnv, type ViewerEffect, type ViewerModel, type ViewerMsg } from './machine';
 import type { ReplaySource } from './sources';
-import { extendTimeline, isComplete } from './timeline';
+import { extendTimeline, isComplete, type Timeline } from './timeline';
 
 /** Timer handles are opaque. */
 export type TimerHandle = unknown;
@@ -50,8 +50,8 @@ export const createViewerController = <V>(args: ControllerArgs<V>): ViewerContro
   let sliceHandle: TimerHandle;
 
   const runSlice = (): void => {
-    const timeline = model.timeline;
-    if (timeline === undefined) return;
+    // A slice is asked for only once a log has opened, and a timeline, once set, stays.
+    const timeline = model.timeline as Timeline;
     const start = ports.now();
     let next = extendTimeline(timeline, env.deps, env.config, 1);
     while (!isComplete(next) && ports.now() - start < env.config.sliceMs) {

@@ -130,6 +130,33 @@ describe('ViewerControls', () => {
     });
     expect(sent).toEqual([{ type: 'act', action: { type: 'setPace', pace: { kind: 'rate', rate: 2 } } }]);
   });
+
+  it('S3: a speed value outside the pace list (an edited page) sends nothing and throws nothing', () => {
+    render(createElement(ViewerControls, { controls: controls(), dispatch }));
+    const select = host.querySelector('select');
+    if (select === null) throw new Error('no select');
+    const stray = document.createElement('option');
+    stray.value = '9';
+    select.append(stray);
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent): void => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    try {
+      act(() => {
+        select.value = '9';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    } catch (e) {
+      errors.push(e);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+    expect(sent).toEqual([]);
+  });
 });
 
 const rows: readonly FeedRow[] = [
@@ -218,8 +245,13 @@ describe('ReplayViewer, ready screen', () => {
       caption: 'Player B attacked',
       endLine: 'Player B wins.',
       progress: { buffered: 5, total: 12 },
+      notices: ['The log stops at move 5.', 'This game is in progress.'],
     };
     render(createElement(ReplayViewer, { view: full, dispatch, statics, onOpenFile: noFile }));
+    expect([...host.querySelectorAll('.replay-notice')].map((n) => [n.getAttribute('role'), n.textContent])).toEqual([
+      ['note', 'The log stops at move 5.'],
+      ['note', 'This game is in progress.'],
+    ]);
     expect(host.querySelector('.replay-loading')?.textContent).toBe('Loading moves…');
     expect(host.querySelector('.replay-caption')?.textContent).toBe('Player B attacked');
     expect(host.querySelector('.replay-end')?.textContent).toBe('Player B wins.');

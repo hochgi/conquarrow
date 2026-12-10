@@ -19,6 +19,7 @@ import {
   browserHash,
   browserLastMatch,
   browserServices,
+  subscribeHash,
   hudReplay,
   lobbyReplay,
   replayHandoff,
@@ -503,6 +504,18 @@ describe('browser ports (browser.ts)', () => {
     window.localStorage.setItem(LAST_MATCH_STORAGE_KEY, 'x');
     expect(browserLastMatch.read()).toBe('x');
     expect(window.localStorage.getItem(LAST_MATCH_STORAGE_KEY)).toBe('x');
+  });
+
+  it('subscribeHash calls the listener on each hashchange until unsubscribed', () => {
+    let calls = 0;
+    const unsubscribe = subscribeHash(() => {
+      calls += 1;
+    });
+    window.dispatchEvent(new Event('hashchange'));
+    expect(calls).toBe(1);
+    unsubscribe();
+    window.dispatchEvent(new Event('hashchange'));
+    expect(calls).toBe(1);
   });
 
   it('lobbyReplay offers the last match only when one is saved, and watch hands it over', () => {

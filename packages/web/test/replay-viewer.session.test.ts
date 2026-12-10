@@ -333,6 +333,19 @@ describe('the route session (E47, E49, S7.2)', () => {
     expect(broken.getSnapshot()).toEqual({ kind: 'picker', hasLastMatch: false });
   });
 
+  it('opening the picker target from a picker keeps the picker and sends nothing', () => {
+    const s = servicesOf();
+    const session = createReplaySession(LOCAL, s.services);
+    let notified = 0;
+    session.subscribe(() => {
+      notified += 1;
+    });
+    session.openTarget({ kind: 'picker' });
+    expect(session.getSnapshot()).toEqual({ kind: 'picker', hasLastMatch: false });
+    expect(notified).toBe(0);
+    expect(s.fetches).toEqual([]);
+  });
+
   it('a picker handoff shows the picker too', () => {
     const handoff = createHandoff();
     handoff.put({ kind: 'picker' });

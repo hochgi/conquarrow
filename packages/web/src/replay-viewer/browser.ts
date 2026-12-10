@@ -16,13 +16,21 @@ import { boardSize } from './camera';
 import { VIEWER_CONFIG } from './config';
 import { createHandoff, entryOffers, watch, type HashPort, type ReplayEntryProps } from './entry';
 import type { ViewerServices } from './session';
-import { createExportCache, type LastMatchPort } from './sources';
+import { createExportCache, lastMatchSaved, type LastMatchPort } from './sources';
 
 export const browserHash: HashPort = {
   get: () => window.location.hash,
   set: (hash) => {
     window.location.hash = hash;
   },
+};
+
+/** `useSyncExternalStore`'s subscribe for `location.hash`. */
+export const subscribeHash = (listener: () => void): (() => void) => {
+  window.addEventListener('hashchange', listener);
+  return () => {
+    window.removeEventListener('hashchange', listener);
+  };
 };
 
 export const browserLastMatch: LastMatchPort = {
@@ -35,17 +43,9 @@ export const exportCache = createExportCache();
 
 export const watchReplay = watch({ hash: browserHash, handoff: replayHandoff });
 
-const lastMatchSaved = (): boolean => {
-  try {
-    return browserLastMatch.read() !== undefined;
-  } catch {
-    return false;
-  }
-};
-
 /** The lobby's *Open a log file…* and *Review last match*. */
 export const lobbyReplay = (): ReplayEntryProps => ({
-  offers: entryOffers('lobby', { hasLastMatch: lastMatchSaved() }, VIEWER_CONFIG),
+  offers: entryOffers('lobby', { hasLastMatch: lastMatchSaved(browserLastMatch) }, VIEWER_CONFIG),
   onWatch: watchReplay,
 });
 

@@ -257,6 +257,8 @@ describe('keys (E41)', () => {
 
   it('focusKindOf', () => {
     expect(focusKindOf(null)).toBe('none');
+    expect(focusKindOf(undefined)).toBe('none');
+    expect(focusKindOf('INPUT')).toBe('none');
     expect(focusKindOf({ tagName: 'INPUT' })).toBe('field');
     expect(focusKindOf({ tagName: 'SELECT' })).toBe('field');
     expect(focusKindOf({ tagName: 'TEXTAREA' })).toBe('field');

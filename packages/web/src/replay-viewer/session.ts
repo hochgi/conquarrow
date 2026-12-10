@@ -17,6 +17,7 @@ import { createViewerController, type TimerHandle, type ViewerController } from 
 import type { Handoff, HashPort, ReplayTarget } from './entry';
 import {
   fileSource,
+  lastMatchSaved,
   lastMatchSource,
   liveSource,
   onlineSource,
@@ -76,13 +77,7 @@ export const createReplaySession = (route: ReplayRoute, services: ViewerServices
   let wasSignedIn: boolean | undefined;
   let disposed = false;
 
-  const hasLastMatch = (): boolean => {
-    try {
-      return services.lastMatch.read() !== undefined;
-    } catch {
-      return false;
-    }
-  };
+  const hasLastMatch = (): boolean => lastMatchSaved(services.lastMatch);
 
   const notify = (): void => {
     for (const listener of [...listeners]) listener();
@@ -119,7 +114,7 @@ export const createReplaySession = (route: ReplayRoute, services: ViewerServices
     notify();
   };
 
-  const sourceOf = (target: ReplayTarget): ReplaySource | undefined => {
+  const sourceOf = (target: Exclude<ReplayTarget, { readonly kind: 'picker' }>): ReplaySource => {
     switch (target.kind) {
       case 'online':
         return onlineSource(services, config, target.groupHash, target.gameNumber);
@@ -127,14 +122,11 @@ export const createReplaySession = (route: ReplayRoute, services: ViewerServices
         return liveSource(target.log, config);
       case 'last-match':
         return lastMatchSource(services.lastMatch, config);
-      case 'picker':
-        return undefined;
     }
   };
 
   const openTarget = (target: ReplayTarget): void => {
-    const source = sourceOf(target);
-    if (source !== undefined) open(source, 0);
+    if (target.kind !== 'picker') open(sourceOf(target), 0);
   };
 
   if (route.kind === 'replay') {

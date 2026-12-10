@@ -174,9 +174,9 @@ describe('playing (S3.3–S3.8)', () => {
     expect(run(m, { type: 'tick' })).toEqual({ model: { ...m, tickPending: false }, effects: [] });
     const loading = { ...start(), tickPending: true, cursor: { ...start().cursor, playing: true } };
     expect(run(loading, { type: 'tick' })).toEqual({ model: { ...loading, tickPending: false }, effects: [] });
-    const errored = { ...ready(), phase: 'error' as const, tickPending: true, cursor: { ...ready().cursor, playing: true } };
-    expect(run(errored, { type: 'tick' }).model.cursor.cursor).toBe(0);
-    expect(run(errored, { type: 'tick' }).effects).toEqual([]);
+    const failed = run(start(), { type: 'loaded', result: { ok: false, error: { code: 'failed' } } }).model;
+    const errored = { ...failed, tickPending: true, cursor: { ...failed.cursor, playing: true } };
+    expect(run(errored, { type: 'tick' })).toEqual({ model: { ...errored, tickPending: false }, effects: [] });
   });
 
   it('pause cancels the pending tick; play while playing asks for nothing', () => {
@@ -204,8 +204,9 @@ describe('playing (S3.3–S3.8)', () => {
     expect(s.effects).toEqual([{ kind: 'cancelTick' }]);
     expect(s.model).toMatchObject({ tickPending: false, cursor: { cursor: 12, playing: false } });
     expect(run(start(), play)).toEqual({ model: start(), effects: [] });
-    const errored = { ...ready(), phase: 'error' as const };
+    const errored = run(start(), { type: 'loaded', result: { ok: false, error: { code: 'failed' } } }).model;
     expect(run(errored, play)).toEqual({ model: errored, effects: [] });
+    expect(run(errored, { type: 'act', action: { type: 'step', by: 1 } })).toEqual({ model: errored, effects: [] });
   });
 
   it('play with no tick pending but nothing to play schedules nothing', () => {
@@ -221,6 +222,25 @@ describe('playing (S3.3–S3.8)', () => {
     expect(same.model.camera).toBe(far.camera);
     const toggled = run(far, { type: 'act', action: { type: 'toggleFollow' } });
     expect(toggled.model.camera).toBe(far.camera);
+  });
+
+  it('follow: an act that keeps the frame leaves an off-screen camera where it is', () => {
+    const at5 = run(ready(), { type: 'act', action: { type: 'seek', to: 5 } }).model;
+    const far = { ...at5, camera: { ...at5.camera, viewport: { ...at5.camera.viewport, cx: 1000, cy: 1000 } } };
+    // The same frame reached by a move would recentre: the camera is off the move.
+    const there = run(far, { type: 'act', action: { type: 'step', by: 1 } }, { type: 'act', action: { type: 'step', by: -1 } });
+    expect(there.model.camera.viewport.cx).not.toBe(1000);
+    const paced = run(far, { type: 'act', action: { type: 'setPace', pace: { kind: 'turns' } } });
+    expect(paced.model.cursor.cursor).toBe(5);
+    expect(paced.model.camera).toBe(far.camera);
+  });
+
+  it('an act that neither moves, pauses nor changes pace keeps the pending tick and asks for nothing', () => {
+    const p = run(ready(), play).model;
+    expect(p.tickPending).toBe(true);
+    const followed = run(p, { type: 'act', action: { type: 'toggleFollow' } });
+    expect(followed.effects).toEqual([]);
+    expect(followed.model).toMatchObject({ tickPending: true, cursor: { playing: true, follow: false } });
   });
 });
 

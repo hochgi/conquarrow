@@ -25,8 +25,8 @@ export interface KeyInput {
 const FIELDS: ReadonlySet<unknown> = new Set(['INPUT', 'SELECT', 'TEXTAREA']);
 
 /** The focus kind of an element, from its tag name. */
-export const focusKindOf = (element: { readonly tagName?: unknown } | null): FocusKind => {
-  const tag = element?.tagName;
+export const focusKindOf = (target: unknown): FocusKind => {
+  const tag = (target as { readonly tagName?: unknown } | null | undefined)?.tagName;
   if (FIELDS.has(tag)) return 'field';
   return tag === 'BUTTON' ? 'button' : 'none';
 };
@@ -48,9 +48,6 @@ export interface KeyEventLike {
   preventDefault(): void;
 }
 
-const tagOf = (target: unknown): { readonly tagName?: unknown } | null =>
-  typeof target === 'object' && target !== null ? target : null;
-
 /** A key on the viewer: dispatch its command and keep the browser from acting on it. */
 export const handleViewerKey = (
   event: KeyEventLike,
@@ -64,7 +61,7 @@ export const handleViewerKey = (
       ctrlKey: event.ctrlKey,
       altKey: event.altKey,
       metaKey: event.metaKey,
-      focus: focusKindOf(tagOf(event.target)),
+      focus: focusKindOf(event.target),
     },
     bindings,
   );

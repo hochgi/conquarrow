@@ -16,10 +16,16 @@ import type { KeyCommand, ViewerConfig } from './config';
 import { initialCursor, reduceCursor, tickTarget, type CursorAction, type CursorBounds, type CursorState } from './cursor';
 import { samePace, tickDelayMs } from './pacing';
 import type { LoadError, LoadResult } from './sources';
-import { bufferedOf, isComplete, openTimeline, type Timeline, type TimelineDeps } from './timeline';
+import { bufferedOf, isComplete, openTimeline, type Frame, type Timeline, type TimelineDeps } from './timeline';
 
 export type ViewerPhase = 'loading' | 'error' | 'ready' | 'disposed';
 
+/**
+ * One representation per fact: `timeline` is set from the moment a log opens
+ * (phase `ready`, then `disposed`) and never before; `error` is set exactly while
+ * the phase is `error`. The handlers read those fields, not the phase, so no
+ * check is a second copy of another.
+ */
 export interface ViewerModel {
   readonly phase: ViewerPhase;
   readonly error?: LoadError;
@@ -90,14 +96,13 @@ export const boundsOf = (timeline: Timeline): CursorBounds => ({
 /** The frame on screen: the cursor, or the last buffered frame while it loads. */
 export const shownFrame = (timeline: Timeline, cursor: number): number => Math.min(cursor, bufferedOf(timeline));
 
-const delayOf = (timeline: Timeline, cursor: CursorState, config: ViewerConfig): number => {
-  const frame = timeline.frames[shownFrame(timeline, cursor.cursor)];
-  return frame === undefined ? config.timing.floorMs : tickDelayMs(frame, timeline.record.moves[cursor.cursor], cursor.pace, config);
-};
+// Frames only grow from frame 0 (`openTimeline`), and `shownFrame` is at most the last built one.
+const delayOf = (timeline: Timeline, cursor: CursorState, config: ViewerConfig): number =>
+  tickDelayMs(timeline.frames[shownFrame(timeline, cursor.cursor)] as Frame, timeline.record.moves[cursor.cursor], cursor.pace, config);
 
 const fitted = (timeline: Timeline, camera: CameraState, env: MachineEnv): CameraState => {
-  const state = timeline.frames[0]?.state;
-  const arrows = state === undefined ? [] : [...state.groups.keys(), ...state.territory.keys()];
+  const state = (timeline.frames[0] as Frame).state;
+  const arrows = [...state.groups.keys(), ...state.territory.keys()];
   const { width, height } = camera.viewport;
   return {
     ...camera,
@@ -164,7 +169,7 @@ const built = (model: ViewerModel, timeline: Timeline, env: MachineEnv): Step =>
 const tick = (model: ViewerModel, env: MachineEnv): Step => {
   const timeline = model.timeline;
   const idle = { ...model, tickPending: false };
-  if (timeline === undefined || model.phase !== 'ready' || !model.cursor.playing) return same(idle);
+  if (timeline === undefined || !model.cursor.playing) return same(idle);
   const bounds = boundsOf(timeline);
   // E32: never outrun the buffer; the next slice resumes playback.
   if (tickTarget(model.cursor, bounds) > bufferedOf(timeline)) return same(idle);
@@ -174,7 +179,7 @@ const tick = (model: ViewerModel, env: MachineEnv): Step => {
 
 const act = (model: ViewerModel, action: CursorAction, env: MachineEnv): Step => {
   const timeline = model.timeline;
-  if (timeline === undefined || model.phase !== 'ready') return same(model);
+  if (timeline === undefined) return same(model);
   const before = model.cursor;
   const cursor = reduceCursor(before, action, boundsOf(timeline));
   let next: ViewerModel = { ...model, cursor };
@@ -183,7 +188,7 @@ const act = (model: ViewerModel, action: CursorAction, env: MachineEnv): Step =>
   const cancel = model.tickPending && (!cursor.playing || restart);
   const effects: ViewerEffect[] = cancel ? [{ kind: 'cancelTick' }] : [];
   if (cancel) next = { ...next, tickPending: false };
-  if (!restart) return { model: next, effects };
+  // Every cursor move pauses, so a viewer still playing is on the same frame; resume asks for a tick only when none is pending.
   const resumed = resume(next, timeline, env);
   return { model: resumed.model, effects: [...effects, ...resumed.effects] };
 };
@@ -229,11 +234,11 @@ export const update = (model: ViewerModel, msg: ViewerMsg, env: MachineEnv): Ste
     case 'loaded':
       return loaded(model, msg.result, env);
     case 'signedIn':
-      return model.phase === 'error' && model.error?.code === 'unauthorized' && !model.retried
+      return model.error?.code === 'unauthorized' && !model.retried
         ? reload(model, true)
         : same(model);
     case 'retry':
-      return model.phase === 'error' && model.error?.code === 'failed' ? reload(model, model.retried) : same(model);
+      return model.error?.code === 'failed' ? reload(model, model.retried) : same(model);
     case 'signIn':
       return { model, effects: [{ kind: 'signIn' }] };
     case 'leave':

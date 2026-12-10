@@ -107,6 +107,15 @@ export interface LastMatchPort {
   read(): string | undefined;
 }
 
+/** E47: whether the slot holds a match; a storage that throws counts as empty. */
+export const lastMatchSaved = (port: LastMatchPort): boolean => {
+  try {
+    return port.read() !== undefined;
+  } catch {
+    return false;
+  }
+};
+
 export const lastMatchSource = (port: LastMatchPort, config: ViewerConfig): ReplaySource => ({
   kind: 'last-match',
   load: () => {
