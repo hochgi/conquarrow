@@ -84,7 +84,7 @@ describe('E6: versions', () => {
   it('online formatVersion 1 is a record and reads seat kind bot as heuristic', () => {
     const r = ok(parse(onlineDoc({ formatVersion: 1, seats: [{ seat: 1, player: 'B', kind: 'bot', name: 'AI' }] })));
     expect(r.format).toBe('online-export');
-    expect(r.seats).toEqual([{ player: 'B', kind: 'heuristic', name: 'AI' }]);
+    expect(r.seats).toStrictEqual([{ player: 'B', kind: 'heuristic', name: 'AI' }]);
   });
 
   it('online formatVersion 2 and local formatVersion 2 are records; raw version 1 is a record', () => {
@@ -249,7 +249,7 @@ describe('labels are lenient (E22, invariant 18)', () => {
         }),
       ),
     );
-    expect(r.seats).toEqual([
+    expect(r.seats).toStrictEqual([
       { player: 'A' },
       { player: 'C', kind: 'agent', owner: 'Ada' },
       { player: 'B', kind: 'byok', name: 'AI', model: 'gpt-x' },

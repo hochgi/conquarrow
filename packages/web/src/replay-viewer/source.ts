@@ -121,8 +121,9 @@ const SEAT_KINDS: Readonly<Record<string, ReplaySeatKind>> = {
 
 const seatOf = (raw: unknown): ReplaySeat | undefined => {
   const s = asObject(raw);
-  const player = asText(s?.['player']);
-  if (s === undefined || player === undefined) return undefined;
+  if (s === undefined) return undefined;
+  const player = asText(s['player']);
+  if (player === undefined) return undefined;
   const kind = SEAT_KINDS[String(s['kind'])];
   const name = asText(s['name']);
   const owner = asText(s['owner']);

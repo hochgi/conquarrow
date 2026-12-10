@@ -141,7 +141,8 @@ const named = (value: string | null | undefined): string => value ?? 'none';
 export const divergence = (timeline: Timeline): readonly string[] => {
   const { record, stop } = timeline;
   const last = timeline.frames[timeline.length]?.state;
-  if (last === undefined || !isComplete(timeline) || stop !== undefined || record.fault !== undefined) return [];
+  // A frame at `length` exists exactly when every frame up to it is built.
+  if (last === undefined || stop !== undefined || record.fault !== undefined) return [];
   const { winner, activePlayer, turns } = record.declared;
   const actualTurns = (timeline.turnOf[timeline.length] as number) - 1;
   const out: string[] = [];

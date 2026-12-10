@@ -167,17 +167,17 @@ describe('labels (E22, E23, E27)', () => {
       ]),
       players,
     );
-    expect(views).toEqual([
+    expect(views).toStrictEqual([
       { letter: 'A', label: 'Player A' },
       { letter: 'B', label: 'AI', badge: 'AI (BYOK)', model: 'gpt-x' },
       { letter: 'C', label: 'Agent', badge: 'Agent' },
     ]);
-    expect(seatViewsOf(seats([{ player: 'A', kind: 'heuristic' }]), players)[0]).toEqual({
+    expect(seatViewsOf(seats([{ player: 'A', kind: 'heuristic' }]), players)[0]).toStrictEqual({
       letter: 'A',
       label: 'AI',
       badge: 'AI',
     });
-    expect(seatViewsOf(seats([{ player: 'B', kind: 'byok' }]), players)[1]).toEqual({
+    expect(seatViewsOf(seats([{ player: 'B', kind: 'byok' }]), players)[1]).toStrictEqual({
       letter: 'B',
       label: 'AI',
       badge: 'AI (BYOK)',

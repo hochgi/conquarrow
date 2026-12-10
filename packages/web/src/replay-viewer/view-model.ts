@@ -232,10 +232,11 @@ const readyView = (model: ViewerModel, timeline: Timeline, statics: ViewStatics)
 };
 
 export const viewOf = (model: ViewerModel, statics: ViewStatics): ViewerView => {
-  if (model.phase === 'error' && model.error !== undefined) {
+  // `error` is set exactly while the phase is `error` (machine.ts).
+  if (model.error !== undefined) {
     return { screen: 'error', text: errorText(model.error), actions: errorActions(model.error, statics.source) };
   }
   const timeline = model.timeline;
-  if (model.phase !== 'ready' || timeline === undefined) return { screen: 'loading', text: COPY.opening };
+  if (timeline === undefined) return { screen: 'loading', text: COPY.opening };
   return readyView(model, timeline, statics);
 };
