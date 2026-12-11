@@ -284,6 +284,18 @@ detailed form of an item; this file is the short list and the order.
 
 ## Online
 
+- **Replay viewer (P119), implemented, awaiting review.** A read-only viewer for
+  finished and archived games, online (the existing export) and local (a file,
+  the last match). [P119](packets/P119-replay-viewer.md); Gilad decided all six questions on
+  2026-12-10 as recommended. Not in v1, each its own later packet: battle
+  and closure animations (reuse `presentSteps` for one forward step), agent
+  `why` / `plan` in the feed (the export already carries them for finished
+  games), a `Cache-Control` header for a finished game's export, and moving
+  `App.tsx`'s pointer handlers into the viewer's pure `camera.ts`. Found while
+  testing: `playtest-2026-11-03` no longer replays past move 265 under today's
+  rules (the viewer shows the stop).
+  Replaces the parked *Replay button* wish in
+  [P20](packets/P20-deferred-online-followons.md).
 - **Online shell UX from playtest P95 (R3).** Seat names and kinds in the
   shell and "your agent" on the owner's seat ship in P105 (issue #119).
   P101 ships the thinking indicator. P102 greys a lost seat in the in-game

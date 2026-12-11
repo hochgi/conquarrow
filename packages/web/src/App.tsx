@@ -185,6 +185,7 @@ import { spawnerInfoAt } from './spawnerInfo';
 import { SpawnerTip } from './SpawnerTip';
 import type { Viewport } from './viewport';
 import { ZOOM, centerOn, createViewport, panBy, resize, toScreen, zoomAt } from './viewport';
+import { hudReplay, lobbyReplay, watchReplay } from './replay-viewer/browser';
 import { LESSONS, lessonById } from './tutorial/catalogue';
 import { firstRunCardVisible, practiceBoard } from './tutorial/chrome';
 import { decorateInputMode, restrictionFor } from './tutorial/restrict';
@@ -2077,6 +2078,7 @@ export const App = (): ReactElement => {
                 onHide: (groupHash, gameNumber, hidden) => {
                   void host.adapter().hideGame(groupHash, gameNumber, hidden).then(refresh);
                 },
+                onWatch: watchReplay,
                 inviteName,
                 onInviteName: (name) => {
                   setInviteName(name);
@@ -2098,6 +2100,7 @@ export const App = (): ReactElement => {
               },
             })}
         {...(resume === undefined ? {} : { resume })}
+        replay={lobbyReplay()}
       />
     );
   }
@@ -2492,6 +2495,7 @@ export const App = (): ReactElement => {
             });
         }}
         onNewMatch={returnToLobby}
+        replay={hudReplay({ winner: state.winner, online: onlinePlayRef.current, log })}
         illegal={host?.illegal() ?? exportNote ?? submitNoteText}
         // Stryker disable all -- no DOM harness; gameSignIn is the tested gameSignInNote, and the tap forwards to the host's promptSignIn, covered by the online-gis tests.
         {...(gameSignIn === undefined

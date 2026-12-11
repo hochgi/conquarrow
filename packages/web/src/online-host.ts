@@ -19,7 +19,7 @@ import type {
   PlannedSeatKind,
 } from '@conquarrow/contracts';
 import { parsePagesHash } from './online-hash';
-import { createOnlinePages, occupiesHumanChair } from './online-pages';
+import { createOnlinePages, occupiesHumanChair, type WebPagesPort } from './online-pages';
 import { parseLibraryChanged, parseStateChanged } from './online-parse';
 import { readUsableSessionToken } from './online-session';
 import { submitNote } from './online-submit';
@@ -61,7 +61,12 @@ const isGameRead = (method: string, path: string): boolean =>
 
 const is2xx = (status: number): boolean => status >= 200 && status < 300;
 
-export const createOnlineHost = (deps: OnlineHostDeps): OnlineHostPort => {
+/** The web host: the contracts port, with the web adapter (P119 `fetchExport`). */
+export interface WebOnlineHost extends OnlineHostPort {
+  readonly adapter: () => WebPagesPort;
+}
+
+export const createOnlineHost = (deps: OnlineHostDeps): WebOnlineHost => {
   let mode: PagesLobbyMode = 'local';
   let illegalMsg: string | undefined;
   let inviteGoneFlag = false;

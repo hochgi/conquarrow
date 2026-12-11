@@ -9,6 +9,9 @@ import type {
 } from '@conquarrow/contracts';
 import { DELETE_GAME_CONFIRM, GAME_NAME_MAX } from '@conquarrow/contracts';
 import { styleFor } from './colors';
+import { VIEWER_CONFIG } from './replay-viewer/config';
+import { entryOffers, type ReplayEntryProps, type ReplayTarget } from './replay-viewer/entry';
+import { ReplayOffers } from './replay-viewer/ReplayOffers';
 import { testByokConnection } from './byokBot';
 import { DEFAULT_BYOK, isByokReady } from './byokConfig';
 import { rosterLabel } from './seatLabel';
@@ -73,6 +76,8 @@ export interface LobbyOnline {
   readonly onRename: (groupHash: string, gameNumber: string, name: string) => Promise<boolean>;
   readonly onDelete: (groupHash: string, gameNumber: string) => void;
   readonly onHide: (groupHash: string, gameNumber: string, hidden: boolean) => void;
+  /** P119: *Watch* on a finished row. */
+  readonly onWatch?: (target: ReplayTarget) => void;
   /** P96 D6: the optional name the next invite is created with. */
   readonly inviteName: string;
   readonly onInviteName: (name: string) => void;
@@ -111,6 +116,8 @@ export interface LobbyProps {
   readonly onDismissLearnCard?: () => void;
   /** A local save waiting in the lobby. Omitted when there is nothing stored. */
   readonly resume?: LobbyResume;
+  /** P119: *Open a log file…* and *Review last match*, from `entryOffers`. */
+  readonly replay?: ReplayEntryProps;
 }
 
 const PLACEMENT_BLURB: Record<PlaytestPlayerCount, string> = {
@@ -148,6 +155,7 @@ export const Lobby = ({
   learnCardVisible,
   onDismissLearnCard,
   resume,
+  replay,
 }: LobbyProps): ReactElement => {
   const incomplete = !seatPlanReady(plan);
   const onlineMode = online?.offered === true && online.mode === 'online';
@@ -471,6 +479,8 @@ export const Lobby = ({
 
         {resume === undefined ? null : <ResumeSave resume={resume} />}
 
+        {replay === undefined ? null : <ReplayOffers offers={replay.offers} onWatch={replay.onWatch} />}
+
         <button type="button" className="lobby-start" disabled={startDisabled} onClick={onStart}>
           Start match
         </button>
@@ -520,6 +530,8 @@ export interface LibraryActions {
   readonly onRename: (groupHash: string, gameNumber: string, name: string) => Promise<boolean>;
   readonly onDelete: (groupHash: string, gameNumber: string) => void;
   readonly onHide: (groupHash: string, gameNumber: string, hidden: boolean) => void;
+  /** P119: *Watch* on a finished row. Omitted, no row offers it. */
+  readonly onWatch?: (target: ReplayTarget) => void;
 }
 
 /** P96 D11: colour, label, "you", and a marker on the seat to move. */
@@ -696,6 +708,16 @@ const LibraryGameRow = ({
         </span>
       </button>
       <RowActions row={row} actions={actions} />
+      {actions.onWatch === undefined ? null : (
+        <ReplayOffers
+          offers={entryOffers(
+            'lobby-row',
+            { row: { status: row.status, groupHash: row.groupHash, gameNumber: row.gameNumber } },
+            VIEWER_CONFIG,
+          )}
+          onWatch={actions.onWatch}
+        />
+      )}
     </li>
   );
 };

@@ -31,7 +31,7 @@ import type {
 } from '@conquarrow/contracts';
 import { DELETE_GAME_CONFIRM, FINISHED_PAGE, normalizeGameName, onlinePlanProblem } from '@conquarrow/contracts';
 import { isOnlineEnvReady } from './online-env';
-import { copiedInviteUrl, formatGameHash, parsePagesHash } from './online-hash';
+import { copiedInviteUrl, formatGameHash, isReplayRoute, parsePagesHash } from './online-hash';
 import { CREATE_FAILED_COPY, createRefusedNote } from './online-shell-ui';
 import {
   asRecord,
@@ -59,6 +59,12 @@ import {
 } from './online-session';
 
 /** P95 D9: one POST is tried at most this many times. */
+/** P119 D11: the export answers that are not a 200 and not a 401. */
+const EXPORT_FAILURES: Readonly<Partial<Record<number, 'forbidden' | 'not-found'>>> = {
+  403: 'forbidden',
+  404: 'not-found',
+};
+
 export const SUBMIT_ATTEMPTS = 3;
 /** P95 D9: the wait before retry n is `SUBMIT_RETRY_MS × n`. */
 export const SUBMIT_RETRY_MS = 1000;
@@ -260,7 +266,25 @@ const callerIsToMove = (state: AdapterState): boolean => {
   );
 };
 
-export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
+/** P119 D11: the export of one game, or why it could not be read. */
+export type GameExportFetch =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: 'unauthorized' | 'forbidden' | 'not-found' | 'failed' };
+
+/**
+ * The web adapter: the contracts port plus what only the web viewer reads, so
+ * `packages/contracts` stays unchanged (P119).
+ */
+export interface WebPagesPort extends OnlinePagesPort {
+  /**
+   * P119 D11: `GET /games/{g}/{n}/export` for any game, by its address. The body
+   * on a 200, or why not. A 401 drops the token as every authenticated read does;
+   * signed out, it is `unauthorized` with no request.
+   */
+  readonly fetchExport: (groupHash: GroupHash, gameNumber: GameNumber) => Promise<GameExportFetch>;
+}
+
+export const createOnlinePages = (deps: OnlinePagesDeps): WebPagesPort => {
   const { env, session, location, fetch: fetchHttp, openSocket, gis } = deps;
   const newId = deps.newId ?? defaultNewId;
   const wait = deps.wait ?? immediately;
@@ -985,6 +1009,7 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
       await planWake(route.groupHash, route.gameNumber);
       return;
     }
+    if (isReplayRoute(route)) return;
     await refreshLibrary();
   };
 
@@ -1027,6 +1052,8 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     if (route.kind === 'game') {
       await getGame(route.groupHash, route.gameNumber);
     }
+    // P119 D10: a replay on screen reads no library.
+    if (isReplayRoute(route)) return;
     await refreshLobby();
   };
 
@@ -1072,6 +1099,7 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
       await getGame(route.groupHash, route.gameNumber);
       return;
     }
+    if (isReplayRoute(route)) return;
     await lobbyAfterCredential();
   };
 
@@ -1082,18 +1110,30 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     location.hash = '';
   };
 
+  /**
+   * P119 D11: the export of any game, by its address. Signed out is
+   * `unauthorized` with no request; a 401 drops the token as every read does.
+   */
+  const fetchExport = async (groupHash: GroupHash, gameNumber: GameNumber): Promise<GameExportFetch> => {
+    refreshTokenIfStale();
+    if (!onlineReady()) return { ok: false, reason: 'failed' };
+    if (token() === undefined) return { ok: false, reason: 'unauthorized' };
+    try {
+      const res = await request('GET', `/games/${groupHash}/${gameNumber}/export`);
+      if (onUnauthorized(res.status)) return { ok: false, reason: 'unauthorized' };
+      if (res.status === 200) return { ok: true, text: res.body };
+      return { ok: false, reason: EXPORT_FAILURES[res.status] ?? 'failed' };
+    } catch {
+      return { ok: false, reason: 'failed' };
+    }
+  };
+
   /** P96 D12: the server's export of the game on screen, as its text. */
   const exportGame = async (): Promise<string | undefined> => {
-    refreshTokenIfStale();
     const route = parsePagesHash(location.hash);
-    if (!onlineReady() || route.kind !== 'game' || token() === undefined) return undefined;
-    try {
-      const res = await request('GET', `/games/${route.groupHash}/${route.gameNumber}/export`);
-      if (onUnauthorized(res.status)) return undefined;
-      return res.status === 200 ? res.body : undefined;
-    } catch {
-      return undefined;
-    }
+    if (route.kind !== 'game') return undefined;
+    const fetched = await fetchExport(route.groupHash, route.gameNumber);
+    return fetched.ok ? fetched.text : undefined;
   };
 
   /** One P96 management POST; true on 200, false on any other answer or a lost request. */
@@ -1218,6 +1258,7 @@ export const createOnlinePages = (deps: OnlinePagesDeps): OnlinePagesPort => {
     },
     inviteNameValid: () => normalizeGameName(state.inviteName).ok,
     exportGame,
+    fetchExport,
     deleteGame,
     hideGame,
     renameGame,
