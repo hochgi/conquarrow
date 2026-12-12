@@ -6,7 +6,7 @@
 > item. No new always-on or per-request cost beyond the existing export route
 > that *Download log* already calls.
 
-**Status:** implemented, awaiting review (branch `spec-replay-viewer`).
+**Status:** shipped (PR #175, branch `spec-replay-viewer`).
 **Decisions (2026-12-10, Gilad):** all six decided as recommended, and the
 `happy-dom` dev dependency approved ([below](#decisions-2026-12-10-gilad)).
 As built, deviations and where change requests land:
@@ -95,5 +95,4 @@ suppression (expected: none). Report the Stryker score with and without ignored
 mutants. Manual phone checks listed in the PR body (buffering on an 895-move
 log, pinch and pan while playing, the feed on a narrow screen). A 6-seat log of
 1000+ moves is generated in the test support and measured by `apply` counts,
-not wall time. PR `🤖:`. No §11, ADR or SPEC edit. Docs say **awaiting review**
-until Gilad accepts.
+not wall time. PR `🤖:`. No §11, ADR or SPEC edit.

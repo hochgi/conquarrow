@@ -6,7 +6,7 @@
 **Builds on:** [match-log-v2](../match-log-v2/match-log-v2.md) (the export's line shape), [game-management](../game-management/game-management.md) D1 (`GET …/export`), [local-match-export](../local-match-export/local-match-export.md) (the local file), [library-archive](../library-archive/library-archive.md) (finished and archived rows), [online-move-log-replay](../online-move-log-replay/online-move-log-replay.md) (P49, a different feature, see [Terms](#terms))
 **Features:** [core](./replay-viewer.core.feature) · [edge cases](./replay-viewer.edge-cases.feature) · [message flows](./SCENARIOS.md)
 
-**Status:** implemented, awaiting review ([as built](#as-built-2026-12-10)). **Decisions (2026-12-10, Gilad):** all six open decisions go with the recommendation, and the `happy-dom` dev dependency is approved ([below](#decisions-2026-12-10-gilad)). No decision is open.
+**Status:** shipped (PR #175, [as built](#as-built-2026-12-10)). **Decisions (2026-12-10, Gilad):** all six open decisions go with the recommendation, and the `happy-dom` dev dependency is approved ([below](#decisions-2026-12-10-gilad)). No decision is open.
 
 **No game rule. No server change.** Nothing is owed to SPEC §11. The viewer only calls `makeMatch(config)` and `rules.apply` (the same two calls resume, the exporter and the server use), and `logEventsOf` (P107). It reads; it never writes game state. If this disagrees with SPEC.md, SPEC wins.
 
@@ -103,7 +103,7 @@ The export carries it for finished online games, and it is the best review tool 
 
 ## As built (2026-12-10)
 
-Implemented on branch `spec-replay-viewer`, awaiting review. This section is the map from the spec to the code, the places where the code differs from the text below and why, and where a change request after a live try lands.
+Implemented on branch `spec-replay-viewer`, shipped in PR #175. This section is the map from the spec to the code, the places where the code differs from the text below and why, and where a change request after a live try lands.
 
 ### Modules
 
