@@ -7,6 +7,8 @@ import {
   type PauseKind,
 } from './botPause';
 import { styleFor } from './colors';
+import { ReplayOffers } from './replay-viewer/ReplayOffers';
+import type { ReplayEntryProps } from './replay-viewer/entry';
 import { matchLocked } from './fx/celebration';
 import type { VictoryFx } from './fx/victory';
 import type { InputPhase } from './input/modes';
@@ -46,6 +48,8 @@ export interface HudProps {
   readonly onEndTurn: () => void;
   readonly onNextStack: () => void;
   readonly onDownloadLog: () => void;
+  /** P119: *Watch replay* once the match is won, from `entryOffers`. */
+  readonly replay?: ReplayEntryProps;
   readonly onNewMatch: () => void;
   readonly illegal: string | undefined;
   /**
@@ -368,6 +372,7 @@ export const Hud = ({
   onEndTurn,
   onNextStack,
   onDownloadLog,
+  replay,
   onNewMatch,
   illegal,
   signIn,
@@ -428,6 +433,7 @@ export const Hud = ({
         onToggleSound={onToggleSound}
         {...(tutorial === undefined ? {} : { tutorial })}
       />
+      {replay === undefined ? null : <ReplayOffers offers={replay.offers} onWatch={replay.onWatch} />}
       {signIn === undefined ? null : (
         <div className="hud-signin" role="alert">
           <p className="hint">{signIn.note}</p>
