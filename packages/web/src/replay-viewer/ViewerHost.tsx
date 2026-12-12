@@ -15,6 +15,8 @@ export interface ViewerHostProps {
   readonly route: ReplayRoute;
   readonly services: ViewerServices;
   readonly signedIn: boolean;
+  /** Bumped by the host on every session change; the viewer retries an unauthorized load on it. */
+  readonly revision?: number;
 }
 
 const ControllerScreen = ({
