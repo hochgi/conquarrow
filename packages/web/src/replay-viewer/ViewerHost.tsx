@@ -60,7 +60,7 @@ const SessionScreen = ({
   );
 };
 
-export const ViewerHost = ({ route, services, signedIn }: ViewerHostProps): ReactElement => {
+export const ViewerHost = ({ route, services, signedIn, revision }: ViewerHostProps): ReactElement => {
   const [session, setSession] = useState<ReplaySession | undefined>(undefined);
   const key = JSON.stringify(route);
   useEffect(() => {
@@ -75,7 +75,9 @@ export const ViewerHost = ({ route, services, signedIn }: ViewerHostProps): Reac
   }, [key]);
   useEffect(() => {
     session?.signedIn(signedIn);
-  }, [session, signedIn]);
+    // The host bumps `revision` on every session change, so the viewer can retry
+    // an unauthorized load after a credential even when `signedIn` never flips.
+  }, [session, signedIn, revision]);
   if (session === undefined) return <ViewerLoading text={COPY.opening} />;
   return <SessionScreen session={session} services={services} />;
 };

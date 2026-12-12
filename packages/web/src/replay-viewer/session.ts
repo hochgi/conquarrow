@@ -74,7 +74,6 @@ export const LOBBY_HASH = '';
 export const createReplaySession = (route: ReplayRoute, services: ViewerServices): ReplaySession => {
   const { config } = services;
   const listeners = new Set<() => void>();
-  let wasSignedIn: boolean | undefined;
   let disposed = false;
 
   const hasLastMatch = (): boolean => lastMatchSaved(services.lastMatch);
@@ -149,9 +148,9 @@ export const createReplaySession = (route: ReplayRoute, services: ViewerServices
     },
     openTarget,
     signedIn: (now) => {
-      const flipped = wasSignedIn === false && now;
-      wasSignedIn = now;
-      if (flipped && view.kind === 'viewer') view.controller.dispatch({ type: 'signedIn' });
+      // The machine decides: only an unauthorized, not-yet-retried load reloads,
+      // so a host-change notification can never cause a second retry.
+      if (now && view.kind === 'viewer') view.controller.dispatch({ type: 'signedIn' });
     },
     resize: () => {
       const { width, height } = services.size();

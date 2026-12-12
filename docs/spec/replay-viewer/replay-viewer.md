@@ -145,9 +145,11 @@ Plus `packages/web/src/Shell.tsx` (the route switch).
 9. **The HUD's *Watch replay* sits after the action row, not inside it**, so P77's fixed action slots do not move.
 10. **E8's example.** No config inside the bound makes `makeMatch` throw today (it clamps), and `playerCount 1` is outside the bound, so it is `bad-config` before `makeMatch` runs. The E8 test injects a throwing `makeMatch`.
 11. **The fit padding is 48 px** (24 clipped the homes slightly in the browser check).
+12. **The sign-in retry is driven by the host's change notification, not by observing a signed-out prop.** An authenticated 401 clears the token inside the request path without re-rendering React, so the viewer could never see `signedIn` flip from `true` to `false`; a retry gated on that flip was a dead end. Now `Shell` hands `ViewerHost` the host's change counter (`usePagesHost().gen`) as `revision`, the effect re-runs `signedIn(...)` on every change, and the machine — not the session — decides whether to reload (`error.code === 'unauthorized' && !retried`). The door tests are `replay-viewer.online-retry.scenarios.test.ts` (S1.5, S1.6, S1.9).
 
 ### Found while testing
 
+- The review of the green suite found the authenticated-401 retry was never exercised at the door, and the wiring was a dead end: `expireSession` clears the token without notifying React, so the `signedIn` prop never flipped. Fixed as deviation 12; `replay-viewer.online-retry.scenarios.test.ts` pins S1.5, S1.6 and S1.9 at the probed door with the mounted viewer.
 - `docs/playtest/playtest-2026-11-03*.json` (one of the five fixtures) stops at move 265 under today's rules: `rules.apply` throws *held by C, not the active player*. The viewer shows moves 0 to 265 and the stop notice. The other four fixtures replay whole to their recorded winner. The invariant 6 test checks the accepted prefix of every fixture against `replay()`.
 
 ### Where a change request lands

@@ -137,12 +137,12 @@ const mount = async (r: ScenarioRig, revision: number): Promise<Mounted> => {
 const alert = (): string => {
   const found = container?.querySelector('[role="alert"]');
   if (found === null || found === undefined) throw new Error('no alert');
-  return found.textContent ?? '';
+  return found.textContent;
 };
 
 const button = (label: string): HTMLButtonElement => {
   const found = [...(container?.querySelectorAll('button') ?? [])].find(
-    (b) => b.getAttribute('aria-label') === label || b.textContent?.trim() === label,
+    (b) => b.getAttribute('aria-label') === label || b.textContent.trim() === label,
   );
   if (found === undefined) throw new Error(`no button ${label}`);
   return found;

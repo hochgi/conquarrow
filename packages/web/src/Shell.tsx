@@ -16,9 +16,16 @@ import { COPY } from './replay-viewer/view-model';
 const readHash = (): string => window.location.hash;
 
 const ReplayRouteHost = ({ route }: { readonly route: ReplayRoute }): ReactElement => {
-  const { host } = usePagesHost();
+  const { host, gen } = usePagesHost();
   if (host === undefined) return <ViewerLoading text={COPY.opening} />;
-  return <ViewerHost route={route} services={browserServices(host)} signedIn={host.signedIn()} />;
+  return (
+    <ViewerHost
+      route={route}
+      services={browserServices(host)}
+      signedIn={host.signedIn()}
+      revision={gen}
+    />
+  );
 };
 
 export const Shell = (): ReactElement => {

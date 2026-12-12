@@ -58,13 +58,13 @@ import {
   writeSessionToken,
 } from './online-session';
 
-/** P95 D9: one POST is tried at most this many times. */
 /** P119 D11: the export answers that are not a 200 and not a 401. */
 const EXPORT_FAILURES: Readonly<Partial<Record<number, 'forbidden' | 'not-found'>>> = {
   403: 'forbidden',
   404: 'not-found',
 };
 
+/** P95 D9: one POST is tried at most this many times. */
 export const SUBMIT_ATTEMPTS = 3;
 /** P95 D9: the wait before retry n is `SUBMIT_RETRY_MS × n`. */
 export const SUBMIT_RETRY_MS = 1000;

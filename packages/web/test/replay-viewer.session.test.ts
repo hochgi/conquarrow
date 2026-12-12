@@ -415,26 +415,23 @@ describe('the route session (E47, E49, S7.2)', () => {
     expect(notes).toBe(2);
   });
 
-  it('signedIn: only a flip from signed out to signed in retries', async () => {
+  it('signedIn: an unauthorized load retries once on a signed-in signal, and never twice', async () => {
     const answers: ExportFetch[] = [
       { ok: false, reason: 'unauthorized' },
       { ok: false, reason: 'unauthorized' },
-      { ok: true, text: finished },
     ];
     const f = fetcher(answers);
     const s = servicesOf({ fetchExport: f.fetchExport });
     const session = createReplaySession(ONLINE, s.services);
     await settle();
-    session.signedIn(true);
-    await settle();
     expect(f.calls).toHaveLength(1);
-    session.signedIn(false);
     session.signedIn(false);
     await settle();
     expect(f.calls).toHaveLength(1);
     session.signedIn(true);
     await settle();
     expect(f.calls).toHaveLength(2);
+    session.signedIn(true);
     session.signedIn(true);
     await settle();
     expect(f.calls).toHaveLength(2);

@@ -43,6 +43,24 @@ describe('Shell', () => {
     });
     window.location.hash = '';
   });
+
+  it('S5.5 #/g/<group>/<game>/replay mounts the viewer for that game, not the board', async () => {
+    window.location.hash = '#/g/grp/4/replay/7';
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(Shell));
+      await settle();
+    });
+    expect(container.querySelector('.replay-status')).not.toBeNull();
+    expect(container.querySelector('.lobby')).toBeNull();
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+    window.location.hash = '';
+  });
 });
 
 describe('styles', () => {
