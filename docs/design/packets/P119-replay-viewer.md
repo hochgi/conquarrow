@@ -90,7 +90,7 @@ progress, backfilling old logs.
 ## Verification
 
 `pnpm verify`; `pnpm test:mutation:changed` with **no `Stryker disable`**. The
-reviewer reads spec ↔ tests ↔ code, every `SCENARIOS.md` path (39) and every
+reviewer reads spec ↔ tests ↔ code, every `SCENARIOS.md` path (41) and every
 suppression (expected: none). Report the Stryker score with and without ignored
 mutants. Manual phone checks listed in the PR body (buffering on an 895-move
 log, pinch and pan while playing, the feed on a narrow screen). A 6-seat log of

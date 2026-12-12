@@ -455,4 +455,4 @@ See [Scope](#scope-v1-decided-2026-12-10). Also: any change to what a log record
 
 ## Counts
 
-16 core scenarios, 49 edge-case scenarios (E6, E7, E18, E22, E27, E28, E34, E38, E42 and E43 are outlines), 23 invariants, 7 `SCENARIOS.md` diagrams with 39 paths, 0 open decisions (6 decided 2026-12-10 by Gilad). 0 SPEC §11 items. 0 ADRs. No unexpected cost: no new AWS resource, one new devDependency.
+16 core scenarios, 49 edge-case scenarios (E6, E7, E18, E22, E27, E28, E34, E38, E42 and E43 are outlines), 23 invariants, 7 `SCENARIOS.md` diagrams with 41 paths, 0 open decisions (6 decided 2026-12-10 by Gilad). 0 SPEC §11 items. 0 ADRs. No unexpected cost: no new AWS resource, one new devDependency.

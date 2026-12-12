@@ -14,15 +14,22 @@ The protocol here is the **existing** export route, called by a new client
 path. Each diagram below, including every `alt`, `opt` and `par`, is a
 component test:
 
-- Diagrams 1, 5 and 6 run the real host with the HTTP door probed, as
-  `packages/web/test/session-expired.scenarios.test.ts` does, in
-  `packages/web/test/replay-viewer.scenarios.test.ts`. GIS `prompt` is
-  synchronous, so the test counts that fake and does not probe it. The
-  session store is the injected store.
+- Diagrams 1 and 6, and the retry legs of S1.5, S1.6 and S1.9, run the real
+  host with the HTTP door probed, as
+  `packages/web/test/session-expired.scenarios.test.ts` does. The request and
+  quiet-route paths are in
+  `packages/web/test/replay-viewer.online.scenarios.test.ts`; the mounted
+  viewer's sign-in retry and Retry are in
+  `packages/web/test/replay-viewer.online-retry.scenarios.test.ts`. GIS
+  `prompt` is synchronous, so the tests count that fake and do not probe it.
+  The session store is the injected store.
 - Diagrams 2, 3, 4 and 7 run the real controller with `Timers`, `Files`,
-  `Last` and `Hash` as scripted fakes, in the same file. They are not
-  HTTP, so they use counted fakes, not `@hochgi/test-kit`, which probes
-  asynchronous leaves only.
+  `Last` and `Hash` as scripted fakes, in
+  `replay-viewer.controller.test.ts`, `replay-viewer.machine.test.ts` and
+  `replay-viewer.session.test.ts`. Diagram 5's entry points and route kinds are
+  in `replay-viewer.session.test.ts`, `replay-viewer.shell.test.ts` and
+  `replay-viewer.dom.test.ts`. They are not HTTP, so they use counted fakes,
+  not `@hochgi/test-kit`, which probes asynchronous leaves only.
 
 ## 1. Open an online game's replay
 
@@ -354,4 +361,4 @@ Every path is a test. `S<diagram>.<n>` names it in the test title.
 | S7.1 | leave disposes |
 | S7.2 | opening another log disposes the first |
 
-7 diagrams, 39 paths.
+7 diagrams, 41 paths.
