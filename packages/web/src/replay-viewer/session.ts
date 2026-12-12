@@ -58,7 +58,7 @@ export interface ReplaySession {
   readonly getSnapshot: () => SessionView;
   readonly openFile: (file: PickedFile) => void;
   readonly openTarget: (target: ReplayTarget) => void;
-  /** The host's sign-in state; a flip to signed-in retries an unauthorized load once. */
+  /** The host's sign-in state; while `now` is true it retries an unauthorized, not-yet-retried load once. */
   readonly signedIn: (now: boolean) => void;
   /** The window changed size: the board follows. */
   readonly resize: () => void;

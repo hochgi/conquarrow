@@ -8,10 +8,11 @@
 
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebOnlineHost } from '../src/online-host';
 import { makeLayout, makeMatch } from '@conquarrow/geometry-tiling';
 import { formatReplayHash } from '../src/online-hash';
+import { Shell } from '../src/Shell';
 import { VIEWER_CONFIG } from '../src/replay-viewer/config';
 import { createHandoff } from '../src/replay-viewer/entry';
 import type { ReplayRoute, ViewerServices } from '../src/replay-viewer/session';
@@ -46,6 +47,45 @@ import {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+/**
+ * The host change counter, controllable from the test. In production
+ * `usePagesHost` bumps `gen` on every runtime notification (credential, poll,
+ * focus, socket); here the test is the notifier.
+ */
+const pagesRuntime = vi.hoisted(() => {
+  let host: unknown = undefined;
+  let gen = 0;
+  const listeners = new Set<() => void>();
+  return {
+    host: () => host,
+    setHost: (value: unknown): void => {
+      host = value;
+    },
+    snapshot: (): number => gen,
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    bump: (): void => {
+      gen += 1;
+      for (const listener of listeners) listener();
+    },
+  };
+});
+
+vi.mock('../src/online-runtime', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    usePagesHost: () => ({
+      host: pagesRuntime.host(),
+      gen: useSyncExternalStore(pagesRuntime.subscribe, pagesRuntime.snapshot),
+      refresh: pagesRuntime.bump,
+    }),
+  };
+});
+
 const EXPORT = `/games/${GROUP_HASH}/${GAME_ONE}/export`;
 const REPLAY_HASH = formatReplayHash(GROUP_HASH, GAME_ONE);
 const ONLINE: ReplayRoute = { kind: 'replay', groupHash: GROUP_HASH, gameNumber: GAME_ONE, at: 0 };
@@ -65,6 +105,7 @@ afterEach(async () => {
   }
   container?.remove();
   container = undefined;
+  pagesRuntime.setHost(undefined);
   await rig?.close();
   rig = undefined;
   window.location.hash = '';
@@ -174,7 +215,8 @@ describe('S1.5: an authenticated 401 retries once at the door after the credenti
 
     expect(sentPaths(r)).toEqual(['GET /me', `GET ${EXPORT}`, 'GET /me']);
 
-    // The host notifies on the credential; the shell hands the viewer a new revision.
+    // This test drives the host-change signal directly; the `Shell` composition
+    // that produces it in the browser is pinned by the next test.
     await renderAt(r, made, 1);
 
     const requests = exportRequests(r);
@@ -224,5 +266,45 @@ describe('S1.9: Retry asks the door again', () => {
 
     expect(exportRequests(r)).toHaveLength(2);
     expect(container?.querySelector('.replay')).not.toBeNull();
+  });
+});
+
+describe('S1.5 through Shell: the host change counter is what drives the retry', () => {
+  it('a credential notification re-renders the route and the second export carries the new bearer', async () => {
+    const r = await signedInOnReplay();
+    once(r, 'GET', EXPORT, unauthorized);
+    once(r, 'GET', '/me', meOk);
+    once(r, 'GET', EXPORT, finished);
+    pagesRuntime.setHost(webHost(r));
+    window.location.hash = REPLAY_HASH;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+
+    await act(async () => {
+      root?.render(createElement(Shell));
+      await settle();
+    });
+    expect(alert()).toContain(COPY.unauthorized);
+
+    // The runtime's `deliver` calls `handleGisCredential` and then notifies;
+    // `usePagesHost` bumps `gen`, `Shell` passes it as `revision`.
+    await act(async () => {
+      await r.host.handleGisCredential(credentialToken());
+      pagesRuntime.bump();
+      await settle();
+    });
+
+    expect(sentPaths(r)).toEqual([
+      'GET /me',
+      `GET ${EXPORT}`,
+      'GET /me',
+      `GET ${EXPORT}`,
+    ]);
+    const requests = exportRequests(r);
+    expect(requests).toHaveLength(2);
+    expect(bearerOf(requests[0])).toBe(hourToken());
+    expect(bearerOf(requests[1])).toBe(credentialToken());
+    expect(container.querySelector('.replay')).not.toBeNull();
   });
 });

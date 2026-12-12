@@ -20,7 +20,9 @@ component test:
   quiet-route paths are in
   `packages/web/test/replay-viewer.online.scenarios.test.ts`; the mounted
   viewer's sign-in retry and Retry are in
-  `packages/web/test/replay-viewer.online-retry.scenarios.test.ts`. GIS
+  `packages/web/test/replay-viewer.online-retry.scenarios.test.ts`, whose last
+  test mounts the real `Shell` so the host change counter reaching the viewer
+  is pinned. GIS
   `prompt` is synchronous, so the tests count that fake and do not probe it.
   The session store is the injected store.
 - Diagrams 2, 3, 4 and 7 run the real controller with `Timers`, `Files`,
@@ -77,7 +79,11 @@ sequenceDiagram
       Host-->>Viewer: failed, unauthorized
       Note over Viewer: "Sign in to watch this game." with a Sign in button
       Viewer->>Host: credential delivered
-      Host->>Pages: deliverGoogleCredential, then fetchExport once more
+      Host->>Pages: deliverGoogleCredential
+      Note over Pages: the token is stored; a replay route reads no library and no export
+      Host-->>Viewer: change notification (the host's change counter)
+      Viewer->>Host: fetchExport once more
+      Host->>Pages: fetchExport
       Pages->>API: GET /games/{group}/{game}/export, Bearer new token
       alt 200
         API-->>Pages: 200 body

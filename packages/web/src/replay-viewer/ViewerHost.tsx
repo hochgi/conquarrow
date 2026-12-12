@@ -15,7 +15,7 @@ export interface ViewerHostProps {
   readonly route: ReplayRoute;
   readonly services: ViewerServices;
   readonly signedIn: boolean;
-  /** Bumped by the host on every session change; the viewer retries an unauthorized load on it. */
+  /** Bumped by the host on every host notification; the viewer retries an unauthorized load on it. */
   readonly revision?: number;
 }
 
@@ -75,8 +75,8 @@ export const ViewerHost = ({ route, services, signedIn, revision }: ViewerHostPr
   }, [key]);
   useEffect(() => {
     session?.signedIn(signedIn);
-    // The host bumps `revision` on every session change, so the viewer can retry
-    // an unauthorized load after a credential even when `signedIn` never flips.
+    // The host bumps `revision` on every host notification, so the viewer can
+    // retry an unauthorized load after a credential even when `signedIn` never flips.
   }, [session, signedIn, revision]);
   if (session === undefined) return <ViewerLoading text={COPY.opening} />;
   return <SessionScreen session={session} services={services} />;
