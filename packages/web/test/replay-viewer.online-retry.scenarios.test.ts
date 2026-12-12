@@ -72,6 +72,11 @@ const pagesRuntime = vi.hoisted(() => {
       gen += 1;
       for (const listener of listeners) listener();
     },
+    reset: (): void => {
+      host = undefined;
+      gen = 0;
+      listeners.clear();
+    },
   };
 });
 
@@ -105,7 +110,7 @@ afterEach(async () => {
   }
   container?.remove();
   container = undefined;
-  pagesRuntime.setHost(undefined);
+  pagesRuntime.reset();
   await rig?.close();
   rig = undefined;
   window.location.hash = '';
