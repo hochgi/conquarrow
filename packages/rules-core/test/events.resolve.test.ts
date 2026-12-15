@@ -388,6 +388,43 @@ describe('seats that left the board', () => {
     expect(vanished).toEqual({ kind: 'seatVanished', player: B, arrows: ids('b2') });
   });
 
+  it('leaves out a dropped trail arrow that is now someone\'s ground, or has someone\'s group on it', () => {
+    const list = bare(
+      { trails: { B: ['t1', 't2', 't3'] } },
+      { territory: { t1: A }, groups: { t2: [A, 1] } },
+    );
+    expect(list.find((event) => event.kind === 'seatVanished')).toEqual({
+      kind: 'seatVanished',
+      player: B,
+      arrows: ids('t3'),
+    });
+  });
+
+  it('leaves out ground the seat held that now has someone\'s group standing on it', () => {
+    const list = bare({ territory: { x1: B, x2: B } }, { groups: { x1: [A, 1] } });
+    expect(list.find((event) => event.kind === 'seatVanished')).toEqual({
+      kind: 'seatVanished',
+      player: B,
+      arrows: ids('x2'),
+    });
+  });
+
+  it('lists only what was the vanished seat\'s own, not what another player lost in the same move', () => {
+    const list = bare(
+      {
+        players: [A, B, C],
+        groups: { b1: [B, 1], c1: [C, 1], a1: [A, 1] },
+        trails: { B: ['tb'], C: ['tc'] },
+        territory: { xb: B, xc: C, xa: A },
+      },
+      { players: [A, B, C], groups: { a1: [A, 1] }, trails: { C: [] }, territory: { xa: A } },
+    );
+    expect(list.filter((event) => event.kind === 'seatVanished')).toEqual([
+      { kind: 'seatVanished', player: B, arrows: ids('b1', 'tb', 'xb') },
+      { kind: 'seatVanished', player: C, arrows: ids('c1', 'tc', 'xc') },
+    ]);
+  });
+
   it('lists each remnant arrow once, however many ways it was B\'s', () => {
     const list = bare({ trails: { B: ['x'] }, territory: { x: B } }, {});
     expect(list.find((event) => event.kind === 'seatVanished')).toEqual({
@@ -513,5 +550,6 @@ describe('resolveBatch', () => {
     expect(kinds(resolveBatch([second, first]))).toEqual(['turnPassed', 'moved']);
   });
 });
+
 
 
