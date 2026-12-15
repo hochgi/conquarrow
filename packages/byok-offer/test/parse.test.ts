@@ -190,6 +190,32 @@ describe('parseMoveBatchResult — markdown fences', () => {
   });
 });
 
+describe('parseMoveBatchResult — fence edge cases', () => {
+  const body = batch([5], true);
+
+  it('unwraps a fence whose closing line is indented, or whose body is padded with blank lines', () => {
+    expect(parseMoveBatchResult(FENCE + 'json\n' + body + '\n   ' + FENCE)?.salvaged).toBe(false);
+    expect(parseMoveBatchResult(FENCE + 'json\n\n\n' + body + '\n\n' + FENCE)?.salvaged).toBe(false);
+  });
+
+  it('does not take a fence that is not at the start of its line', () => {
+    const parsed = parseMoveBatchResult('note ' + FENCE + '\n' + body + '\n' + FENCE);
+    expect(parsed?.salvaged).toBe(true);
+    expect(parsed?.batch).toEqual({ entries: [5], endTurn: true });
+    const tagged = parseMoveBatchResult('note ' + FENCE + 'json\n' + body + '\n' + FENCE);
+    expect(tagged?.salvaged).toBe(true);
+  });
+
+  it('counts the unwrapped length, so a bare or empty fence has no content', () => {
+    expect(unusableReplyError(FENCE)).toBe('unusable model reply (chars=3, objects=0)');
+    expect(unusableReplyError(FENCE + 'json\n' + FENCE)).toBe('unusable model reply (chars=0, objects=0)');
+    expect(unusableReplyError(FENCE + '\n' + FENCE)).toBe('unusable model reply (chars=0, objects=0)');
+    expect(unusableReplyError(FENCE + 'json\n\n  abc  \n\n' + FENCE)).toBe(
+      'unusable model reply (chars=3, objects=0)',
+    );
+  });
+});
+
 describe('parseMoveBatchResult — salvage', () => {
   it('finds a batch inside prose and marks it salvaged', () => {
     const parsed = parseMoveBatchResult(`I think this is best: ${batch([3], true, { why: 'x' })} Hope that helps!`);
@@ -227,6 +253,19 @@ describe('parseMoveBatchResult — salvage', () => {
     const parsed = parseMoveBatchResult(`before ${tricky} after`);
     expect(parsed?.batch).toEqual({ entries: [1], endTurn: true });
     expect(parsed?.why).toBe('use } and { and \\" carefully }');
+  });
+
+  it('follows string boundaries from the very first character, even an empty key', () => {
+    const text = 'note {"":"{","moves":[1],"endTurn":true}';
+    expect(parseMoveBatchResult(text)?.batch).toEqual({ entries: [1], endTurn: true });
+  });
+
+  it('leaves why out of a salvaged batch that has none', () => {
+    const parsed = parseMoveBatchResult('so: ' + batch([1]));
+    expect(parsed?.salvaged).toBe(true);
+    expect('why' in (parsed ?? {})).toBe(false);
+    const withWhy = parseMoveBatchResult('so: ' + batch([1], false, { why: 'because' }));
+    expect(withWhy?.why).toBe('because');
   });
 
   it('ignores a stray closing brace before the object', () => {
@@ -283,4 +322,5 @@ describe('unusableReplyError', () => {
     expect(unusableReplyError('')).toBe('unusable model reply (chars=0, objects=0)');
   });
 });
+
 
