@@ -830,8 +830,10 @@ describe('Local match export — seats, old saves, cuts, resume', () => {
       expect(vite).toContain('HEAD');
       expect(vite).toMatch(/['"]dev['"]/);
 
+      // Source only: adding or editing a package's own tests leaves the engine unchanged.
       const changed = changedPaths().filter(
-        (path) => path.startsWith('packages/rules-core/') || path.startsWith('packages/contracts/'),
+        (path) =>
+          path.startsWith('packages/rules-core/src/') || path.startsWith('packages/contracts/src/'),
       );
       expect(changed).toEqual([]);
     });
