@@ -76,6 +76,12 @@ describe('bandAtRadius', () => {
     expect(bandAtRadius(-0.9, R)).toBe(bandAtRadius(0, R));
   });
 
+  it('reads a radius or cutoff that is not a number as the rim band', () => {
+    const rim = SPAWNER_BANDS[SPAWNER_BANDS.length - 1];
+    expect(bandAtRadius(Number.NaN, R)).toBe(rim);
+    expect(bandAtRadius(2, Number.NaN)).toBe(rim);
+  });
+
   it('reaches the last band when the cutoff is far out', () => {
     expect(bandAtRadius(10_000, 10_000)).toBe(SPAWNER_BANDS[SPAWNER_BANDS.length - 1]);
   });
