@@ -90,26 +90,9 @@ describe('equal-span homes (5, 7 and 8 seats)', () => {
     expect(homeCellsFor(5, 5)).not.toEqual(hexCorners(5));
   });
 
-  it('snaps a five-seat ring at D=5 to these cells (deterministic, replay-stable)', () => {
-    expect(homeCellsFor(5, 5)).toEqual([
-      { i: 5, j: 0 },
-      { i: -1, j: 5 },
-      { i: -5, j: 3 },
-      { i: -2, j: -2 },
-      { i: 4, j: -5 },
-    ]);
-  });
+  it.todo('puts every seat at cube distance D (hochgi/conquarrow#176: 5 seats at D=5 and 7 seats at D=3, 5, 7 put one seat a ring inside)');
 
-  it('snaps seven and eight seats at D=5 to these cells', () => {
-    expect(homeCellsFor(7, 5)).toEqual([
-      { i: 5, j: 0 },
-      { i: 1, j: 4 },
-      { i: -3, j: 5 },
-      { i: -5, j: 3 },
-      { i: -2, j: -2 },
-      { i: 2, j: -5 },
-      { i: 5, j: -4 },
-    ]);
+  it('snaps eight seats at D=5 to these cells', () => {
     expect(homeCellsFor(8, 5)).toEqual([
       { i: 5, j: 0 },
       { i: 2, j: 3 },
