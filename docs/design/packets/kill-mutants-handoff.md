@@ -21,7 +21,11 @@ Never `--no-verify`. Do not touch `/workspace/stryker-full-wt` or the chunk driv
 - Gate: `pnpm verify` (typecheck + lint + test); the pre-push hook runs it.
 
 ## Verification status (read first)
-**Stryker was NOT re-run on the final delta** (Gilad's call: he runs the verifier phase in OpenCode). The score table below comes from mid-branch measurements (setup, contracts, events, parse); the prompt.ts helper tests, the fixture.ts fault tests, the #176 edit to the setup tests and the last parse.ts edits are unmeasured. Treat every number as provisional. Awaiting review.
+OpenCode re-ran `pnpm verify` (exit 0: 427 files, 11106 passed, 1 skipped, 1 todo) and targeted Stryker on the whole suite. `pnpm test:mutation:changed` exits 1 because this branch changes no `packages/*/src` lines. That is the script's rule for a test-only diff, not a missing config. No `// Stryker disable` was added.
+
+Review is clean. Remaining survivors are the accepted-unsuppressed leftovers below (defensive guards, unique-id sort ties, unreachable combat clauses). The caller-visible prompt gaps found in review (seat counts, non-zero trail length, an enemy stack on my trail in exposed tips, the near-trail predicate, junk plan/baseline lines) are killed. `prompt.ts:886` forced false does not change the no-rules prompt. #176 stays `it.todo`.
+
+Measured after the kickback (`reports/mutation-pr177-r2/`, whole suite): `fixture.ts` 81.56% (311 killed, 3 timeout, 57 survived, 14 no coverage); `prompt.ts` 87.95% (664 killed, 87 survived, 4 no coverage), up from 74.03% and 43.71% before the kickback. Follow-up on the review lines: `prompt.ts:878-879` 9/9 killed. The score table below is the pre-kickback measurement; do not treat it as the final score.
 
 ## Scores (Stryker, tests of that package only; "w/o ignored" = killed+timeout over killed+timeout+survived+no-coverage; "with ignored" also counts ignored mutants as undetected)
 | file | before w/o | before with | after w/o | after with | notes |

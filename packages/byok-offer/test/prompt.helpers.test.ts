@@ -82,6 +82,7 @@ describe('baselineIndexFromTags', () => {
     expect(baselineIndexFromTags([row(0, 1, 'cut'), row(1, 3, 'closes'), row(2, 2, 'cut')])).toBe(1);
     expect(baselineIndexFromTags([row(0, 9), row(1, 2, 'closes')])).toBe(1);
     expect(baselineIndexFromTags([row(0, 2, 'cut'), row(1, 1, 'closes')])).toBe(0);
+    expect(baselineIndexFromTags([row(5, 9, 'cut'), row(1, 2, 'closes')])).toBe(5);
   });
 
   it('breaks a tie on the lowest index, whatever order the rows come in', () => {
@@ -187,6 +188,7 @@ describe('isFullStackClose', () => {
 
   it('is true when the first index is a closing row of the largest closing portion', () => {
     expect(isFullStackClose({ moves: [1] }, rows)).toBe(true);
+    expect(isFullStackClose({ moves: [0] }, [row(0, 5, 'closes'), row(1, 2, 'closes')])).toBe(true);
     expect(isFullStackClose({ moves: [3, 0] }, rows)).toBe(true);
   });
 
