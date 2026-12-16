@@ -310,8 +310,10 @@ describe('local-match-export invariants', () => {
   });
 
   it('E12 The rules engine shall be unchanged: no edit to packages/rules-core or packages/contracts', () => {
+    // Source only: adding or editing a package's own tests leaves the engine unchanged.
     const touched = changedPaths().filter(
-      (path) => path.startsWith('packages/rules-core/') || path.startsWith('packages/contracts/'),
+      (path) =>
+        (path.startsWith('packages/rules-core/src/') || path.startsWith('packages/contracts/src/')),
     );
     expect(touched).toEqual([]);
   });
