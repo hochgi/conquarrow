@@ -1,11 +1,11 @@
 ---
 name: coder
-description: Pointer. The live spec-to-ship pipeline is the OpenCode command.
-model: opus
-tools: Read, Grep, Glob
+description: Phase 3 of /spec-to-ship. Follows the OpenCode coder. Implements behind the ports until the red suite passes. Does not open the PR and does not add an escape to make a gate green.
+model: sonnet
+tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 
 # coder
 
-The live pipeline is [`.opencode/command/spec-to-ship.md`](../../.opencode/command/spec-to-ship.md).
-This file is not a second pipeline. Do not run a phase from here.
+Follow [`.opencode/agent/coder.md`](../../.opencode/agent/coder.md) and the skill it names.
+Your model is this file's frontmatter. Do not pass a model.

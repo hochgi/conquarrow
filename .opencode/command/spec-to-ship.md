@@ -22,13 +22,13 @@ collapse phases. Context moves through artifacts, not chat history.
 phase. Omit the `model` argument when launching a subagent — frontmatter is the
 pin. Model and variant are two fields. Never write `xai/grok-4.7#xhigh`.
 
-| Phase | Who | Variant |
+| Phase | Who | Model |
 |---|---|---|
-| 1 spec | you, in this thread, following `spec-author` / `write-spec` | `xhigh` |
-| 2 red | `@test-author` | `high` |
-| 3 green | `@coder` | `high` |
-| 4 verify | `@verifier`, read-only | `low` |
-| 5 review | `@reviewer`, read-only | `xhigh` |
+| 1 spec | you, in this thread, following `spec-author` / `write-spec` | `xai/grok-4.7` `xhigh` |
+| 2 red | `@test-author` | `xai/grok-4.7` `high` |
+| 3 green | `@coder` | `xai/grok-4.7` `high` |
+| 4 verify | `@verifier`, read-only, mechanical | `openrouter/openrouter/free` |
+| 5 review | `@reviewer`, read-only | `xai/grok-4.7` `xhigh` |
 
 ## Repo facts
 
@@ -57,8 +57,12 @@ Follow `.opencode/agent/spec-author.md` and `write-spec`. Write the spec under
 ## Phase 2 — Red (`@test-author`)
 
 Delegate with the spec paths. Then run the new tests yourself and read every
-failure. Red for a missing behaviour, not a compile error. A protocol packet
-with only scripted-fetch tests is not red for the diagram — send it back.
+failure. Red for a missing behaviour, not a compile error. Gherkin this phase
+covers is bound with `feature()` from `@conquarrow/spec-bind` — one Vitest
+test per scenario, not a step runner. A protocol packet's diagram file has one
+`describe` per `##` heading and one `it` per branch. A shared `it`, a missing
+`describe`, or only scripted-fetch tests is not red for the diagram — send it
+back.
 
 ## Phase 3 — Green (`@coder`)
 
@@ -72,10 +76,11 @@ Delegate. It cannot edit files. It re-runs `pnpm verify` and
 mutating only the changed lines and running only the tests that reach them.
 It does not run CRAP as a gate or decide that a mutant is equivalent.
 
-Both exit codes are the gate. `test:mutation:changed` exit 2 (a survivor or a
-no-coverage mutant) goes back to `@test-author` (kill it, or suppress it with
-the invariant). Exit 1 — nothing to mutate, no test reaches the change, zero
-mutants — is a **failure, not a pass**: you extend or scope
+Both exit codes are the gate. The verifier does not review code and does not
+read disable comments. `test:mutation:changed` exit 2 (a survivor or a
+no-coverage mutant, as printed) goes back to `@test-author` (kill it, or
+suppress it with the invariant). Exit 1 — nothing to mutate, no test reaches
+the change, zero mutants — is a **failure, not a pass**: you extend or scope
 `scripts/stryker-changed.mjs` / `stryker.changed.config.json` to the changed
 files and re-run. Never skip it and never substitute a whole-package run. A
 red `pnpm verify` goes back to `@coder`. Then verify again, until both exit 0.
@@ -83,10 +88,12 @@ Put the `stryker-changed: score` line in the PR body.
 
 ## Phase 5 — Review (`@reviewer`)
 
-Delegate, read-only, with the verifier's suppression list. It judges spec ↔
-tests ↔ code, including every diagram path, and every suppression. It does not
-fix. Route a must-fix to the phase that owns it. Any change re-runs phase 4,
-then phase 5.
+Delegate, read-only. It judges spec ↔ tests ↔ code, including every diagram
+path (`describe` per heading, `it` per branch), and any escape that exists to
+make a gate green. The verifier does not hand it that list. It finds the
+escapes and writes the reason. A justification is an invariant that holds for
+every input. It does not fix. Route a must-fix to the phase that owns it. Any
+change re-runs phase 4, then phase 5.
 
 ## Ship
 

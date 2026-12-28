@@ -2,8 +2,9 @@
 name: mutation-testing
 description: >-
   Workflow for mutation-testing every change with Stryker's vitest-runner,
-  scoped to the changed lines (pnpm test:mutation:changed). The verifier lists new survivors and does not classify them.
-  test-author kills or suppresses. The reviewer judges every suppression.
+  scoped to the changed lines (pnpm test:mutation:changed). The verifier pastes
+  exit codes and printed survivors. It does not read or judge escapes.
+  test-author kills or suppresses. The reviewer judges any escape.
   Use from verify-changes, or when a test gap is suspected.
 ---
 
@@ -18,9 +19,10 @@ mutate. The whole-package configs keep `break: null`; they are baselines.
 Skip for typo fixes, doc-only changes, mechanical refactors with no behaviour
 delta.
 
-The verifier runs the command and lists new survivors. It does not classify
-them. test-author kills each with a test, or suppresses it with the invariant.
-The reviewer judges every suppression. A coder's "equivalent" is not a verdict.
+The verifier runs the command and pastes printed survivors. It does not
+classify them, and it does not read or quote escapes. test-author kills each
+with a test, or suppresses it with the invariant. The reviewer judges any
+escape, including that suppression. A coder's "equivalent" is not a verdict.
 Do not add test-kit to kill a rules-core mutant —
 rules-core may never use it (see `component-testing`).
 
@@ -138,7 +140,8 @@ functions over the complexity budget even when well covered.
   files are the ratchet, not a blocker).
 - `pnpm test:mutation:changed` exits 0 on the final diff.
 - Every survivor on the changed lines killed, or suppressed with a
-  `// Stryker disable next-line <Mutator> -- reason` the reviewer accepts.
+  `// Stryker disable next-line <Mutator> -- reason`. The reviewer judges that
+  reason. The verifier does not.
 - Handoff and PR body include the `stryker-changed: score` line.
 
 ## When NOT to follow this loop

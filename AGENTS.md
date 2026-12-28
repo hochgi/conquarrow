@@ -183,8 +183,9 @@ as replay drift, which is why P10 lands early.
 
 Three layers, each catching a different class of defect:
 
-1. **Component tests, one per Gherkin scenario**, written against the *ports* so
-   any implementation satisfies them. This is the default and the bulk.
+1. **Component tests, one per Gherkin scenario**, bound with `feature()` from
+   `@conquarrow/spec-bind` (one Vitest test, not a step runner), written against
+   the *ports* so any implementation satisfies them. This is the default and the bulk.
 2. **Property tests for the invariants SPEC.md already states.** The design
    conversation produced an unusual number of hard, checkable invariants — graph
    balance, girth, strong connectivity, head conservation, even-odd fill
@@ -223,21 +224,27 @@ whole-package configs (`pnpm test:mutation` for `rules-core`,
 Take one work packet all the way to a merged PR through **five phases**. Do not
 stop for a human thumbs-up between them. The live pipeline is the OpenCode
 command [`.opencode/command/spec-to-ship.md`](.opencode/command/spec-to-ship.md).
-Model is `xai/grok-4.7`; variant is a second field (`OPENCODE.md`). Never a
-`#` suffix. SuperGrok via `/connect`. Do not put an `XAI_API_KEY` in the repo.
+Pins are in `OPENCODE.md` and `.claude/agents/`. Spec and review are the strong
+tier (`xhigh` / opus). Test-author and coder are the middle tier (`high` /
+sonnet). The verifier is the cheap tier (`openrouter/openrouter/free` / haiku)
+and does not review code or escapes. Never a `#` suffix. SuperGrok via
+`/connect`. Do not put an `XAI_API_KEY` in the repo.
 
-1. **spec-author** (main thread, `xhigh`) drives `write-spec`. A protocol
+1. **spec-author** (main thread, strong tier) drives `write-spec`. A protocol
    delivery (HTTP, WebSocket, MCP, OAuth, or any request/response between
    processes) also gets `docs/spec/<feature>/SCENARIOS.md` — one
    `sequenceDiagram` per flow, participants the doors and leaf seams. An
    `alt`, `opt`, or `par` is another path. Escape `;` as `#59;`.
-2. **test-author** (`high`) drives `write-failing-tests`. Each diagram path,
-   including every `alt`, is a `@hochgi/test-kit` component test at the
-   Goldilocks seam. A scripted fetch is not that test.
-3. **coder** (`high`) drives `code-to-green`. The component keeps the rule.
-4. **verifier** (read-only, `low`) re-runs `pnpm verify` and the mutation
-   command the patch's files require. It does not judge survivors.
-5. **reviewer** (read-only, `xhigh`) drives `review-changes`. Then the
+2. **test-author** (middle tier) drives `write-failing-tests`. Gherkin is bound
+   with `@conquarrow/spec-bind`. Each diagram is a `describe` titled with its
+   `##` heading, and one `it` per branch, probed at the Goldilocks seam. A
+   scripted fetch is not that test.
+3. **coder** (middle tier) drives `code-to-green`. The component keeps the rule.
+4. **verifier** (read-only, cheap tier) re-runs `pnpm verify` and the mutation
+   command the patch's files require. Exit codes only. It does not judge
+   survivors or read escapes.
+5. **reviewer** (read-only, strong tier) drives `review-changes`, including
+   whether an escape that exists to make a gate green is justified. Then the
    orchestrator opens the PR and squash-merges to `hochgi/conquarrow` once CI
    is green. The same PR updates [`docs/design/backlog.md`](docs/design/backlog.md).
 

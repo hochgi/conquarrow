@@ -1,6 +1,6 @@
 ---
 name: write-failing-tests
-description: Turn a conquarrow spec into a red suite — one component test per Gherkin scenario, one @hochgi/test-kit test per SCENARIOS.md path including every alt, property tests per EARS invariant, replay fixtures for turn flow, plus compiling skeletons. Use as phase 2 of spec-to-ship.
+description: Turn a conquarrow spec into a red suite — feature() from @conquarrow/spec-bind binds one Vitest test per Gherkin scenario, one describe per SCENARIOS.md diagram and one it per branch, property tests per EARS invariant, replay fixtures for turn flow, plus compiling skeletons. Use as phase 2 of spec-to-ship.
 ---
 
 # write-failing-tests — approved spec → red suite
@@ -11,9 +11,12 @@ thin enough that nobody mistakes them for an implementation.
 
 ## What you produce
 
-1. **One `@hochgi/test-kit` component test per `SCENARIOS.md` path**, including
-   every `alt`, `opt`, and `par`. This is not optional when the file exists,
-   and a protocol packet without the file goes back to phase 1. Probe the leaf.
+1. **One `describe` per `SCENARIOS.md` diagram, one `it` per branch.** The
+   `describe` title is the `##` heading, verbatim. One `it` for the path with
+   no branch, and one per `alt`, `opt`, and `par`, titled after that branch.
+   Two branches in one `it` is not covered. This is not optional when the file
+   exists, and a protocol packet without the file goes back to phase 1. Probe
+   the leaf.
    The component keeps the rule. Assert the messages the diagram shows: order,
    method, path, and the visible outcome. Program every `send` before the When,
    or the mock parks. One rig per test, closed in `afterEach`. Write the leaf
@@ -23,9 +26,23 @@ thin enough that nobody mistakes them for an implementation.
    (GIS `prompt`, the session store) stay real or counted fakes; the kit
    rejects sync methods. The example is
    `packages/web/test/session-expired.scenarios.test.ts`: component
-   `createOnlineHost`, leaf `PagesApi.send`. Follow `component-testing`.
-2. **One component test per Gherkin scenario**, written against the ports in
-   `packages/contracts` — never against a concrete geometry, renderer, or store, except at an
+   `createOnlineHost`, leaf `PagesApi.send`. That file is the probe seam.
+    Its `describe` titles predate this rule; a file you write or edit uses the
+    `##` heading. Follow `component-testing`.
+2. **One Vitest test per Gherkin scenario**, bound with `feature()` from
+   `@conquarrow/spec-bind` (`packages/spec-bind/feature.ts`, not under `src`,
+   so the mutation gate does not mutate the binder). The call is
+   `scenario('<Rule> › <Scenario>', body)`.
+   A missing, unknown, or double-bound title throws `UnboundFeature` and prints
+   a stub. An Examples row is its own `it`; the body receives the row. Write
+   the body only. Do not use cucumber-js or a step runner: Stryker re-runs
+   only the Vitest test that covered the mutant, so a `Then` step in its own
+   test never re-runs. `Background` is not a test; each body sets it up. A
+   feature this phase does not edit stays as it is. When you edit an unbound
+   scenario file, bind that file before you finish. Add
+   `@conquarrow/spec-bind` as a devDependency of the package whose tests bind.
+   Written against the ports in `packages/contracts` — never against a concrete
+   geometry, renderer, or store, except at an
    I/O edge where the adapter *is* the component under test (`component-testing`).
    A second implementation of the port must be able to satisfy the same test.
    **Runner is Vitest.** At an I/O edge (`packages/online-api`) a component test
@@ -84,6 +101,6 @@ rule now arrives wearing the authority of a test.
 
 ## Gate
 
-Stop when the suite is red. Report: scenarios covered, invariants encoded as
-properties, replay fixtures added, and confirmation that each failure was
-individually checked.
+Stop when the suite is red. Report: bound scenario titles, `diagram → branch →
+it title` for each diagram, invariants encoded as properties, replay fixtures
+added, and confirmation that each failure was individually checked.

@@ -1,6 +1,6 @@
 ---
 name: component-testing
-description: Committed component tests at a conquarrow I/O edge with @hochgi/test-kit — Goldilocks seam, one rig per test, one probed test per SCENARIOS.md path including every alt. Use when probing an injected HTTP door, S3Client, or PostToConnection, or when deciding whether test-kit belongs in a package at all.
+description: Committed component tests at a conquarrow I/O edge with @hochgi/test-kit — Goldilocks seam, one rig per test, one describe per SCENARIOS.md diagram and one it per branch. Use when probing an injected HTTP door, S3Client, or PostToConnection, or when deciding whether test-kit belongs in a package at all.
 ---
 
 # component-testing — probed I/O edges
@@ -51,16 +51,19 @@ pnpm --filter @conquarrow/online-api add -D @hochgi/test-kit @hochgi/test-kit-s3
   `<feature>.core.test.ts`, `.edge-cases.test.ts`, `.invariants.test.ts`,
   `.replay.test.ts` — with the rig factory in `<feature>.support.ts`. No `.kit`
   marker. Model: `packages/online-api/test/online-edge-probes.*`.
-- One test per Gherkin scenario, as everywhere (`write-failing-tests`).
+- One Vitest test per Gherkin scenario, bound with `feature()` from
+  `@conquarrow/spec-bind` (`write-failing-tests`). Not a step runner.
 
 ## Message flows
 
-A protocol delivery has `docs/spec/<feature>/SCENARIOS.md`. Each diagram path,
-including every `alt`, `opt`, and `par`, is a component test. Participants
-name the doors and the leaf seams. Probe those leaves. The component keeps the
-rule. Assert the messages the diagram shows: order, method, path, and the
-visible outcome. Program every `send` before the When, or the mock parks and
-the test hangs. One rig per test, closed in `afterEach`.
+A protocol delivery has `docs/spec/<feature>/SCENARIOS.md`. One `describe` per
+diagram, titled with the `##` heading verbatim. One `it` for the path with no
+branch, and one per `alt`, `opt`, and `par`, titled after that branch. Two
+branches in one `it` is not covered. Participants name the doors and the leaf
+seams. Probe those leaves. The component keeps the rule. Assert the messages
+the diagram shows: order, method, path, and the visible outcome. Program every
+`send` before the When, or the mock parks and the test hangs. One rig per
+test, closed in `afterEach`.
 
 A scripted fetch that calls the same functions is not that test. Do not waive
 a path because a Gherkin scenario already passed.

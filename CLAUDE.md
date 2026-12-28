@@ -14,8 +14,11 @@ conventions above.
 
 The live `/spec-to-ship` pipeline is the OpenCode command
 [`.opencode/command/spec-to-ship.md`](.opencode/command/spec-to-ship.md).
-The orchestrator runs the phases. There is no second pipeline here, no babysit
-step, and no handoff that waits for a pasted report.
+Follow that file. `.claude/agents/` are the model pins for this side — opus
+for spec-author and reviewer, sonnet for test-author and coder, haiku for
+verifier — and each follows the matching OpenCode agent file. Launch them by
+name and do not pass `model`. There is no second copy of the phases, no
+babysit step, and no handoff that waits for a pasted report.
 
 Skills in `.claude/skills/` are shared. OpenCode loads them. Rules in
 `.claude/rules/` stay path-scoped; each Cursor copy in `.cursor/rules/` keeps

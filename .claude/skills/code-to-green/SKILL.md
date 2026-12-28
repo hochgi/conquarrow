@@ -40,6 +40,9 @@ phase-1 kickback, not a convenience.
   the spec different, that is a phase-1 kickback.
 - **Weaken a test.** Not by loosening an assertion, not by widening a tolerance,
   not by deleting a case that "was testing the old design."
+- **Escape a gate.** No disable comment, skip, cast, narrowed mutate or budget
+  config, or branch that exists to satisfy the assertion. If the suite cannot
+  go green without one, kick it back. The reviewer judges any that land.
 - **Invent a rule.** See below — this is the one that actually happens.
 
 ## The trap: design calls wearing implementation clothes

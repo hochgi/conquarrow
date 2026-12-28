@@ -44,21 +44,25 @@ Online packets live in ADR 0002; reason those yourself.
     packet → Gherkin .feature + mermaid + EARS
     a protocol also → SCENARIOS.md (one sequenceDiagram per flow)
     skill: write-spec
-  PHASE 2 — RED              test-author (variant high)
-    one component test per scenario, property tests, skeletons — red
-    each diagram path, including every alt, opt, and par → a test-kit
-    component test at the Goldilocks seam. A scripted fetch is not that test.
-  PHASE 3 — GREEN            coder (variant high)
+  PHASE 2 — RED              test-author (grok-4.7 high / sonnet)
+    feature() from @conquarrow/spec-bind — one Vitest it per scenario
+    property tests, skeletons — red
+    each diagram: describe titled with the ## heading, one it per branch
+    a test-kit component test at the Goldilocks seam. A scripted fetch is not that test.
+  PHASE 3 — GREEN            coder (grok-4.7 high / sonnet)
     implement behind the ports, keep the core pure
     the component keeps the rule; do not widen the probed leaf
-  PHASE 4 — VERIFY           verifier (read-only, variant low)
+    do not add an escape to make a gate green
+  PHASE 4 — VERIFY           verifier (read-only, openrouter/free / haiku)
     pnpm verify, plus pnpm test:mutation:changed on EVERY change
     (scoped to the changed lines; nothing to mutate = fail)
+    exit codes and printed survivors only. Does not read escapes.
     survivors → test-author. No judgment. No CRAP gate.
     skill: verify-changes
-  PHASE 5 — REVIEW           reviewer (read-only, variant xhigh)
-    spec↔tests↔code, purity, boundaries, every suppression
-    every diagram path has a probed test and the messages match
+  PHASE 5 — REVIEW           reviewer (read-only, grok-4.7 xhigh / opus)
+    spec↔tests↔code, purity, boundaries
+    every diagram has a describe, every branch an it
+    any escape that exists to make a gate green — judgment, not a list
   SHIP — orchestrator
     PR on hochgi/conquarrow → CI green → squash-merge
 ```
@@ -66,12 +70,16 @@ Online packets live in ADR 0002; reason those yourself.
 Do not collapse phases. Do not wait for a thumbs-up between them.
 
 **Nobody grades their own homework.** The coder's goal is green. Phases 4 and 5
-cannot edit files. Phase 4 makes no judgment. Phase 5 judges every suppression,
-so it runs last. Re-run the gate after every phase. A subagent's "green" is a
-hypothesis.
+cannot edit files. Phase 4 makes no judgment and does not read escapes.
+Phase 5 judges them, so it runs last. A justification is an invariant that
+holds for every input. "So the gate passes" is not one. Re-run the gate after
+every phase. A subagent's "green" is a hypothesis.
 
-The live command is `.opencode/command/spec-to-ship.md`. Model is
-`xai/grok-4.7`. Variant is a second field (`OPENCODE.md`). Never a `#` suffix.
+The live command is `.opencode/command/spec-to-ship.md`. Pins are in
+`OPENCODE.md` and `.claude/agents/`. Spec and review are the strong tier.
+Test-author and coder are the middle tier. The verifier is
+`openrouter/openrouter/free` on OpenCode and `haiku` on Claude. Never a `#`
+suffix.
 
 ## Context is handed off through artifacts, not chat
 
@@ -111,9 +119,11 @@ dependency bumps, and **tooling/harness packets** skip the pipeline — ship
 with a one-line scope note. Everything that touches the rules
 engine, or an online adapter's observable behaviour, runs the pipeline.
 
-**Committed tests are the pipeline.** Phase 2 writes Vitest against ports. A
-protocol delivery also writes one `@hochgi/test-kit` component test per
-`SCENARIOS.md` path, including every `alt`, `opt`, and `par`. Probe the leaf.
+**Committed tests are the pipeline.** Phase 2 binds each Gherkin scenario with
+`feature()` from `@conquarrow/spec-bind` and writes Vitest against ports. A
+protocol delivery also writes one `describe` per diagram, titled with the `##`
+heading, and one `@hochgi/test-kit` `it` per branch, including every `alt`,
+`opt`, and `par`. Probe the leaf.
 The component keeps the rule. Assert order, method, path, and the visible
 outcome. A scripted fetch that calls the same functions is not that test.
 Never in `contracts`, `rules-core`, or `geometry-*`. Web may use it only at an
@@ -125,8 +135,9 @@ injected I/O boundary, as the session-expired HTTP door does
 
 ## References
 
-- Command: `.opencode/command/spec-to-ship.md` (the Claude file is a pointer)
+- Command: `.opencode/command/spec-to-ship.md` (the Claude file points here)
 - Agents: `.opencode/agent/{spec-author,test-author,coder,verifier,reviewer}.md`
+  (Claude's `.claude/agents/` are the model pins and follow these files)
 - Phase skills: `write-spec`, `write-failing-tests`, `code-to-green`,
   `verify-changes`, `review-changes`
 - Support skills: `rules-invariants`, `engineering-principles`, `mutation-testing`, `component-testing`
