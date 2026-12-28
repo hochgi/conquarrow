@@ -1,6 +1,6 @@
 ---
 name: review-changes
-description: Final review of a completed conquarrow change — hunt invented rules, verify core purity and exact arithmetic, check spec↔tests↔code coherence, every SCENARIOS.md path, and every suppression. Use as phase 5 of spec-to-ship, or when reviewing any rules-engine diff.
+description: Final review of a completed conquarrow change — hunt invented rules, verify core purity and exact arithmetic, check spec↔tests↔code coherence, every SCENARIOS.md path, and whether any escape that exists to make a gate green is justified. Use as phase 5 of spec-to-ship, or when reviewing any rules-engine diff.
 ---
 
 # review-changes — the coherence pass
@@ -27,13 +27,16 @@ Cheap way in: read the diff for conditionals and ask "who decided this branch?"
 
 ### 1b. Message flows
 
-A protocol delivery has `docs/spec/<feature>/SCENARIOS.md`. Every path,
-including every `alt`, `opt`, and `par`, has a `@hochgi/test-kit` component
-test that asserts the diagram's messages: order, method, path, and the visible
-outcome. A scripted fetch that calls the same functions is not that test. A
-probed SDK client, or a leaf that owns the rule, is a boundary miss. A protocol
-branch with no diagram is an invented flow. The example is
-`packages/web/test/session-expired.scenarios.test.ts`.
+A protocol delivery has `docs/spec/<feature>/SCENARIOS.md`. Every diagram has
+a `describe` titled with its `##` heading. Every branch, including every
+`alt`, `opt`, and `par`, and the path with no branch, has its own `it` that
+asserts the diagram's messages: order, method, path, and the visible outcome.
+Two branches in one `it` is a must-fix back to test-author. A scripted fetch
+that calls the same functions is not that test. A probed SDK client, or a
+leaf that owns the rule, is a boundary miss. A protocol branch with no diagram
+is an invented flow. The probe-seam example is
+`packages/web/test/session-expired.scenarios.test.ts`. Its `describe` titles
+predate this rule.
 
 ### 2. Verify purity and exactness
 
@@ -52,7 +55,9 @@ being papered over — treat it as a blocker and ask what drifted.
 
 ### 3. Spec ↔ tests coherence
 
-- Every Gherkin scenario has exactly one component test.
+- Every Gherkin scenario in a feature this phase added or edited is bound with
+  `feature()` from `@conquarrow/spec-bind`, one test, titled
+  `<Rule> › <Scenario>`. A file this phase did not edit is not a retrofit finding.
 - Every EARS invariant has an assertion, preferably a property test.
 - No test asserts on internal shape where behaviour was available.
 - Tests run against ports, not concretions — except an I/O-edge suite whose
@@ -74,12 +79,20 @@ Complexity of functions **this diff grew** past the budget is a request to
 extract, not a repo-wide cleanup ticket. Pre-existing warnings on untouched
 lines are the ratchet, not a blocker.
 
-The verifier's new-survivor list must be empty. Judge every suppression on the
-patch: the invariant has to hold for every input, not only the tested ones. A
-coder's "equivalent" is not that judgment. A test-kit import or manifest
-entry in `contracts` / `rules-core` / `geometry-*`, or a test-kit package in
-`dependencies` rather than `devDependencies`, is a **blocker** — test-kit is an
-I/O-edge tool (see `component-testing`).
+The verifier's printed survivor list must be empty. A remaining survivor is a
+must-fix back to test-author. You do not classify a mutant to make the gate
+pass.
+
+Judge any change that exists to make a gate green. The verifier does not hand
+you a list. Find them. A justification is an invariant that holds for every
+input. "So the gate passes" is not one. Write the reason and name the phase
+that owns the fix. Do not keep a list of escape kinds; the next one will not
+be on it. A coder's "equivalent" is not that judgment.
+
+A test-kit import or manifest entry in `contracts` / `rules-core` /
+`geometry-*`, or a test-kit package in `dependencies` rather than
+`devDependencies`, is a **blocker** — test-kit is an I/O-edge tool (see
+`component-testing`).
 
 ## Spec hygiene
 

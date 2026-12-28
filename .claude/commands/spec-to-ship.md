@@ -1,5 +1,5 @@
 ---
-description: Pointer. The live spec-to-ship pipeline is the OpenCode command.
+description: Pointer. The live spec-to-ship pipeline is the OpenCode command. Claude agent frontmatter picks the model.
 argument-hint: <path-to-work-packet>
 ---
 
@@ -7,7 +7,10 @@ argument-hint: <path-to-work-packet>
 
 The live pipeline is the OpenCode command
 [`.opencode/command/spec-to-ship.md`](../../.opencode/command/spec-to-ship.md).
+Follow that file. This is not a second pipeline.
 
-Run it there. The orchestrator runs the phases on `xai/grok-4.7`. Model and
-variant are two fields. There is no second pipeline in this file, no babysit
-step, and no handoff that waits for a pasted report.
+When you launch a subagent, launch it by name and do not pass `model`.
+`.claude/agents/` picks it: opus for spec-author and reviewer, sonnet for
+test-author and coder, haiku for verifier. Each agent follows the matching
+OpenCode agent file. Do not copy an OpenCode model id into this session.
+There is no babysit step, and no handoff that waits for a pasted report.

@@ -6,9 +6,10 @@ Phase-1 output of `/spec-to-ship`. Each directory holds three files:
 - `<name>.core.feature` — happy path
 - `<name>.edge-cases.feature` — boundaries, interactions, degeneracies
 
-`write-failing-tests` turns these scenarios into tests, `code-to-green` makes
-them pass, and `review-changes` checks the code back against them. **If a
-behaviour is not here, it will not be built.**
+`write-failing-tests` binds each scenario with `feature()` from
+`@conquarrow/spec-bind`, `code-to-green` makes them pass, and `review-changes`
+checks the code back against them. **If a behaviour is not here, it will not
+be built.**
 
 ## Index
 

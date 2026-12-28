@@ -37,11 +37,14 @@ SuperGrok catalog, not a typo in this repo.
 | spec-author | `xai/grok-4.7` | `xhigh` |
 | test-author | `xai/grok-4.7` | `high` |
 | coder | `xai/grok-4.7` | `high` |
-| verifier | `xai/grok-4.7` | `low` |
+| verifier | `openrouter/openrouter/free` | — |
 | reviewer | `xai/grok-4.7` | `xhigh` |
 
-Write them as **two fields**. Do not use `xai/grok-4.7#xhigh` — OpenCode looks
-that up as a single catalog key and fails with “Did you mean grok-4.20-…”.
+Write a Grok pin as **two fields**. Do not use `xai/grok-4.7#xhigh` — OpenCode
+looks that up as a single catalog key and fails with “Did you mean grok-4.20-…”.
+The verifier has no variant: `openrouter/openrouter/free` is a router, so the
+pin does not name a model version. Claude's pins are `.claude/agents/`
+(`opus` / `sonnet` / `haiku`) and follow these agent files.
 
 Needs OpenCode ≥ 1.18.18 for xhigh on xAI (`opencode upgrade`).
 

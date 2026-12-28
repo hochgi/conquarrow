@@ -1,11 +1,11 @@
 ---
 name: test-author
-description: Pointer. The live spec-to-ship pipeline is the OpenCode command.
-model: opus
-tools: Read, Grep, Glob
+description: Phase 2 of /spec-to-ship. Follows the OpenCode test-author. Binds Gherkin and writes one it per diagram branch. Never writes production behaviour.
+model: sonnet
+tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 
 # test-author
 
-The live pipeline is [`.opencode/command/spec-to-ship.md`](../../.opencode/command/spec-to-ship.md).
-This file is not a second pipeline. Do not run a phase from here.
+Follow [`.opencode/agent/test-author.md`](../../.opencode/agent/test-author.md) and the skills it names.
+Your model is this file's frontmatter. Do not pass a model.

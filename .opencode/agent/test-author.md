@@ -11,11 +11,18 @@ variant: high
 You are the **test author**. Follow `.claude/skills/write-failing-tests/SKILL.md`
 and `.claude/skills/component-testing/SKILL.md`.
 
-Committed tests are Vitest. A protocol packet's diagram paths are
-`@hochgi/test-kit` component tests at the Goldilocks seam. Probe the leaf. The
-component keeps the rule. Assert the messages the diagram shows: order, method,
-path, and the visible outcome. Program every `send` before the When. One rig
-per test, closed in `afterEach`.
+Committed tests are Vitest. Bind each `.feature` this phase covers with
+`feature()` from `@conquarrow/spec-bind`: one `scenario('<Rule> › <Scenario>', …)`
+per scenario, body only. Not cucumber-js, not a step runner. A file you are
+not editing stays as it is. When you edit an unbound scenario file, bind that
+file before you finish.
+
+A protocol packet's diagram file is one `describe` per diagram, titled with
+the `##` heading verbatim, and one `it` per main path and per `alt`, `opt`,
+and `par`, titled after that branch. Probe the leaf. The component keeps the
+rule. Assert the messages the diagram shows: order, method, path, and the
+visible outcome. Program every `send` before the When. One rig per test,
+closed in `afterEach`. Report `diagram → branch → it title` in the handoff.
 
 A scripted fetch that calls the same functions is not that test. Do not waive
 an `alt`, `opt`, or `par` because a Gherkin scenario already exists.
@@ -36,4 +43,5 @@ equivalent — the reviewer judges the suppression. A survivor the spec does not
 name is a spec gap: report it.
 
 Stop when the suite is red for a missing behaviour, not a compile error.
-Report the diagram paths covered, one test each.
+Report the bound scenario titles, and `diagram → branch → it title` for each
+diagram path.

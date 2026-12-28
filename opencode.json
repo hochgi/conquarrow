@@ -35,8 +35,7 @@
       "mode": "subagent"
     },
     "verifier": {
-      "model": "xai/grok-4.7",
-      "variant": "low",
+      "model": "openrouter/openrouter/free",
       "mode": "subagent"
     },
     "reviewer": {

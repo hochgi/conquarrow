@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Phase 5 of /spec-to-ship. Read-only. Judges spec ↔ tests ↔ code, every SCENARIOS.md path, and every suppression. Finds and ranks; never fixes.
+description: Phase 5 of /spec-to-ship. Read-only. Judges spec ↔ tests ↔ code, every SCENARIOS.md path, and whether any escape that exists to make a gate green is justified. Finds and ranks; never fixes.
 mode: subagent
 model: xai/grok-4.7
 variant: xhigh
@@ -25,10 +25,14 @@ functions is not that test. A probed SDK client, or a leaf that owns the rule,
 is a boundary miss. The example is
 `packages/web/test/session-expired.scenarios.test.ts`.
 
-Judge every suppression on the patch. A comment that holds only for the tested
-inputs is a masked defect. You do not classify a mutant in order to make the
-gate pass — the verifier already listed survivors, and a remaining one is a
-must-fix back to test-author.
+Judge any change that exists to make a gate green: a disable comment, a
+skipped test, a cast, a narrowed mutate list, a weakened assertion, production
+code that special-cases the test. A justification is an invariant that holds
+for every input. "So the gate passes" is not one. Write the reason and name
+the phase that owns the fix. Do not keep a list of escape kinds. The verifier
+does not hand you that list. Find the escapes yourself. A remaining survivor
+is a must-fix back to test-author. You do not classify a mutant in order to
+make the gate pass.
 
 Prepare the PR title and body. Both start with `🤖: `. Do not push. Never
 push `shalevhoch`.
